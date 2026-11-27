@@ -116,11 +116,13 @@ export interface ClientFirestore extends With<
    * **Details**
    *
    * Calls through it skip the collection's model, take and return the SDK's
-   * own values, and throw the SDK's own errors. To write a model through it,
-   * encode with {@link FirestoreValue.toCodecFirestore} and map with
-   * {@link ClientFirestoreValue.toClient}.
+   * own values, and throw the SDK's own errors. To read or write a model
+   * through it, attach {@link ClientFirestoreValue.toConverter} with
+   * `withConverter`, or encode with {@link FirestoreValue.toCodecFirestore}
+   * and map with {@link ClientFirestoreValue.toClient}.
    *
    * @see {@link ClientFirestoreValue} for mapping between the SDK's values and Firestore Values
+   * @see {@link ClientFirestoreValue.toConverter} for reading and writing a model through `withConverter`
    */
   readonly instance: SdkFirestore;
 }
