@@ -92,11 +92,13 @@ export interface AdminFirestore extends With<never, never, {}, AdminTransaction>
    * **Details**
    *
    * Calls through it skip the collection's model, take and return the SDK's
-   * own values, and throw the SDK's own errors. To write a model through it,
-   * encode with {@link FirestoreValue.toCodecFirestore} and map with
-   * {@link AdminFirestoreValue.toAdmin}.
+   * own values, and throw the SDK's own errors. To read or write a model
+   * through it, attach {@link AdminFirestoreValue.toConverter} with
+   * `withConverter`, or encode with {@link FirestoreValue.toCodecFirestore}
+   * and map with {@link AdminFirestoreValue.toAdmin}.
    *
    * @see {@link AdminFirestoreValue} for mapping between the SDK's values and Firestore Values
+   * @see {@link AdminFirestoreValue.toConverter} for reading and writing a model through `withConverter`
    */
   readonly instance: Admin.Firestore;
 }

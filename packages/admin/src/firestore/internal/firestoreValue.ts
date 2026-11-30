@@ -1,7 +1,12 @@
-import { Predicate, type Result } from "effect";
+import { Option, Predicate, Result, Schema } from "effect";
+import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
 import * as DocumentPath from "@visiolab/effect-firebase/firestore/DocumentPath";
+import type * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
 import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
-import type { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
+import {
+  type FirestoreError,
+  UndefinedCollectionError,
+} from "@visiolab/effect-firebase/firestore/Firestore";
 import * as FirestoreValue from "@visiolab/effect-firebase/firestore/FirestoreValue";
 import * as GeoPoint from "@visiolab/effect-firebase/firestore/GeoPoint";
 import * as Timestamp from "@visiolab/effect-firebase/firestore/Timestamp";
@@ -83,3 +88,37 @@ export const readDocument = (
   data: Admin.DocumentData | undefined,
 ): Result.Result<FirestoreValue.FirestoreValue | undefined, FirestoreError> =>
   FirestoreValue.readDocument(path, data, reader);
+
+/** @internal */
+export const toConverter = <C extends Collection.Any>(
+  firestore: Admin.Firestore,
+  collection: C,
+): Admin.FirestoreDataConverter<DocumentSnapshot.Data<C>> => {
+  // `toConverter` only takes a collection whose model needs no services,
+  // which the type of `collection.schema` no longer says once `C` is erased.
+  const codec = FirestoreValue.toCodecFirestore(
+    collection.schema as unknown as Schema.Codec<DocumentSnapshot.Data<C>, unknown>,
+  );
+  const encode = Schema.encodeUnknownResult(codec);
+  const decode = Schema.decodeUnknownResult(codec);
+  return {
+    toFirestore: (value: unknown, options?: Admin.SetOptions) => {
+      // The SDK hands over options only for a merge set.
+      if (options !== undefined) throw mergeRefused(collection);
+      return toAdmin(Result.getOrThrow(encode(value)), firestore) as Admin.DocumentData;
+    },
+    fromFirestore: (snapshot) => {
+      const path = snapshot.ref.path;
+      if (Option.isNone(Collection.fromPath(collection, path))) {
+        throw new UndefinedCollectionError({ path, collectionId: collection.segment });
+      }
+      return Result.getOrThrow(Result.flatMap(readDocument(path, snapshot.data()), decode));
+    },
+  };
+};
+
+/** Why a converter refuses a merge set into `collection`. */
+const mergeRefused = (collection: Collection.Any): Error =>
+  new Error(
+    `The converter of "${collection.path.join("/")}" writes whole documents, so it refuses a set with \`merge\` or \`mergeFields\`. Write a partial document through Firestore.updateDoc instead.`,
+  );
