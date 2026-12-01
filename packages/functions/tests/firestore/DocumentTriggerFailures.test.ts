@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import { randomUUID } from "node:crypto";
-import { Data, Effect, Schema } from "effect";
+import { Data, type Duration, Effect, Schema } from "effect";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
@@ -58,10 +58,11 @@ const waitForEntry = (match: (entry: Record<string, unknown>) => boolean) =>
   );
 
 /** The server span of the event about the task `taskId`, once it has ended. */
-const waitForTaskSpan = (taskId: string) =>
+const waitForTaskSpan = (taskId: string, timeout?: Duration.Input) =>
   waitForLine<RecordedSpan>(
     spansLog,
     (span) => span.name === "DocumentTrigger.onTaskCreated" && span.attributes["taskId"] === taskId,
+    timeout,
   );
 
 /**
@@ -84,6 +85,19 @@ const createTask = (firstAttempt: "succeed" | "fail" | "die" | "interrupt") =>
     yield* create(`tasks/${id}`, { firstAttempt });
     return id;
   });
+
+/**
+ * Creates a task whose first attempt ends as `firstAttempt` asks, and waits for
+ * the span of its event. Creates another task when no span comes: the Functions
+ * emulator kills the worker of a function that failed, and can hand the next
+ * event to that worker while it dies, which drops the event for good.
+ */
+const runTask = (firstAttempt: "succeed" | "fail" | "die" | "interrupt") =>
+  Effect.gen(function* () {
+    const id = yield* createTask(firstAttempt);
+    const span = yield* waitForTaskSpan(id, "8 seconds");
+    return { id, span };
+  }).pipe(Effect.retry({ times: 2 }));
 
 class Thing extends FirestoreModel.Class<Thing>("Thing")({ name: Schema.String }) {}
 
@@ -114,8 +128,7 @@ describe("DocumentTrigger failures", () => {
         `when the handler ends with ${firstAttempt}`,
         () =>
           Effect.gen(function* () {
-            const id = yield* createTask(firstAttempt);
-            const span = yield* waitForTaskSpan(id);
+            const { id, span } = yield* runTask(firstAttempt);
             expect(span.success).toBe(false);
             const error = yield* waitForEntry(
               (entry) =>
@@ -130,7 +143,7 @@ describe("DocumentTrigger failures", () => {
             expect(error["message"]).toMatch(/^A Document Trigger failed\n/);
             expect(error["message"]).toMatch(cause(id));
           }),
-        30_000,
+        60_000,
       );
     }
   });
@@ -139,8 +152,7 @@ describe("DocumentTrigger failures", () => {
     "adds no retry of its own: a failed event runs once unless Firebase delivers it again",
     () =>
       Effect.gen(function* () {
-        const id = yield* createTask("fail");
-        yield* waitForTaskSpan(id);
+        const { id } = yield* runTask("fail");
         // The Functions emulator never delivers an event again, even with
         // `retry`, so any second attempt would be the library's own.
         yield* Effect.sleep("2 seconds");
@@ -149,7 +161,7 @@ describe("DocumentTrigger failures", () => {
         );
         expect(attempts.map((line) => line.attempt)).toEqual([1]);
       }),
-    30_000,
+    60_000,
   );
 
   it.live("logs a Layer that failed to build, and builds it again on the next event", () =>
@@ -226,8 +238,8 @@ describe("DocumentTrigger spans and logs", () => {
     "runs each event in a server span named after the deployed function",
     () =>
       Effect.gen(function* () {
-        const first = yield* waitForTaskSpan(yield* createTask("succeed"));
-        const second = yield* waitForTaskSpan(yield* createTask("succeed"));
+        const { span: first } = yield* runTask("succeed");
+        const { span: second } = yield* runTask("succeed");
         expect(second.spanId).not.toBe(first.spanId);
         for (const span of [first, second]) {
           expect(span).toMatchObject({
@@ -238,7 +250,7 @@ describe("DocumentTrigger spans and logs", () => {
           });
         }
       }),
-    30_000,
+    60_000,
   );
 
   it.live(
@@ -269,8 +281,7 @@ describe("DocumentTrigger spans and logs", () => {
     "logs from the handler through Cloud Logging with the trace of the event's span",
     () =>
       Effect.gen(function* () {
-        const id = yield* createTask("succeed");
-        const span = yield* waitForTaskSpan(id);
+        const { id, span } = yield* runTask("succeed");
         const entry = yield* waitForEntry((entry) => entry["taskId"] === id);
         expect(entry).toMatchObject({
           method: "log",
@@ -281,6 +292,6 @@ describe("DocumentTrigger spans and logs", () => {
           "logging.googleapis.com/trace_sampled": span.sampled,
         });
       }),
-    30_000,
+    60_000,
   );
 });
