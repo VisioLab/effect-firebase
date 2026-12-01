@@ -227,13 +227,25 @@ export const fromPath = <C extends Collection.Any>(
   const self = collection as unknown as CollectionImpl;
   const parts = path.split("/");
   if (parts.length !== self.path.length * 2) return Option.none();
-  const ids: Array<string> = [];
   for (let i = 0; i < self.path.length; i++) {
-    const id = parts[2 * i + 1];
-    if (parts[2 * i] !== self.path[i] || id.length === 0) return Option.none();
-    ids.push(id);
+    if (parts[2 * i] !== self.path[i] || parts[2 * i + 1].length === 0) return Option.none();
   }
-  return Option.some(self.doc(...ids) as unknown as Collection.DocumentReference<C>);
+  return Option.some(fromPathUnchecked(collection, path));
+};
+
+/**
+ * Builds the reference without checking `path`, for one already matched
+ * against `collection`, such as by {@link pathRegExp}.
+ *
+ * @internal
+ */
+export const fromPathUnchecked = <C extends Collection.Any>(
+  collection: C,
+  path: string,
+): Collection.DocumentReference<C> => {
+  const self = collection as unknown as CollectionImpl;
+  const ids = path.split("/").filter((_, i) => i % 2 === 1);
+  return self.doc(...ids) as unknown as Collection.DocumentReference<C>;
 };
 
 /**

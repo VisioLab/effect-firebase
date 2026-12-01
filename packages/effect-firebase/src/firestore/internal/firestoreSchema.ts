@@ -28,12 +28,12 @@ export const Timestamp: FirestoreSchema.Timestamp = timestampSchema.Timestamp;
 const GeoPointJson = Schema.Struct({
   latitude: Schema.Finite.check(
     Schema.isBetween(geoPoint.latitudeRange, {
-      message: "Expected a latitude between -90 and 90",
+      message: `Expected a latitude between ${geoPoint.latitudeRange.minimum} and ${geoPoint.latitudeRange.maximum}`,
     }),
   ),
   longitude: Schema.Finite.check(
     Schema.isBetween(geoPoint.longitudeRange, {
-      message: "Expected a longitude between -180 and 180",
+      message: `Expected a longitude between ${geoPoint.longitudeRange.minimum} and ${geoPoint.longitudeRange.maximum}`,
     }),
   ),
 }).annotate({ expected: "an object that will be decoded as a Firestore GeoPoint" });
@@ -85,19 +85,6 @@ export const DocumentReference = <C extends Collection.Any>(
   collection: C,
 ): FirestoreSchema.DocumentReference<C> => {
   const pattern = collection_.pattern(collection);
-  // Checks a path against `collection`'s segments and builds `collection`'s
-  // own reference, for both the Firestore and the JSON form.
-  const fromPath = (path: string, actual: unknown, options: SchemaAST.ParseOptions) =>
-    Effect.fromOption(collection_.fromPath(collection, path)).pipe(
-      Effect.mapError(
-        () =>
-          new SchemaIssue.InvalidValue(
-            { message: `Expected a document in ${pattern}, got "${path}"` },
-            actual,
-            options,
-          ),
-      ),
-    );
   // The public type resolves a Collection Key to its collection, which the
   // compiler cannot follow for a generic `C`; for a collection it is the same.
   const schema = Schema.declare<Collection.DocumentReference<C>>(
@@ -110,21 +97,31 @@ export const DocumentReference = <C extends Collection.Any>(
       },
       expected: `a reference to a document in ${pattern}`,
       toEquivalence: () => Equal.equals,
-      // Firestore stores the path alone, so reading one back checks it.
+      // Firestore stores the path alone, so reading one back checks it against
+      // `collection`'s segments and builds `collection`'s own reference.
       toCodecFirestore: () =>
         Schema.link<Collection.DocumentReference<C>>()(
           DocumentPath.annotate({ expected: `a reference to a document in ${pattern}` }),
           {
             decode: SchemaGetter.transformEffect((value: DocumentPath_.DocumentPath, options) =>
-              fromPath(value.path, value, options),
+              Effect.fromOption(collection_.fromPath(collection, value.path)).pipe(
+                Effect.mapError(
+                  () =>
+                    new SchemaIssue.InvalidValue(
+                      { message: `Expected a document in ${pattern}, got "${value.path}"` },
+                      value,
+                      options,
+                    ),
+                ),
+              ),
             ),
             encode: SchemaGetter.transform((ref: Collection.DocumentReference<C>) =>
               documentPath.makeUnchecked(ref.path),
             ),
           },
         ),
-      // The pattern states the rule `fromPath` checks, so the JSON Schema
-      // carries it and decoding does not fail once the string has passed it.
+      // JSON is checked by a pattern instead, so the JSON Schema states the
+      // rule and decoding only builds the reference.
       toCodecJson: () =>
         Schema.link<Collection.DocumentReference<C>>()(
           Schema.String.check(
@@ -136,8 +133,8 @@ export const DocumentReference = <C extends Collection.Any>(
             description: `A path to a document in ${pattern}`,
           }),
           {
-            decode: SchemaGetter.transformEffect((path: string, options) =>
-              fromPath(path, path, options),
+            decode: SchemaGetter.transform((path: string) =>
+              collection_.fromPathUnchecked(collection, path),
             ),
             encode: SchemaGetter.transform((ref: Collection.DocumentReference<C>) => ref.path),
           },
