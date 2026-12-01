@@ -1,4 +1,4 @@
-import { Equal, Hash, Inspectable, Option, Predicate, Schema } from "effect";
+import { Equal, Hash, Inspectable, Option, Predicate, RegExp as RegExp_, Schema } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as FirestoreModel from "../FirestoreModel.ts";
 import * as documentSnapshot from "./documentSnapshot.ts";
@@ -227,13 +227,25 @@ export const fromPath = <C extends Collection.Any>(
   const self = collection as unknown as CollectionImpl;
   const parts = path.split("/");
   if (parts.length !== self.path.length * 2) return Option.none();
-  const ids: Array<string> = [];
   for (let i = 0; i < self.path.length; i++) {
-    const id = parts[2 * i + 1];
-    if (parts[2 * i] !== self.path[i] || id.length === 0) return Option.none();
-    ids.push(id);
+    if (parts[2 * i] !== self.path[i] || parts[2 * i + 1].length === 0) return Option.none();
   }
-  return Option.some(self.doc(...ids) as unknown as Collection.DocumentReference<C>);
+  return Option.some(fromPathUnchecked(collection, path));
+};
+
+/**
+ * Builds the reference without checking `path`, for one already matched
+ * against `collection`, such as by {@link pathRegExp}.
+ *
+ * @internal
+ */
+export const fromPathUnchecked = <C extends Collection.Any>(
+  collection: C,
+  path: string,
+): Collection.DocumentReference<C> => {
+  const self = collection as unknown as CollectionImpl;
+  const ids = path.split("/").filter((_, i) => i % 2 === 1);
+  return self.doc(...ids) as unknown as Collection.DocumentReference<C>;
 };
 
 /**
@@ -244,3 +256,21 @@ export const fromPath = <C extends Collection.Any>(
  */
 export const pattern = (collection: Collection.Any): string =>
   (collection as unknown as CollectionImpl).path.map((segment) => `${segment}/{id}`).join("/");
+
+/**
+ * Matches the path of a document in `collection`, as {@link fromPath} reads
+ * it: each segment literally, each id non-empty.
+ *
+ * Effect's `RegExp.escape` rather than the native one, which only exists from
+ * Node 24; its escapes are valid under the `u` flag, which `Schema.isPattern`
+ * needs to export the regex to JSON Schema.
+ *
+ * @internal
+ */
+export const pathRegExp = (collection: Collection.Any): RegExp => {
+  const segments = (collection as unknown as CollectionImpl).path;
+  return new RegExp(
+    `^${segments.map((segment) => `${RegExp_.escape(segment)}/[^/]+`).join("/")}$`,
+    "u",
+  );
+};

@@ -52,7 +52,9 @@ export interface Timestamp extends Schema.declare<Timestamp_.Timestamp> {
  * **Details**
  *
  * It serializes with `Schema.toCodecJson` as `{ seconds, nanoseconds }`, so the
- * same model can be sent over HTTP.
+ * same model can be sent over HTTP. Decoding that JSON fails unless both are
+ * integers in the range Firestore stores, the same check as
+ * {@link Timestamp.make}, and the JSON Schema states those bounds.
  *
  * @example Storing a timestamp at full precision
  * ```ts
@@ -123,6 +125,12 @@ export interface GeoPoint extends Schema.declare<GeoPoint_.GeoPoint> {
  * `longitude` would be stored as a map; this schema is stored as Firestore's
  * own geopoint.
  *
+ * **Details**
+ *
+ * It serializes with `Schema.toCodecJson` as `{ latitude, longitude }`.
+ * Decoding that JSON fails unless both are finite and in range, the same check
+ * as {@link GeoPoint.make}, and the JSON Schema states those bounds.
+ *
  * @example Storing a location
  * ```ts
  * import { Schema } from "effect";
@@ -164,6 +172,11 @@ export interface DocumentPath extends Schema.declare<DocumentPath_.DocumentPath>
  *
  * It is stored as the SDK's own reference, built against the database the
  * document is written to.
+ *
+ * It serializes with `Schema.toCodecJson` as the path string, such as
+ * `"users/alice"`. Decoding that JSON fails unless the path addresses a
+ * document, the same check as {@link DocumentPath.make}, and the JSON Schema
+ * states it as a `pattern`.
  *
  * @see {@link DocumentReference} for a reference typed by its collection
  *
@@ -230,6 +243,11 @@ type CollectionOf<C> = C extends { readonly "~collection": infer K extends Colle
  * reference, equal to one built from `collection`. A path into any other
  * collection, even one with the same last segment, fails to decode.
  * `Schema.is` only accepts references built from `collection`.
+ *
+ * It serializes with `Schema.toCodecJson` as the document's full path, such as
+ * `"users/alice/posts/p1"`, and reads back the same way. The JSON Schema
+ * states the collection's segments as a `pattern`, and describes the field as
+ * a path to a document in, for example, `users/{id}/posts/{id}`.
  *
  * @example Referencing the author of a post
  * ```ts
