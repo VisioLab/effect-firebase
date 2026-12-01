@@ -29,8 +29,12 @@ const TypeId = geoPoint.TypeId;
  *
  * Two geopoints are equal when their latitudes and longitudes are, the same
  * as {@link Equivalence}. A geopoint is a pair of numbers, not a place: two
- * pairs naming one place, such as longitude 180 and -180, are different
- * values, as they are to Firestore.
+ * pairs naming one place are different values, as they are to Firestore.
+ * Longitude 180 and -180 are, and so are two points at a pole with different
+ * longitudes.
+ *
+ * Its `toString` prints `GeoPoint(52.52, 13.405)`; `toJSON` keeps the two
+ * numbers as fields.
  *
  * @see {@link FirestoreSchema.GeoPoint} for the schema of this value
  *
@@ -127,9 +131,8 @@ export const make: (latitude: number, longitude: number) => Option.Option<GeoPoi
  *
  * Holds exactly when {@link Order} compares the two as 0, and gives the same
  * answer as `Equal.equals` on two geopoints. `-0` counts as `0`. It compares
- * the numbers, not the places they name, the same as Firestore: longitude 180
- * and -180 are different values, and so are two points at a pole with
- * different longitudes.
+ * the numbers, not the places they name, the same as Firestore (see
+ * {@link GeoPoint}).
  *
  * @example Dropping repeated geopoints
  * ```ts
@@ -165,9 +168,8 @@ export const Equivalence: equivalence.Equivalence<GeoPoint> = geoPoint.Equivalen
  *
  * This is the Firestore Order of geopoints, not a geographic one: it says
  * nothing about distance or direction. A point further south sorts first
- * whatever its longitude, and longitude only breaks a tie in latitude.
- * Longitude 180 and -180, and two points at a pole with different longitudes,
- * name one place but are different values, as they are to Firestore. It
+ * whatever its longitude, and longitude only breaks a tie in latitude. Pairs
+ * naming one place are still different values (see {@link GeoPoint}). It
  * compares two geopoints as 0 exactly when {@link Equivalence} holds.
  *
  * @example Sorting geopoints

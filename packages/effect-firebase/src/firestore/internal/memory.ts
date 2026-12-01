@@ -362,8 +362,9 @@ const newId: Effect.Effect<string> = Effect.map(
  * Orders documents by path in Firestore Order, as Firestore orders the results
  * of a query with no order of its own.
  */
-const byPath: Order.Order<Firestore.QueryDocumentRead> = Order.mapInput(documentPath.Order, (doc) =>
-  documentPath.makeUnchecked(doc.path),
+const byPath: Order.Order<Firestore.QueryDocumentRead> = Order.mapInput(
+  documentPath.pathOrder,
+  (doc) => doc.path,
 );
 
 /**

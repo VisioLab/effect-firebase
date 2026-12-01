@@ -23,7 +23,6 @@ import type {
   Option,
   Order as order,
 } from "effect";
-import { Order as Order_ } from "effect";
 import * as timestamp from "./internal/timestamp.ts";
 
 const TypeId = timestamp.TypeId;
@@ -296,6 +295,12 @@ export const toDateTime: (self: Timestamp) => DateTime.Utc = timestamp.toDateTim
 /**
  * Orders timestamps from earliest to latest, at full precision.
  *
+ * **When to use**
+ *
+ * Use to sort timestamps in memory the way `orderBy` sorts them on the
+ * server, or to build an order on values holding one with `Order.mapInput`.
+ * Use {@link isLessThan} and its siblings for a single comparison.
+ *
  * **Details**
  *
  * This is the Firestore Order of timestamps, so sorting in memory agrees with
@@ -314,6 +319,14 @@ export const toDateTime: (self: Timestamp) => DateTime.Utc = timestamp.toDateTim
  * ```
  *
  * @see {@link Equivalence} for checking whether two timestamps are the same instant
+ * @see {@link isLessThan} for checking whether one instant is earlier than another
+ * @see {@link isLessThanOrEqualTo} for checking whether one instant is no later than another
+ * @see {@link isGreaterThan} for checking whether one instant is later than another
+ * @see {@link isGreaterThanOrEqualTo} for checking whether one instant is no earlier than another
+ * @see {@link between} for checking whether an instant falls in a range
+ * @see {@link min} for the earlier of two instants
+ * @see {@link max} for the later of two instants
+ * @see {@link clamp} for bounding an instant to a range
  *
  * @stability unstable
  * @category ordering
@@ -384,7 +397,7 @@ export const Equivalence: equivalence.Equivalence<Timestamp> = timestamp.Equival
 export const isLessThan: {
   (that: Timestamp): (self: Timestamp) => boolean;
   (self: Timestamp, that: Timestamp): boolean;
-} = Order_.isLessThan(Order);
+} = timestamp.isLessThan;
 
 /**
  * Checks whether the first timestamp is earlier than or the same instant as the second, at full precision.
@@ -406,6 +419,8 @@ export const isLessThan: {
  *
  * @see {@link isGreaterThanOrEqualTo} for the opposite check
  * @see {@link isLessThan} for the check that excludes the same instant
+ * @see {@link between} for checking a lower and an upper end at once
+ * @see {@link Order} for the order it compares by
  *
  * @stability unstable
  * @category comparisons
@@ -414,7 +429,7 @@ export const isLessThan: {
 export const isLessThanOrEqualTo: {
   (that: Timestamp): (self: Timestamp) => boolean;
   (self: Timestamp, that: Timestamp): boolean;
-} = Order_.isLessThanOrEqualTo(Order);
+} = timestamp.isLessThanOrEqualTo;
 
 /**
  * Checks whether the first timestamp is later than the second, at full precision.
@@ -447,7 +462,7 @@ export const isLessThanOrEqualTo: {
 export const isGreaterThan: {
   (that: Timestamp): (self: Timestamp) => boolean;
   (self: Timestamp, that: Timestamp): boolean;
-} = Order_.isGreaterThan(Order);
+} = timestamp.isGreaterThan;
 
 /**
  * Checks whether the first timestamp is later than or the same instant as the second, at full precision.
@@ -469,6 +484,8 @@ export const isGreaterThan: {
  *
  * @see {@link isLessThanOrEqualTo} for the opposite check
  * @see {@link isGreaterThan} for the check that excludes the same instant
+ * @see {@link between} for checking a lower and an upper end at once
+ * @see {@link Order} for the order it compares by
  *
  * @stability unstable
  * @category comparisons
@@ -477,7 +494,7 @@ export const isGreaterThan: {
 export const isGreaterThanOrEqualTo: {
   (that: Timestamp): (self: Timestamp) => boolean;
   (self: Timestamp, that: Timestamp): boolean;
-} = Order_.isGreaterThanOrEqualTo(Order);
+} = timestamp.isGreaterThanOrEqualTo;
 
 /**
  * Checks whether a timestamp falls between `minimum` and `maximum`, both included, at full precision.
@@ -508,6 +525,7 @@ export const isGreaterThanOrEqualTo: {
  * @see {@link clamp} for bounding an instant to the range
  * @see {@link isGreaterThanOrEqualTo} for checking the lower end only
  * @see {@link isLessThanOrEqualTo} for checking the upper end only
+ * @see {@link Order} for the order it compares by
  *
  * @stability unstable
  * @category comparisons
@@ -519,7 +537,7 @@ export const between: {
     readonly maximum: Timestamp;
   }): (self: Timestamp) => boolean;
   (self: Timestamp, options: { readonly minimum: Timestamp; readonly maximum: Timestamp }): boolean;
-} = Order_.isBetween(Order);
+} = timestamp.between;
 
 /**
  * Returns the earlier of two timestamps, at full precision.
@@ -545,6 +563,7 @@ export const between: {
  *
  * @see {@link max} for the later of the two
  * @see {@link clamp} for bounding an instant on both sides
+ * @see {@link Order} for the order it compares by
  *
  * @stability unstable
  * @category comparisons
@@ -553,7 +572,7 @@ export const between: {
 export const min: {
   (that: Timestamp): (self: Timestamp) => Timestamp;
   (self: Timestamp, that: Timestamp): Timestamp;
-} = Order_.min(Order);
+} = timestamp.min;
 
 /**
  * Returns the later of two timestamps, at full precision.
@@ -579,6 +598,7 @@ export const min: {
  *
  * @see {@link min} for the earlier of the two
  * @see {@link clamp} for bounding an instant on both sides
+ * @see {@link Order} for the order it compares by
  *
  * @stability unstable
  * @category comparisons
@@ -587,7 +607,7 @@ export const min: {
 export const max: {
   (that: Timestamp): (self: Timestamp) => Timestamp;
   (self: Timestamp, that: Timestamp): Timestamp;
-} = Order_.max(Order);
+} = timestamp.max;
 
 /**
  * Bounds a timestamp to the range from `minimum` to `maximum`, both included, at full precision.
@@ -618,6 +638,7 @@ export const max: {
  * @see {@link between} for checking whether an instant is in the range
  * @see {@link min} for bounding an instant from above only
  * @see {@link max} for bounding an instant from below only
+ * @see {@link Order} for the order it compares by
  *
  * @stability unstable
  * @category ordering
@@ -632,7 +653,7 @@ export const clamp: {
     self: Timestamp,
     options: { readonly minimum: Timestamp; readonly maximum: Timestamp },
   ): Timestamp;
-} = Order_.clamp(Order);
+} = timestamp.clamp;
 
 /**
  * Formats a timestamp as an ISO 8601 string in UTC, with all nine fractional

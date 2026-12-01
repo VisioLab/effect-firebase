@@ -225,21 +225,16 @@ const makeDocumentReference = (
     parent,
   });
 
-/**
- * The same path, whichever definition built either reference. Two paths that
- * compare as 0 under `documentPath.Order` are the same string.
- */
+/** The same path, whichever definition built either reference. */
 const pathEquivalence = equivalence.mapInput(
-  equivalence.String,
+  documentPath.pathEquivalence,
   (ref: { readonly path: string }) => ref.path,
 );
 
-/**
- * By path, in Firestore Order. A collection path has an odd number of
- * segments, which `documentPath.Order` splits and compares all the same.
- */
-const pathOrder = order.mapInput(documentPath.Order, (ref: { readonly path: string }) =>
-  documentPath.makeUnchecked(ref.path),
+/** By path, in Firestore Order. */
+const pathOrder = order.mapInput(
+  documentPath.pathOrder,
+  (ref: { readonly path: string }) => ref.path,
 );
 
 /** @internal */

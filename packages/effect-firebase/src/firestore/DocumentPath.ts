@@ -39,7 +39,9 @@ const TypeId = documentPath.TypeId;
  *
  * **Details**
  *
- * Two are equal when their paths are, the same as {@link Equivalence}.
+ * Two are equal when their paths are, the same as {@link Equivalence}. Its
+ * `toString` prints `DocumentPath(users/alice)`; `toJSON` keeps the path as a
+ * field.
  *
  * @see {@link Collection.DocumentReference} for a reference that knows its collection and model
  * @see {@link FirestoreSchema.DocumentPath} for the schema of this value
@@ -150,6 +152,7 @@ export const makeUnsafe: (path: string) => DocumentPath = documentPath.makeUnsaf
  *
  * @see {@link Order} for sorting document paths the way Firestore does
  * @see {@link Collection.DocumentReferenceEquivalence} for comparing typed references by path
+ * @see {@link Collection.CollectionReferenceEquivalence} for comparing collection references by path
  *
  * @stability unstable
  * @category instances
@@ -192,6 +195,7 @@ export const Equivalence: equivalence.Equivalence<DocumentPath> = documentPath.E
  *
  * @see {@link Equivalence} for checking whether two paths address the same document
  * @see {@link Collection.DocumentReferenceOrder} for sorting typed references by path
+ * @see {@link Collection.CollectionReferenceOrder} for sorting collection references by path
  *
  * @stability unstable
  * @category ordering

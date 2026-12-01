@@ -142,6 +142,66 @@ export const Order: order.Order<Timestamp.Timestamp> = order.make((self, that) =
 );
 
 /** @internal */
+export const isLessThan: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isLessThan(Order);
+
+/** @internal */
+export const isLessThanOrEqualTo: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isLessThanOrEqualTo(Order);
+
+/** @internal */
+export const isGreaterThan: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isGreaterThan(Order);
+
+/** @internal */
+export const isGreaterThanOrEqualTo: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isGreaterThanOrEqualTo(Order);
+
+/** @internal */
+export const between: {
+  (options: {
+    readonly minimum: Timestamp.Timestamp;
+    readonly maximum: Timestamp.Timestamp;
+  }): (self: Timestamp.Timestamp) => boolean;
+  (
+    self: Timestamp.Timestamp,
+    options: { readonly minimum: Timestamp.Timestamp; readonly maximum: Timestamp.Timestamp },
+  ): boolean;
+} = order.isBetween(Order);
+
+/** @internal */
+export const min: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => Timestamp.Timestamp;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): Timestamp.Timestamp;
+} = order.min(Order);
+
+/** @internal */
+export const max: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => Timestamp.Timestamp;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): Timestamp.Timestamp;
+} = order.max(Order);
+
+/** @internal */
+export const clamp: {
+  (options: {
+    readonly minimum: Timestamp.Timestamp;
+    readonly maximum: Timestamp.Timestamp;
+  }): (self: Timestamp.Timestamp) => Timestamp.Timestamp;
+  (
+    self: Timestamp.Timestamp,
+    options: { readonly minimum: Timestamp.Timestamp; readonly maximum: Timestamp.Timestamp },
+  ): Timestamp.Timestamp;
+} = order.clamp(Order);
+
+/** @internal */
 export const formatIso = (self: Timestamp.Timestamp): string => {
   // `toISOString` writes years 1 to 9999 with four digits; only the
   // milliseconds it prints need replacing by the nanoseconds.

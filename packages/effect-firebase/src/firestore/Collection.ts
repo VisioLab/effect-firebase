@@ -505,17 +505,15 @@ export const isDocumentReference: (u: unknown) => u is DocumentReference<Any> =
  *
  * Two references with one path address one document, so they are equivalent
  * even when separately built definitions made them. `Equal.equals` compares
- * the path and the definition, so the two are not `Equal`; this is the split
- * `DateTime.Zoned` makes between its `Equal` and `DateTime.Equivalence`.
+ * the path and the definition, so the two are not `Equal`.
  *
  * Holds exactly when {@link DocumentReferenceOrder} compares the references
  * as 0.
  *
  * @example Dropping references to one document
  * ```ts
- * import { Array } from "effect";
+ * import { Array, Schema } from "effect";
  * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
- * import { Schema } from "effect";
  *
  * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
  *
@@ -560,9 +558,8 @@ export const DocumentReferenceEquivalence: equivalence.Equivalence<DocumentRefer
  *
  * @example Sorting references the way Firestore does
  * ```ts
- * import { Array } from "effect";
+ * import { Array, Schema } from "effect";
  * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
- * import { Schema } from "effect";
  *
  * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
  *
@@ -606,9 +603,8 @@ export const DocumentReferenceOrder: order.Order<DocumentReference<Any>> =
  *
  * @example Dropping references to one collection
  * ```ts
- * import { Array } from "effect";
+ * import { Array, Schema } from "effect";
  * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
- * import { Schema } from "effect";
  *
  * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
  * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
@@ -625,6 +621,7 @@ export const DocumentReferenceOrder: order.Order<DocumentReference<Any>> =
  *
  * @see {@link CollectionReferenceOrder} for sorting collection references the way Firestore does
  * @see {@link DocumentReferenceEquivalence} for comparing document references by path
+ * @see {@link DocumentPath.Equivalence} for comparing untyped document paths
  *
  * @stability unstable
  * @category instances
@@ -654,9 +651,8 @@ export const CollectionReferenceEquivalence: equivalence.Equivalence<CollectionR
  *
  * @example Sorting collection references
  * ```ts
- * import { Array } from "effect";
+ * import { Array, Schema } from "effect";
  * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
- * import { Schema } from "effect";
  *
  * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
  * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
@@ -672,6 +668,7 @@ export const CollectionReferenceEquivalence: equivalence.Equivalence<CollectionR
  *
  * @see {@link CollectionReferenceEquivalence} for checking whether two references address the same collection
  * @see {@link DocumentReferenceOrder} for sorting document references
+ * @see {@link DocumentPath.Order} for sorting untyped document paths
  *
  * @stability unstable
  * @category ordering

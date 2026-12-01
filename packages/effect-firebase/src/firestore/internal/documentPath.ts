@@ -1,7 +1,7 @@
 import {
   Array,
   Equal,
-  type Equivalence as equivalence,
+  Equivalence as equivalence,
   Hash,
   Inspectable,
   Option,
@@ -33,23 +33,15 @@ export const isDocumentPath = (u: unknown): u is DocumentPath.DocumentPath =>
   Predicate.isString(u.path);
 
 /**
- * The same path. Two paths that compare as 0 under {@link Order} hold the same
- * code points in each segment, so are the same string.
+ * Orders slash-separated paths, of documents or of collections, in Firestore
+ * Order: segment by segment, each by code point, which is the order of UTF-8
+ * bytes, where comparing strings goes by UTF-16 code units and puts characters
+ * beyond U+FFFF too early. Comparing whole path strings would also put `a-b/x`
+ * before `a/x`, since `-` sorts before `/`.
  *
  * @internal
  */
-export const Equivalence: equivalence.Equivalence<DocumentPath.DocumentPath> = (self, that) =>
-  self.path === that.path;
-
-/**
- * Segment by segment, each by code point, which is the order of UTF-8 bytes,
- * where comparing strings goes by UTF-16 code units and puts characters beyond
- * U+FFFF too early. Comparing whole path strings would also put `a-b/x` before
- * `a/x`, since `-` sorts before `/`.
- *
- * @internal
- */
-export const Order: order.Order<DocumentPath.DocumentPath> = order.mapInput(
+export const pathOrder: order.Order<string> = order.mapInput(
   order.Array(
     order.mapInput(order.Array(order.Number), (segment: string) =>
       pipe(
@@ -65,7 +57,27 @@ export const Order: order.Order<DocumentPath.DocumentPath> = order.mapInput(
       ),
     ),
   ),
-  (self) => String.split(self.path, "/"),
+  String.split("/"),
+);
+
+/**
+ * The same path string. Two paths that compare as 0 under {@link pathOrder}
+ * hold the same code points in each segment, so are the same string.
+ *
+ * @internal
+ */
+export const pathEquivalence: equivalence.Equivalence<string> = equivalence.String;
+
+/** @internal */
+export const Equivalence: equivalence.Equivalence<DocumentPath.DocumentPath> = equivalence.mapInput(
+  pathEquivalence,
+  (self) => self.path,
+);
+
+/** @internal */
+export const Order: order.Order<DocumentPath.DocumentPath> = order.mapInput(
+  pathOrder,
+  (self) => self.path,
 );
 
 const Proto: Omit<DocumentPath.DocumentPath, "path"> = {
@@ -73,6 +85,9 @@ const Proto: Omit<DocumentPath.DocumentPath, "path"> = {
   [TypeId]: TypeId,
   toJSON(this: DocumentPath.DocumentPath) {
     return { _id: "DocumentPath", path: this.path };
+  },
+  toString(this: DocumentPath.DocumentPath) {
+    return `DocumentPath(${this.path})`;
   },
   [Equal.symbol](this: DocumentPath.DocumentPath, that: unknown): boolean {
     return isDocumentPath(that) && Equivalence(this, that);

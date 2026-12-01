@@ -62,6 +62,9 @@ const Proto: Omit<GeoPoint.GeoPoint, "latitude" | "longitude"> = {
   toJSON(this: GeoPoint.GeoPoint) {
     return { _id: "GeoPoint", latitude: this.latitude, longitude: this.longitude };
   },
+  toString(this: GeoPoint.GeoPoint) {
+    return `GeoPoint(${this.latitude}, ${this.longitude})`;
+  },
   [Equal.symbol](this: GeoPoint.GeoPoint, that: unknown): boolean {
     return isGeoPoint(that) && Equivalence(this, that);
   },

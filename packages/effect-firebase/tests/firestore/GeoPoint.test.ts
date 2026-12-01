@@ -141,12 +141,15 @@ describe("equality", () => {
 });
 
 describe("inspection", () => {
-  it("prints the fields it holds", () => {
+  it("prints the latitude and longitude", () => {
+    expect(String(GeoPoint.makeUnsafe(52.52, -13.405))).toBe("GeoPoint(52.52, -13.405)");
+  });
+
+  it("keeps the fields it holds as JSON", () => {
     expect(GeoPoint.makeUnsafe(1, 2).toJSON()).toEqual({
       _id: "GeoPoint",
       latitude: 1,
       longitude: 2,
     });
-    expect(GeoPoint.makeUnsafe(1, 2).toString()).toContain("GeoPoint");
   });
 });
