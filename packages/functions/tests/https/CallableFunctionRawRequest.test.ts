@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Schema, String, pipe } from "effect";
 import * as Callable from "@visiolab/effect-firebase/functions/Callable";
 import * as CallableRequest from "@visiolab/effect-firebase/functions/CallableRequest";
 import type * as Https from "firebase-functions/v2/https";
@@ -66,7 +66,7 @@ describe("CallableRequest.rawRequest of a CallableFunction", () => {
 
   it.effect("reads back the whole body", () =>
     Effect.gen(function* () {
-      const body = JSON.stringify({ data: "x".repeat(1_000_000) });
+      const body = JSON.stringify({ data: pipe("x", String.repeat(1_000_000)) });
       const result = yield* call(Buffer.from(body), () => {});
       expect(result.body).toBe(body);
     }),

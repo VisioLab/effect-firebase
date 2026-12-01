@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Tracer } from "effect";
+import { Array, Effect, Layer, Record, Tracer } from "effect";
 import * as App from "../../src/app/App.ts";
 import * as CallableClient from "../../src/functions/CallableClient.ts";
 import * as ClientFunctions from "../../src/functions/ClientFunctions.ts";
@@ -31,15 +31,15 @@ describe("CallableClient spans", () => {
       yield* greet({ name: "Ada", at: new Date() }).pipe(Effect.withTracer(tracer));
       yield* greet({ name: "Grace", at: new Date() }).pipe(Effect.withTracer(tracer));
       expect(
-        spans.map((span) => [span.name, span.kind, Object.fromEntries(span.attributes)]),
+        Array.map(spans, (span) => [span.name, span.kind, Record.fromEntries(span.attributes)]),
       ).toEqual(
-        Array.from({ length: 2 }, () => [
+        Array.makeBy(2, () => [
           "CallableClient.greet",
           "client",
           { "rpc.system": "firebase_callable", "rpc.method": "greet", "faas.name": "greet" },
         ]),
       );
-      expect(spans.every((span) => span.status._tag === "Ended")).toBe(true);
+      expect(Array.every(spans, (span) => span.status._tag === "Ended")).toBe(true);
     }).pipe(Effect.provide(FunctionsLive)),
   );
 
@@ -49,7 +49,7 @@ describe("CallableClient spans", () => {
       const users = yield* CallableClient.make(Users);
       yield* users.get({ id: "ada" }).pipe(Effect.withTracer(tracer));
       expect(
-        spans.map((span) => [span.name, span.kind, Object.fromEntries(span.attributes)]),
+        Array.map(spans, (span) => [span.name, span.kind, Record.fromEntries(span.attributes)]),
       ).toEqual([
         [
           "CallableClient.users-get",

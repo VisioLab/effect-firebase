@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "@effect/vitest";
 import {
+  Array,
   DateTime,
   Effect,
   Exit,
@@ -300,9 +301,9 @@ describe("Firestore.layerMemory", () => {
           yield* settle;
 
           const snapshots = yield* Queue.clear(docs);
-          expect(snapshots.map((snapshot) => snapshot.docs.map((doc) => doc.id))).toEqual([
-            ["alice", "bob"],
-          ]);
+          expect(
+            Array.map(snapshots, (snapshot) => Array.map(snapshot.docs, (doc) => doc.id)),
+          ).toEqual([["alice", "bob"]]);
         }).pipe(Effect.scoped),
       ),
     );

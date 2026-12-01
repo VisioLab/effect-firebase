@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "@effect/vitest";
-import { Effect, Layer, Schema, Stream } from "effect";
+import { Array, Effect, Layer, Schema, Stream } from "effect";
 import { Firestore, FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
 import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
@@ -42,7 +42,7 @@ describe("Firestore.streamDoc", () => {
 
       const first = yield* firestore.streamDoc(hello).pipe(Stream.take(1), Stream.runCollect);
 
-      expect(first.map(DocumentSnapshot.isMissing)).toEqual([true]);
+      expect(Array.map(first, DocumentSnapshot.isMissing)).toEqual([true]);
       expect(unsubscribed).toHaveBeenCalledOnce();
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );

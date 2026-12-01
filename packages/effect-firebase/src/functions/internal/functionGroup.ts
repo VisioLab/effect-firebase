@@ -1,5 +1,5 @@
 /** @internal */
-import { Pipeable } from "effect";
+import { Pipeable, Record as Record_ } from "effect";
 import type * as FirebaseFunction from "./firebaseFunction.ts";
 
 /** @internal */
@@ -20,7 +20,7 @@ const Proto = {
   add(this: Fields, ...toAdd: ReadonlyArray<FirebaseFunction.Fields>) {
     const functions = { ...this.functions };
     for (const fn of toAdd) {
-      if (Object.hasOwn(functions, fn.name)) {
+      if (Record_.has(functions, fn.name)) {
         throw new Error(
           `The Function Group "${this.identifier}" already has a Function named "${fn.name}"`,
         );

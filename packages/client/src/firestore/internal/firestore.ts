@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect";
+import { Array, Effect, Result } from "effect";
 import * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
 import { FirebaseError } from "firebase/app";
 import * as Client from "firebase/firestore";
@@ -104,7 +104,7 @@ const queryReadOf = (
 ): Result.Result<Firestore.QueryRead<Extra>, Firestore.FirestoreError> =>
   Result.map(
     Result.all(
-      query.docs.map((snapshot) =>
+      Array.map(query.docs, (snapshot) =>
         Result.map(dataOf(snapshot.ref.path, snapshot), (data) => ({
           path: snapshot.ref.path,
           // A query only hands back documents that are there.
@@ -264,8 +264,8 @@ export const fromDatabase = (
   // the metadata they read with each snapshot, so the client's interface is
   // checked against what it built here.
   const service: ClientFirestore.ClientFirestore & Firestore.Firestore = Object.assign(made, {
-    [TypeId]: TypeId as typeof TypeId,
+    [TypeId]: TypeId,
     instance: firestore,
-  });
+  } as const);
   return service;
 };

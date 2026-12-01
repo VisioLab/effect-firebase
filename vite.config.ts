@@ -12,6 +12,27 @@ export default defineConfig({
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
       "effecttsgo/unstable-api-usage": "off",
+      // Effect's `Array`, `Record` and `String` over the native methods, so
+      // non-empty arrays, typed keys and `Option` survive each step.
+      "effecttsgo/prefer-effect-array": "error",
+      "effecttsgo/prefer-effect-record": "error",
+      "effecttsgo/prefer-effect-string": "error",
+      "typescript/no-non-null-assertion": "error",
+      // `any` stays where it is written, and a check or cast the types make
+      // redundant is removed rather than kept as noise.
+      "typescript/no-unsafe-argument": "error",
+      "typescript/no-unsafe-assignment": "error",
+      "typescript/no-unsafe-call": "error",
+      "typescript/no-unsafe-member-access": "error",
+      "typescript/no-unsafe-return": "error",
+      "typescript/no-unnecessary-type-assertion": "error",
+      "typescript/no-unnecessary-condition": "error",
+      "typescript/switch-exhaustiveness-check": "error",
+      "typescript/only-throw-error": "error",
+      "typescript/ban-ts-comment": "error",
+      "typescript/strict-boolean-expressions": "error",
+      "typescript/no-misused-promises": "error",
+      "typescript/no-unsafe-function-type": "error",
     },
     options: { typeAware: true, typeCheck: true },
     overrides: [
@@ -27,6 +48,27 @@ export default defineConfig({
           "tools/functions-fixture/**",
         ],
         rules: { "effecttsgo/api-stability-leak": "off" },
+      },
+      {
+        // Type tests pin how the packages read in their users' code, such as
+        // `snapshot.docs.filter(Posts.contains)` narrowing, which this repo's
+        // preference for Effect's modules does not bind.
+        files: ["packages/*/typetest/**"],
+        rules: {
+          "effecttsgo/prefer-effect-array": "off",
+          "effecttsgo/prefer-effect-record": "off",
+          "effecttsgo/prefer-effect-string": "off",
+        },
+      },
+      {
+        // The website is an Astro app without Effect, so it has no `Array`,
+        // `Record` or `String` modules to prefer.
+        files: ["apps/website/**"],
+        rules: {
+          "effecttsgo/prefer-effect-array": "off",
+          "effecttsgo/prefer-effect-record": "off",
+          "effecttsgo/prefer-effect-string": "off",
+        },
       },
     ],
   },

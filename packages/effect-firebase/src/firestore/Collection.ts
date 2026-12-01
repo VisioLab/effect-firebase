@@ -31,7 +31,7 @@
  * @stability unstable
  * @since 0.1.0
  */
-import type { Brand, Equal, Inspectable, Option, Schema } from "effect";
+import type { Array, Brand, Equal, Inspectable, Option, Schema } from "effect";
 import type * as DocumentSnapshot from "./DocumentSnapshot.ts";
 import type * as FirestoreModel from "./FirestoreModel.ts";
 import * as collection from "./internal/collection.ts";
@@ -62,7 +62,7 @@ export type Level = readonly [segment: string, schema: FirestoreModel.Any];
  * @category models
  * @since 0.1.0
  */
-export type Levels = readonly [Level, ...ReadonlyArray<Level>];
+export type Levels = Array.NonEmptyReadonlyArray<Level>;
 
 type Join<S extends ReadonlyArray<string>> = S extends readonly [
   infer Head extends string,
@@ -73,10 +73,10 @@ type Join<S extends ReadonlyArray<string>> = S extends readonly [
     : `${Head}/${Join<Tail>}`
   : never;
 
-/** The last link of the chain. */
+/** The last link of the chain, or any of its links where its length is not known. */
 type Leaf<L extends Levels> = L extends readonly [...ReadonlyArray<Level>, infer T extends Level]
   ? T
-  : never;
+  : L[number];
 
 /** The segments of a chain, as a tuple. */
 type SegmentsOf<L extends Levels> = { readonly [K in keyof L]: L[K][0] };
@@ -122,10 +122,10 @@ type Contained<V, C extends Any> =
 
 /**
  * `V` when it is `T`, and `never` when it is not. A `V` whose collection is
- * `any` passes the check without saying anything about it, so it is narrowed
- * by intersecting it with `T` instead.
+ * left open, such as one in {@link Any}, may be in `T`'s collection or not, so
+ * it is narrowed by intersecting it with `T` instead.
  */
-type NarrowTo<V, T> = V extends T ? (0 extends 1 & LevelsOf<V> ? V & T : V) : never;
+type NarrowTo<V, T> = Levels extends LevelsOf<V> ? V & T : V extends T ? V : never;
 
 /** The chain of the collection a reference or snapshot is in. */
 type LevelsOf<V> =
@@ -276,16 +276,11 @@ export interface Collection<L extends Levels> extends Inspectable.Inspectable {
  * Any collection, whatever it is nested under and whatever it holds. Use it as
  * a type bound.
  *
- * **Details**
- *
- * It is `Collection<any>` rather than `Collection<Levels>` because `L` sits in
- * an argument position in {@link Collection.doc}, which makes it invariant.
- *
  * @stability unstable
  * @category models
  * @since 0.1.0
  */
-export type Any = Collection<any>;
+export type Any = Collection<Levels>;
 
 /**
  * A name for a collection that a model's own fields can use before the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Equal, Option, Schema } from "effect";
+import { Array, Equal, Option, Schema, pipe } from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
 import * as DocumentSnapshot from "../../src/firestore/DocumentSnapshot.ts";
 import * as FirestoreModel from "../../src/firestore/FirestoreModel.ts";
@@ -133,8 +133,12 @@ describe("contains", () => {
       DocumentSnapshot.existing(Users.doc(alice), { name: "Alice" }),
       DocumentSnapshot.missing(Posts.doc(alice, hello)),
     ];
-    expect(docs.filter(Posts.contains).map((doc) => doc.ref.path)).toEqual([
-      "users/alice/posts/hello",
-    ]);
+    expect(
+      pipe(
+        docs,
+        Array.filter(Posts.contains),
+        Array.map((doc) => doc.ref.path),
+      ),
+    ).toEqual(["users/alice/posts/hello"]);
   });
 });

@@ -8,6 +8,8 @@
     "moduleResolution": "nodenext",
     "resolveJsonModule": true,
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "erasableSyntaxOnly": true,
     "noUnusedLocals": true,
     "declaration": true,
     "noEmit": true,

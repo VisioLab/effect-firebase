@@ -3,7 +3,7 @@
  * exports: files of JSON lines that it appends to and never truncates.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { Data, type Duration, Effect, Schedule } from "effect";
+import { Array, Data, type Duration, Effect, Option, Schedule, String, pipe } from "effect";
 
 /** No line of the file at `path` matched yet. */
 export class NoMatchingLine extends Data.TaggedError("NoMatchingLine")<{
@@ -13,10 +13,12 @@ export class NoMatchingLine extends Data.TaggedError("NoMatchingLine")<{
 /** Every line of the JSON-lines file at `path`, parsed. None when it doesn't exist yet. */
 export const readLines = <A>(path: string): ReadonlyArray<A> =>
   existsSync(path)
-    ? readFileSync(path, "utf8")
-        .split("\n")
-        .filter((line) => line.length > 0)
-        .map((line) => JSON.parse(line) as A)
+    ? pipe(
+        readFileSync(path, "utf8"),
+        String.split("\n"),
+        Array.filter(String.isNonEmpty),
+        Array.map((line) => JSON.parse(line) as A),
+      )
     : [];
 
 /**
@@ -29,11 +31,23 @@ export const waitForLine = <A>(
   path: string,
   match: (line: A) => boolean,
   timeout: Duration.Input = "20 seconds",
-): Effect.Effect<A, NoMatchingLine> =>
-  Effect.suspend(() => {
-    const found = readLines<A>(path).find(match);
-    return found === undefined ? Effect.fail(new NoMatchingLine({ path })) : Effect.succeed(found);
-  }).pipe(
+): Effect.Effect<A, NoMatchingLine> => waitForPick(path, Option.liftPredicate(match), timeout);
+
+/**
+ * Waits for the first line of the file at `path` that `pick` returns `Some`
+ * for, and returns that value. Times out as {@link waitForLine} does.
+ */
+export const waitForPick = <A, B>(
+  path: string,
+  pick: (line: A) => Option.Option<B>,
+  timeout: Duration.Input = "20 seconds",
+): Effect.Effect<B, NoMatchingLine> =>
+  Effect.suspend(() =>
+    Effect.fromOption(
+      Array.findFirst(readLines<A>(path), pick),
+      () => new NoMatchingLine({ path }),
+    ),
+  ).pipe(
     Effect.retry({ schedule: Schedule.spaced("100 millis") }),
     Effect.timeoutOrElse({
       duration: timeout,

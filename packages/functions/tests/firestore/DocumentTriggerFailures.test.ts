@@ -1,7 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import { randomUUID } from "node:crypto";
-import { Data, type Duration, Effect, Schema } from "effect";
+import {
+  Array,
+  Data,
+  type Duration,
+  Effect,
+  Option,
+  Predicate,
+  Schema,
+  String as String_,
+  pipe,
+} from "effect";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
@@ -9,7 +19,7 @@ import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreMo
 import * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
 import { consoleLog, spansLog, triggersLog } from "@visiolab/functions-fixture/records";
 import * as Functions from "../../src/Functions.ts";
-import { readLines, waitForLine } from "../records.ts";
+import { readLines, waitForLine, waitForPick } from "../records.ts";
 
 const project = "demo-effect-firebase";
 
@@ -35,27 +45,21 @@ interface ConsoleLine {
   readonly line: string;
 }
 
-/** A Cloud Logging entry the functions wrote, or undefined for other console output. */
-const entryOf = ({ method, line }: ConsoleLine): Record<string, unknown> | undefined => {
+/** A Cloud Logging entry the functions wrote, or none for other console output. */
+const entryOf = ({ method, line }: ConsoleLine): Option.Option<Record<string, unknown>> => {
   try {
     const entry = JSON.parse(line) as unknown;
-    return typeof entry === "object" && entry !== null && "severity" in entry
-      ? { ...entry, method }
-      : undefined;
+    return Predicate.hasProperty(entry, "severity")
+      ? Option.some({ ...entry, method })
+      : Option.none();
   } catch {
-    return undefined;
+    return Option.none();
   }
 };
 
 /** Waits for the first Cloud Logging entry that `match` accepts. */
 const waitForEntry = (match: (entry: Record<string, unknown>) => boolean) =>
-  Effect.map(
-    waitForLine<ConsoleLine>(consoleLog, (line) => {
-      const entry = entryOf(line);
-      return entry !== undefined && match(entry);
-    }),
-    (line) => entryOf(line)!,
-  );
+  waitForPick(consoleLog, (line: ConsoleLine) => Option.filter(entryOf(line), match));
 
 /** The server span of the event about the task `taskId`, once it has ended. */
 const waitForTaskSpan = (taskId: string, timeout?: Duration.Input) =>
@@ -71,8 +75,10 @@ const waitForTaskSpan = (taskId: string, timeout?: Duration.Input) =>
  */
 const firestore = () =>
   getFirestore(
-    getApps().find((app) => app.name === "triggers") ??
-      initializeApp({ projectId: project }, "triggers"),
+    pipe(
+      Array.findFirst(getApps(), (app) => app.name === "triggers"),
+      Option.getOrElse(() => initializeApp({ projectId: project }, "triggers")),
+    ),
   );
 
 const create = (path: string, data: Record<string, unknown>) =>
@@ -156,10 +162,11 @@ describe("DocumentTrigger failures", () => {
         // The Functions emulator never delivers an event again, even with
         // `retry`, so any second attempt would be the library's own.
         yield* Effect.sleep("2 seconds");
-        const attempts = readLines<TaskAttempt>(triggersLog).filter(
+        const attempts = Array.filter(
+          readLines<TaskAttempt>(triggersLog),
           (line) => line.trigger === "onTaskCreated" && line.id === id,
         );
-        expect(attempts.map((line) => line.attempt)).toEqual([1]);
+        expect(Array.map(attempts, (line) => line.attempt)).toEqual([1]);
       }),
     60_000,
   );
@@ -196,16 +203,16 @@ describe("DocumentTrigger failures", () => {
         ),
       );
       expect(failed).toMatchObject({ _tag: "LayerBroke" });
-      const logged = errors.mock.calls.map(([line]) => JSON.parse(String(line)) as unknown);
-      expect(logged).toContainEqual(
-        expect.objectContaining({
-          severity: "ERROR",
-          message: expect.stringMatching(
-            /^The Layer of a Document Trigger failed to build\n[^]*LayerBroke: The first build fails/,
-          ),
-        }),
+      const logged = Array.map(errors.mock.calls, ([line]) => JSON.parse(String(line)) as unknown);
+      const buildFailure: unknown = expect.stringMatching(
+        /^The Layer of a Document Trigger failed to build\n[^]*LayerBroke: The first build fails/,
       );
-      yield* Effect.promise(() => onThingCreated.run(thingCreated("second")));
+      expect(logged).toContainEqual(
+        expect.objectContaining({ severity: "ERROR", message: buildFailure }),
+      );
+      yield* Effect.promise(async () => {
+        await onThingCreated.run(thingCreated("second"));
+      });
       expect(handled).toEqual([{ id: "second", builds: 2 }]);
     }).pipe(Effect.scoped),
   );
@@ -265,7 +272,8 @@ describe("DocumentTrigger spans and logs", () => {
         const span = yield* waitForLine<RecordedSpan>(
           spansLog,
           (span) =>
-            span.name.startsWith("DocumentTrigger.") && span.attributes["documentPath"] === path,
+            pipe(span.name, String_.startsWith("DocumentTrigger.")) &&
+            span.attributes["documentPath"] === path,
         );
         expect(span).toMatchObject({
           name: "DocumentTrigger.posts-onCreated",

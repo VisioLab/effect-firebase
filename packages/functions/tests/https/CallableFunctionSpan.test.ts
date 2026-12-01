@@ -1,6 +1,6 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import { existsSync, readFileSync } from "node:fs";
-import { Effect } from "effect";
+import { Array, Effect, Option, String, pipe } from "effect";
 import { spansLog } from "@visiolab/functions-fixture/records";
 
 const emulatorHost = process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:5001";
@@ -23,10 +23,12 @@ interface RecordedSpan {
 
 const readSpans = (): ReadonlyArray<RecordedSpan> =>
   existsSync(spansLog)
-    ? readFileSync(spansLog, "utf8")
-        .split("\n")
-        .filter((line) => line !== "")
-        .map((line) => JSON.parse(line) as RecordedSpan)
+    ? pipe(
+        readFileSync(spansLog, "utf8"),
+        String.split("\n"),
+        Array.filter(String.isNonEmpty),
+        Array.map((line) => JSON.parse(line) as RecordedSpan),
+      )
     : [];
 
 /**
@@ -51,18 +53,19 @@ const call = (deployedName: string, headers: Record<string, string> = {}) =>
 /** The server span of the call `callId`: the parent of the span its handler opened. */
 const serverSpanOf = (callId: string) => {
   const spans = readSpans();
-  const handler = spans.find(
+  const handler = Array.findFirst(
+    spans,
     (span) => span.name === "fixture.handler" && span.attributes["callId"] === callId,
   );
-  expect(handler).toBeDefined();
-  const server = spans.find((span) => span.spanId === handler?.parent?.spanId);
-  expect(server).toBeDefined();
-  expect(handler?.parent?.traceId).toBe(server?.traceId);
-  return server!;
+  assert(Option.isSome(handler));
+  const server = Array.findFirst(spans, (span) => span.spanId === handler.value.parent?.spanId);
+  assert(Option.isSome(server));
+  expect(handler.value.parent?.traceId).toBe(server.value.traceId);
+  return server.value;
 };
 
 const childrenOf = (span: RecordedSpan) =>
-  readSpans().filter((child) => child.parent?.spanId === span.spanId);
+  Array.filter(readSpans(), (child) => child.parent?.spanId === span.spanId);
 
 describe("CallableFunction spans", () => {
   it.effect("runs each call of a Callable in no group in a root server span", () =>
@@ -90,7 +93,7 @@ describe("CallableFunction spans", () => {
     "names a member's span after its deployed name and nests the Layer build in the first call",
     () =>
       Effect.gen(function* () {
-        const builtBefore = readSpans().some((span) => span.name === "fixture.build");
+        const builtBefore = Array.some(readSpans(), (span) => span.name === "fixture.build");
         const first = serverSpanOf(yield* call("tracing-traced"));
         const second = serverSpanOf(yield* call("tracing-traced"));
         for (const span of [first, second]) {
@@ -108,13 +111,13 @@ describe("CallableFunction spans", () => {
         }
         // On a warm emulator an earlier run's first call built the Layer.
         if (!builtBefore) {
-          const build = childrenOf(first).find((span) => span.name === "fixture.build");
-          expect(build).toBeDefined();
-          expect(BigInt(build!.startTime)).toBeGreaterThanOrEqual(BigInt(first.startTime));
-          expect(BigInt(build!.endTime)).toBeLessThanOrEqual(BigInt(first.endTime));
+          const build = Array.findFirst(childrenOf(first), (span) => span.name === "fixture.build");
+          assert(Option.isSome(build));
+          expect(BigInt(build.value.startTime)).toBeGreaterThanOrEqual(BigInt(first.startTime));
+          expect(BigInt(build.value.endTime)).toBeLessThanOrEqual(BigInt(first.endTime));
         }
-        expect(childrenOf(second).map((span) => span.name)).toEqual(["fixture.handler"]);
-        for (const build of readSpans().filter((span) => span.name === "fixture.build")) {
+        expect(Array.map(childrenOf(second), (span) => span.name)).toEqual(["fixture.handler"]);
+        for (const build of Array.filter(readSpans(), (span) => span.name === "fixture.build")) {
           expect(build.parent).not.toBeNull();
         }
       }),
@@ -148,7 +151,7 @@ describe("CallableFunction spans", () => {
         const span = serverSpanOf(
           yield* call("traced", {
             "X-Cloud-Trace-Context": `${traceId}/4096;o=0`,
-            traceparent: `00-${"a".repeat(32)}-00f067aa0ba902b7-01`,
+            traceparent: `00-${pipe("a", String.repeat(32))}-00f067aa0ba902b7-01`,
           }),
         );
         expect(span.parent).toEqual({ traceId, spanId: "0000000000001000", sampled: false });

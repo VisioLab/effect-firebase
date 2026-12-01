@@ -76,7 +76,7 @@
  * @stability unstable
  * @since 0.3.0
  */
-import type { Layer } from "effect";
+import { type Layer, Record as Record_ } from "effect";
 import type * as Callable from "@visiolab/effect-firebase/functions/Callable";
 import type * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
 import type * as FirebaseFunction from "@visiolab/effect-firebase/functions/FirebaseFunction";
@@ -469,14 +469,13 @@ export const group = <G extends FunctionGroup.Any, E>(
   live: Layer.Layer<GroupServices<G>, E>,
   options?: GroupOptions<G>,
 ): GroupExports<G> => {
-  const exports: Record<string, unknown> = {};
-  for (const [name, fn] of Object.entries(group.functions)) {
-    exports[name] = kinds.deploy(
+  const exports = Record_.map(group.functions, (fn, name) =>
+    kinds.deploy(
       group,
       fn,
       live,
       (options as Record<string, object | undefined> | undefined)?.[name],
-    );
-  }
+    ),
+  );
   return { [group.identifier]: exports } as GroupExports<G>;
 };

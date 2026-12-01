@@ -1,5 +1,5 @@
 /** @internal */
-import { Context, type Effect, type Schema } from "effect";
+import { Array, Context, type Effect, type Schema } from "effect";
 import type { unhandled } from "effect/Types";
 
 /** @internal */
@@ -43,15 +43,20 @@ export type Attached<X> = X extends { readonly "~Middleware": infer M } ? M : ne
  */
 export type AttachedServices<X> = X extends { readonly "~MiddlewareServices": infer R } ? R : never;
 
-/** @internal */
-export const Service = (
+/**
+ * Builds the class behind `CallableMiddleware.Service`. Its public type is
+ * phantom-typed by the caller, so it is only asserted as `S` here.
+ *
+ * @internal
+ */
+export const Service = <S>(
   id: string,
   options?: { readonly error?: Schema.Top | ReadonlyArray<Schema.Top> | undefined },
-) => {
-  class Service extends Context.Service<Service, any>()(id) {}
-  const self = Service as any;
-  self[TypeId] = TypeId;
+): S => {
+  class Service extends Context.Service<Service, Implementation>()(id) {}
   const error = options?.error;
-  self.error = new Set(error === undefined ? [] : Array.isArray(error) ? error : [error]);
-  return self;
+  return Object.assign(Service, {
+    [TypeId]: TypeId,
+    error: new Set(error === undefined ? [] : Array.ensure(error)),
+  }) as unknown as S;
 };

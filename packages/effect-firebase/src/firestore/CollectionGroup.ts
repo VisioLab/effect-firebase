@@ -36,7 +36,7 @@
  * @stability unstable
  * @since 0.2.0
  */
-import type { Inspectable, Result } from "effect";
+import type { Array, Inspectable, Result } from "effect";
 import type * as Collection from "./Collection.ts";
 import type { UndefinedCollectionError } from "./Firestore.ts";
 import * as collectionGroup from "./internal/collectionGroup.ts";
@@ -224,7 +224,7 @@ export const isCollectionGroup: (u: unknown) => u is Any = collectionGroup.isCol
  * @category constructors
  * @since 0.2.0
  */
-export const make: <const Members extends readonly [Collection.Any, ...Array<Collection.Any>]>(
+export const make: <const Members extends Array.NonEmptyReadonlyArray<Collection.Any>>(
   ...members: Valid<Members>
 ) => CollectionGroup<Members[number]> = collectionGroup.make;
 

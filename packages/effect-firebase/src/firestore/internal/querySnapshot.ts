@@ -1,4 +1,4 @@
-import { Inspectable, Predicate } from "effect";
+import { Array, Inspectable, Predicate } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as DocumentSnapshot from "../DocumentSnapshot.ts";
 import type * as QuerySnapshot from "../QuerySnapshot.ts";
@@ -21,7 +21,7 @@ const QuerySnapshotProto = {
   toJSON(this: QuerySnapshotImpl) {
     return {
       _id: "QuerySnapshot",
-      docs: this.docs.map((doc) => doc.toJSON()),
+      docs: Array.map(this.docs, (doc) => doc.toJSON()),
       ...extraToJson(this),
     };
   },

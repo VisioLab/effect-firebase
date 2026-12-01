@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Array, Effect } from "effect";
 import { defaultAppName } from "@visiolab/effect-firebase/app/App";
 import * as Admin from "firebase-admin/app";
 import * as App from "../../src/app/App.ts";
 
-const isRegistered = (name: string) => Admin.getApps().some((app) => app.name === name);
+const isRegistered = (name: string) => Array.some(Admin.getApps(), (app) => app.name === name);
 
 describe("App", () => {
   it.effect("initializes an app and deletes it when the scope closes", () =>

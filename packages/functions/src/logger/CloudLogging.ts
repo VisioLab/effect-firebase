@@ -9,7 +9,20 @@
  * @stability unstable
  * @since 0.3.0
  */
-import { Cause, Console, Formatter, Inspectable, type Layer, Logger, References } from "effect";
+import {
+  Array,
+  Cause,
+  Console,
+  Formatter,
+  Inspectable,
+  type Layer,
+  Logger,
+  Record as Record_,
+  References,
+  String,
+  Tuple,
+  pipe,
+} from "effect";
 import type * as LogLevel from "effect/LogLevel";
 
 const severities: Record<LogLevel.LogLevel, string> = {
@@ -77,7 +90,7 @@ const severities: Record<LogLevel.LogLevel, string> = {
  */
 export const logger: Logger.Logger<unknown, void> = Logger.make(
   ({ cause, date, fiber, logLevel, message }) => {
-    const values = Array.isArray(message) ? message : [message];
+    const values = Array.ensure(message);
     const [first, ...args] = values;
     let text =
       values.length === 0
@@ -95,10 +108,14 @@ export const logger: Logger.Logger<unknown, void> = Logger.make(
     const logSpans = fiber.getRef(References.CurrentLogSpans);
     if (logSpans.length > 0) {
       const now = date.getTime();
-      entry["spans"] = Object.fromEntries(logSpans.map(([label, start]) => [label, now - start]));
+      entry["spans"] = pipe(
+        logSpans,
+        Array.map(([label, start]) => Tuple.make(label, now - start)),
+        Record_.fromEntries,
+      );
     }
-    for (const key of Object.keys(entry)) {
-      if (key.startsWith("logging.googleapis.com/")) delete entry[key];
+    for (const key of Record_.keys(entry)) {
+      if (pipe(key, String.startsWith("logging.googleapis.com/"))) delete entry[key];
     }
     entry["severity"] = severities[logLevel];
     entry["message"] = text;

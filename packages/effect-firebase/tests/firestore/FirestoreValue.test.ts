@@ -1,5 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
-import { BigDecimal, DateTime, Duration, Effect, Option, Schema, SchemaGetter } from "effect";
+import {
+  BigDecimal,
+  DateTime,
+  Duration,
+  Effect,
+  Option,
+  Record,
+  Schema,
+  SchemaGetter,
+} from "effect";
 import * as DocumentPath from "../../src/firestore/DocumentPath.ts";
 import * as FieldValue from "../../src/firestore/FieldValue.ts";
 import * as FirestoreModel from "../../src/firestore/FirestoreModel.ts";
@@ -11,7 +20,10 @@ import * as Timestamp from "../../src/firestore/Timestamp.ts";
 const PortableTimestamp = FirestoreSchema.Timestamp;
 
 class MoneyValue {
-  constructor(readonly cents: number) {}
+  readonly cents: number;
+  constructor(cents: number) {
+    this.cents = cents;
+  }
 }
 
 /** A declaration that only knows its JSON form, as a string of whole units. */
@@ -222,7 +234,10 @@ describe("toCodecFirestore", () => {
 
   describe("values Firestore can't store", () => {
     class Unmapped {
-      constructor(readonly name: string) {}
+      readonly name: string;
+      constructor(name: string) {
+        this.name = name;
+      }
     }
     const Model = Schema.Struct({
       title: Schema.String,
@@ -307,7 +322,7 @@ describe("toCodecFirestore", () => {
         };
 
         const encoded = (yield* encode(Model)(value)) as Record<string, unknown>;
-        for (const [key, field] of Object.entries(value)) {
+        for (const [key, field] of Record.toEntries(value)) {
           expect(encoded[key]).toStrictEqual(field);
         }
         expect(FirestoreValue.isFirestoreValue(encoded)).toBe(true);

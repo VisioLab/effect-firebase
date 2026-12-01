@@ -1,14 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Array, Effect, Layer, String, pipe } from "effect";
 import * as Callable from "@visiolab/effect-firebase/functions/Callable";
 import { deleteApp, initializeApp } from "firebase/app";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 import * as Functions from "../../src/Functions.ts";
 import { Users } from "@visiolab/functions-fixture/contract";
 
-const [host = "127.0.0.1", port = "5001"] = (process.env["FUNCTIONS_EMULATOR_HOST"] ?? "").split(
-  ":",
-);
+const parts = String.split(process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:5001", ":");
+const host = pipe(parts, Array.initNonEmpty, Array.join(":"));
+const port = Array.lastNonEmpty(parts);
 
 /**
  * The client SDK's Functions in `region`, pointed at the emulator, outside any

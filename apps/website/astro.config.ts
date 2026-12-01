@@ -14,8 +14,8 @@ const moduleItems = (dir: string) => {
   const groups = new Map<string, Array<SidebarLink>>();
   const items: Array<SidebarLink | { label: string; items: Array<SidebarLink> }> = [];
   for (const module of publicModules(dir)) {
-    const item = { label: module.split("/").at(-1)!, link: `/api/${dir}/${module}/` };
     const slash = module.lastIndexOf("/");
+    const item = { label: module.slice(slash + 1), link: `/api/${dir}/${module}/` };
     if (slash === -1) {
       items.push(item);
       continue;
@@ -25,7 +25,7 @@ const moduleItems = (dir: string) => {
     if (group === undefined) {
       group = [];
       groups.set(directory, group);
-      items.push({ label: directory[0]!.toUpperCase() + directory.slice(1), items: group });
+      items.push({ label: directory.charAt(0).toUpperCase() + directory.slice(1), items: group });
     }
     group.push(item);
   }

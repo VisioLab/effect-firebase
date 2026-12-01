@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
-import { Effect, Layer, Queue, Schema, Stream } from "effect";
+import { Array, Effect, Layer, Predicate, Queue, Schema, Stream } from "effect";
 import { Firestore, FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
 import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
@@ -28,7 +28,7 @@ vi.mock("firebase/firestore", async (importOriginal) => {
     onSnapshot: (...args: ReadonlyArray<unknown>) => {
       if (listeners.failWith !== undefined) {
         // The error callback is the second one, wherever listen options put it.
-        const [, onError] = args.filter((arg) => typeof arg === "function");
+        const [, onError] = Array.filter(args, Predicate.isFunction);
         (onError as (error: Error) => void)(listeners.failWith);
         return () => {};
       }
@@ -74,7 +74,7 @@ describe("ClientFirestore.streamDoc", () => {
 
       const first = yield* firestore.streamDoc(hello).pipe(Stream.take(1), Stream.runCollect);
 
-      expect(first.map(DocumentSnapshot.isMissing)).toEqual([true]);
+      expect(Array.map(first, DocumentSnapshot.isMissing)).toEqual([true]);
       expect(listeners.detached).toBe(1);
     }).pipe(Effect.provide(layer)),
   );
@@ -130,7 +130,7 @@ describe("ClientFirestore streams, Snapshot Metadata", () => {
       yield* firestore.setDoc(hello, { title: "Hello", views: 1 });
       const written = yield* Queue.take(snapshots);
       expect(written.metadata).toEqual({ fromCache: false, hasPendingWrites: true });
-      expect(written.docs.map((doc) => doc.metadata)).toEqual([
+      expect(Array.map(written.docs, (doc) => doc.metadata)).toEqual([
         { fromCache: false, hasPendingWrites: true },
       ]);
     }).pipe(Effect.scoped, Effect.provide(layer)),

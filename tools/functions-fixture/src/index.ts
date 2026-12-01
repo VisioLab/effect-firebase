@@ -6,6 +6,7 @@
  */
 import { appendFileSync } from "node:fs";
 import {
+  Array as Array_,
   Cause,
   Context,
   Data,
@@ -15,7 +16,10 @@ import {
   Layer,
   Logger,
   Option,
+  Record,
+  String as String_,
   Tracer,
+  pipe,
 } from "effect";
 import * as Callable from "@visiolab/effect-firebase/functions/Callable";
 import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
@@ -92,7 +96,7 @@ export const { users } = Functions.group(
   Users,
   Layer.mergeAll(
     Callable.toLayer(Users, "create", ({ name, birthday }) =>
-      Effect.succeed({ id: name.toLowerCase(), name, birthday }),
+      Effect.succeed({ id: String_.toLowerCase(name), name, birthday }),
     ),
     Callable.toLayer(Users, "get", ({ id }) => Effect.succeed({ id, servedBy: "users" })),
     Callable.toLayer(Users, "delete", () => Effect.void),
@@ -144,7 +148,7 @@ class RecordedSpan extends Tracer.NativeSpan {
       traceId: this.traceId,
       spanId: this.spanId,
       sampled: this.sampled,
-      attributes: Object.fromEntries(this.attributes),
+      attributes: Record.fromEntries(this.attributes),
       parent:
         parent === undefined
           ? null
@@ -186,7 +190,7 @@ export const { tracing } = Functions.group(
 
 const ServerLogLive = Logger.layer([
   Logger.make(({ cause, logLevel, message }) => {
-    const values = (Array.isArray(message) ? message : [message]).map(String);
+    const values = pipe(message, Array_.ensure, Array_.map(String));
     if (cause.reasons.length > 0) values.push(Cause.pretty(cause));
     appendFileSync(serverLog, `${JSON.stringify({ level: logLevel, message: values })}\n`);
   }),
@@ -274,7 +278,10 @@ export const { whoAmI } = Functions.make(
 for (const method of ["log", "error"] as const) {
   const write = console[method].bind(console);
   console[method] = (...args: Array<unknown>) => {
-    appendFileSync(consoleLog, `${JSON.stringify({ method, line: args.map(String).join(" ") })}\n`);
+    appendFileSync(
+      consoleLog,
+      `${JSON.stringify({ method, line: pipe(args, Array_.map(String), Array_.join(" ")) })}\n`,
+    );
     write(...args);
   };
 }
@@ -408,7 +415,9 @@ export const { onPostCreated } = Functions.make(
 export const { posts } = Functions.group(
   PostFunctions,
   Layer.mergeAll(
-    Callable.toLayer(PostFunctions, "shout", ({ title }) => Effect.succeed(title.toUpperCase())),
+    Callable.toLayer(PostFunctions, "shout", ({ title }) =>
+      Effect.succeed(String_.toUpperCase(title)),
+    ),
     DocumentTrigger.toLayer(PostFunctions, "onCreated", recordPostCreated("posts-onCreated")),
     SpanRecorder,
   ),

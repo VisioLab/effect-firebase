@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Schema, Struct } from "effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Callable from "../../src/functions/Callable.ts";
 import * as CallableError from "../../src/functions/CallableError.ts";
@@ -27,7 +27,7 @@ const call = <A, E, R>(
 describe("FunctionGroup", () => {
   it("serves its members under their names", () => {
     expect(Users.identifier).toBe("users");
-    expect(Object.keys(Users.functions)).toEqual(["get", "delete"]);
+    expect(Struct.keys(Users.functions)).toEqual(["get", "delete"]);
     expect(Users.functions.get).toBe(GetUser);
   });
 

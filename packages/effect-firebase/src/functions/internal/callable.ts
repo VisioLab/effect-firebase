@@ -1,5 +1,5 @@
 /** @internal */
-import { Context, Effect, Layer, Pipeable, Schema } from "effect";
+import { Array, Context, Data, Effect, Layer, Pipeable, pipe, Schema } from "effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type { unhandled } from "effect/Types";
 import * as CallableError from "../CallableError.ts";
@@ -33,7 +33,7 @@ const Proto = {
       payload: this.payload,
       success: this.success,
       error: this.error,
-      middlewares: new Set([...this.middlewares, middleware]),
+      middlewares: new Set(Array.append(this.middlewares, middleware)),
     });
   },
   pipe() {
@@ -42,7 +42,8 @@ const Proto = {
 };
 
 /** @internal */
-export const make = (fields: Fields): Fields => Object.assign(Object.create(Proto), fields);
+export const make = (fields: Fields): Fields =>
+  Object.assign(Object.create(Proto) as typeof Proto, fields);
 
 /**
  * A handler as it sits in the context: the services it was built with are
@@ -125,10 +126,12 @@ export const spanAttributes = (
  *
  * @internal
  */
-export const errorSchemas = (callable: Fields): ReadonlyArray<Schema.Top> => [
-  ...callable.error,
-  ...[...callable.middlewares].flatMap((middleware) => [...middleware.error]),
-];
+export const errorSchemas = (callable: Fields): ReadonlyArray<Schema.Top> =>
+  pipe(
+    Array.fromIterable(callable.middlewares),
+    Array.flatMap((middleware) => Array.fromIterable(middleware.error)),
+    Array.prependAll(callable.error),
+  );
 
 /**
  * Turns a failure of the call into the answer that carries it: the code of
@@ -157,9 +160,9 @@ const encodeFailure = (schemas: ReadonlyArray<Schema.Top>, error: unknown) =>
  * The failure of a raw Payload that doesn't decode, as it leaves the chain.
  * Middleware sees it like any other failure.
  */
-class PayloadDecodeError {
-  constructor(readonly cause: Schema.SchemaError) {}
-}
+class PayloadDecodeError extends Data.TaggedError("PayloadDecodeError")<{
+  readonly cause: Schema.SchemaError;
+}> {}
 
 /**
  * The middleware chain of `callable` in `group`, or in no group, around the
@@ -177,7 +180,10 @@ export const chain = (group: FirebaseFunction.Group | undefined, callable: Field
     const handler = yield* Effect.service(handlerKey(group?.identifier, callable.name));
     const context = yield* Effect.context<never>();
     // Innermost first: a middleware attached later wraps the ones before it.
-    const implementations = [...callable.middlewares].map((key) => Context.getUnsafe(context, key));
+    const implementations = pipe(
+      Array.fromIterable(callable.middlewares),
+      Array.map((key) => Context.getUnsafe(context, key)),
+    );
     const decode = Schema.decodeUnknownEffect(codec(callable.payload));
     return (
       request: CallableRequest.CallableRequest,
@@ -185,7 +191,7 @@ export const chain = (group: FirebaseFunction.Group | undefined, callable: Field
       let effect: Effect.Effect<unknown, PayloadDecodeError | unhandled> = decode(
         request.data,
       ).pipe(
-        Effect.mapError((cause) => new PayloadDecodeError(cause)),
+        Effect.mapError((cause) => new PayloadDecodeError({ cause })),
         Effect.flatMap(handler),
       );
       for (const implementation of implementations) {
@@ -270,9 +276,6 @@ export const handler = (group: FirebaseFunction.Group | undefined, callable: Fie
         ),
         // The Payload was encoded from its own type, so a Payload that doesn't
         // decode back is a defect of its schema.
-        Effect.catchIf(
-          (error): error is PayloadDecodeError => error instanceof PayloadDecodeError,
-          (error) => Effect.die(error.cause),
-        ),
+        Effect.catchTag("PayloadDecodeError", (error) => Effect.die(error.cause)),
       );
   });

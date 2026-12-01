@@ -93,7 +93,7 @@ export const make = <R, E>(live: Layer.Layer<R, E>, options: Options) => {
           Effect.onError(() => Effect.sync(() => deferred.attach(Context.empty()))),
           Effect.onError((cause) => options.onBuildFailure(cause)),
         );
-        deferred.attach(services as Context.Context<never>);
+        deferred.attach(services);
         return yield* Effect.provideContext(body, services);
       }).pipe(
         Effect.withSpan(options.span, { ...spanOptions, parent }),

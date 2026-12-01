@@ -259,7 +259,7 @@ const ArrayUnionSentinel = elementsSentinel(
 
 /** @internal */
 export const ArrayUnion = <S extends Schema.Top>(item: S): FirestoreSchema.ArrayUnion<S> =>
-  ArrayUnionSentinel(item) as unknown as FirestoreSchema.ArrayUnion<S>;
+  ArrayUnionSentinel(item);
 
 const ArrayRemoveSentinel = elementsSentinel(
   "ArrayRemove",
@@ -269,7 +269,7 @@ const ArrayRemoveSentinel = elementsSentinel(
 
 /** @internal */
 export const ArrayRemove = <S extends Schema.Top>(item: S): FirestoreSchema.ArrayRemove<S> =>
-  ArrayRemoveSentinel(item) as unknown as FirestoreSchema.ArrayRemove<S>;
+  ArrayRemoveSentinel(item);
 
 /** @internal */
 export const ArrayOr = <S extends Schema.Top>(item: S): FirestoreSchema.ArrayOr<S> =>

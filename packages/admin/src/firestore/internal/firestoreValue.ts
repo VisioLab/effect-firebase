@@ -1,4 +1,4 @@
-import { Predicate, type Result } from "effect";
+import { Array, Predicate, type Result } from "effect";
 import * as DocumentPath from "@visiolab/effect-firebase/firestore/DocumentPath";
 import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
 import type { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
@@ -16,8 +16,8 @@ const writer = (firestore: Admin.Firestore): FirestoreValue.Writer => ({
   serverTimestamp: () => Admin.FieldValue.serverTimestamp(),
   increment: (increment) => Admin.FieldValue.increment(increment.by),
   deleteField: () => Admin.FieldValue.delete(),
-  arrayUnion: (union, walk) => Admin.FieldValue.arrayUnion(...union.elements.map(walk)),
-  arrayRemove: (remove, walk) => Admin.FieldValue.arrayRemove(...remove.elements.map(walk)),
+  arrayUnion: (union, walk) => Admin.FieldValue.arrayUnion(...Array.map(union.elements, walk)),
+  arrayRemove: (remove, walk) => Admin.FieldValue.arrayRemove(...Array.map(remove.elements, walk)),
 });
 
 /** @internal */
@@ -54,11 +54,15 @@ const reader: FirestoreValue.Reader = (u, { walk, fail }) => {
         break;
       case "FieldValue.arrayUnion":
         if (Array.isArray(sentinel.elements))
-          return FieldValue.arrayUnion(...sentinel.elements.map(walk));
+          return FieldValue.arrayUnion(...Array.map(sentinel.elements, walk));
         break;
       case "FieldValue.arrayRemove":
         if (Array.isArray(sentinel.elements))
-          return FieldValue.arrayRemove(...sentinel.elements.map(walk));
+          return FieldValue.arrayRemove(...Array.map(sentinel.elements, walk));
+        break;
+      case undefined:
+        // A sentinel without a method name; one added to the SDK since falls
+        // through the switch the same way.
         break;
     }
     return fail(`the sentinel ${sentinel.methodName ?? u.constructor.name}`);

@@ -31,6 +31,11 @@ export const call = <A>(
 export const serve = <S, R>(
   group: FunctionGroup.Any | undefined,
   fn: FirebaseFunction.Any,
-  api: (...args: ReadonlyArray<never>) => Effect.Effect<S, never, any>,
-  // @effect-diagnostics-next-line anyUnknownInErrorContext:off `Functions.make` and `Functions.group` checked that `live` provides what `api` requires
-): Effect.Effect<S, never, R> => call(group, fn, api);
+  api: (...args: ReadonlyArray<never>) => Effect.Effect<S, never, unknown>,
+): Effect.Effect<S, never, R> =>
+  // `Functions.make` and `Functions.group` checked that `live` provides what
+  // `api` requires, so the requirements are relabelled as `R`.
+  // TODO(#294): thread each member's requirements through `Functions.group` so
+  // this relabelling, and its suppression, can go.
+  // @effect-diagnostics-next-line anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off
+  call(group, fn, api) as Effect.Effect<S, never, R>;

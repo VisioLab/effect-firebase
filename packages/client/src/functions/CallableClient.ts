@@ -34,7 +34,7 @@
  * @stability unstable
  * @since 0.3.0
  */
-import { Effect, Schema } from "effect";
+import { Array, Effect, Record as Record_, Schema, String, pipe } from "effect";
 import type { unhandled } from "effect/Types";
 import * as Callable from "@visiolab/effect-firebase/functions/Callable";
 import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
@@ -145,14 +145,14 @@ const method = (
       }
       return Effect.fail(fail(new CallableError.TransportError({ cause: error })));
     }
-    const code = error.code.replace(/^functions\//, "") as CallableError.ErrorCode;
-    const candidates = errors.filter((schema) => Callable.getErrorCode(schema) === code);
+    const code = pipe(error.code, String.replace(/^functions\//, "")) as CallableError.ErrorCode;
+    const candidates = Array.filter(errors, (schema) => Callable.getErrorCode(schema) === code);
     if (candidates.length === 0 || error.details === undefined) {
       return Effect.fail(
         fail(
           new CallableError.ResponseError({
             code,
-            message: error.message.replace(statusSuffix, ""),
+            message: pipe(error.message, String.replace(statusSuffix, "")),
             details: error.details,
           }),
         ),
@@ -274,6 +274,9 @@ export const make = <T extends Callable.Any | FunctionGroup.Any>(
 ): Effect.Effect<Client<T>, never, ClientFunctions.ClientFunctions> =>
   Effect.map(Effect.service(ClientFunctions.ClientFunctions), ({ instance }) => {
     if (!FunctionGroup.isFunctionGroup(target)) {
+      // TypeScript cannot narrow the generic `T` by excluding `FunctionGroup.Any`,
+      // so the cast is needed; the rule checks against `T`'s constraint and misses that.
+      // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
       const callable = target as Callable.Any;
       return {
         [callable.name]: method(
@@ -285,7 +288,7 @@ export const make = <T extends Callable.Any | FunctionGroup.Any>(
       } as Client<T>;
     }
     const client: Record<string, ReturnType<typeof method>> = {};
-    for (const [name, member] of Object.entries(target.functions)) {
+    for (const [name, member] of Record_.toEntries(target.functions)) {
       // Only Callables are called by a client.
       if (member.kind !== "Callable") continue;
       client[name] = method(

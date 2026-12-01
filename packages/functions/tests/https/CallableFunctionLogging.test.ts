@@ -1,6 +1,6 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import { existsSync, readFileSync } from "node:fs";
-import { Effect } from "effect";
+import { Array, Effect, Option, Predicate, String, pipe } from "effect";
 import { consoleLog, serverLog, spansLog } from "@visiolab/functions-fixture/records";
 
 const emulatorHost = process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:5001";
@@ -8,10 +8,12 @@ const project = "demo-effect-firebase";
 
 const readLines = <A>(path: string): ReadonlyArray<A> =>
   existsSync(path)
-    ? readFileSync(path, "utf8")
-        .split("\n")
-        .filter((line) => line !== "")
-        .map((line) => JSON.parse(line) as A)
+    ? pipe(
+        readFileSync(path, "utf8"),
+        String.split("\n"),
+        Array.filter(String.isNonEmpty),
+        Array.map((line) => JSON.parse(line) as A),
+      )
     : [];
 
 /** A Cloud Logging entry the functions wrote, with the console method that wrote it. */
@@ -19,23 +21,24 @@ type Entry = Record<string, unknown> & { readonly method: "log" | "error" };
 
 /** The Cloud Logging entries the functions wrote. Other console output is skipped. */
 const readEntries = () =>
-  readLines<{ readonly method: "log" | "error"; readonly line: string }>(consoleLog).flatMap(
-    ({ method, line }) => {
+  pipe(
+    readLines<{ readonly method: "log" | "error"; readonly line: string }>(consoleLog),
+    Array.flatMap(({ method, line }) => {
       try {
         const entry = JSON.parse(line) as unknown;
-        return typeof entry === "object" && entry !== null && "severity" in entry
-          ? [{ ...entry, method } as Entry]
-          : [];
+        if (!Predicate.hasProperty(entry, "severity")) return [];
+        const logged: Entry = { ...entry, method };
+        return [logged];
       } catch {
         return [];
       }
-    },
+    }),
   );
 
 /** The caller's address, as Google's front end forwards it. */
 const callerAddress = "203.0.113.7";
 
-const randomTraceId = () => crypto.randomUUID().replaceAll("-", "");
+const randomTraceId = () => pipe(crypto.randomUUID(), String.replaceAll("-", ""));
 
 /**
  * Calls the Callable Function `deployedName` with `data`, under the trace
@@ -71,18 +74,19 @@ describe("CallableFunction logging", () => {
       const traceId = randomTraceId();
       const callId = crypto.randomUUID();
       expect(yield* call("logged", traceId, { callId })).toBe(200);
-      const server = readLines<RecordedSpan>(spansLog).find(
+      const server = Array.findFirst(
+        readLines<RecordedSpan>(spansLog),
         (span) => span.name === "CallableFunction.logged" && span.attributes["callId"] === callId,
       );
-      expect(server).toBeDefined();
-      const entries = readEntries().filter((entry) => entry["callId"] === callId);
-      expect(entries.map((entry) => entry["message"])).toEqual(["first", "second"]);
+      assert(Option.isSome(server));
+      const entries = Array.filter(readEntries(), (entry) => entry["callId"] === callId);
+      expect(Array.map(entries, (entry) => entry["message"])).toEqual(["first", "second"]);
       for (const entry of entries) {
         expect(entry).toMatchObject({
           method: "log",
           severity: "INFO",
           "logging.googleapis.com/trace": traceField(traceId),
-          "logging.googleapis.com/spanId": server?.spanId,
+          "logging.googleapis.com/spanId": server.value.spanId,
           "logging.googleapis.com/trace_sampled": true,
         });
       }
@@ -92,17 +96,19 @@ describe("CallableFunction logging", () => {
   it.effect("logs the Layer build under the span of the call that runs it", () =>
     Effect.gen(function* () {
       expect(yield* call("logged", randomTraceId(), { callId: crypto.randomUUID() })).toBe(200);
-      const builds = readEntries().filter((entry) => entry["message"] === "Building logged");
+      const builds = Array.filter(readEntries(), (entry) => entry["message"] === "Building logged");
       expect(builds.length).toBeGreaterThan(0);
-      const servers = readLines<RecordedSpan>(spansLog).filter(
+      const servers = Array.filter(
+        readLines<RecordedSpan>(spansLog),
         (span) => span.name === "CallableFunction.logged",
       );
       for (const build of builds) {
-        const server = servers.find(
+        const server = Array.findFirst(
+          servers,
           (span) => span.spanId === build["logging.googleapis.com/spanId"],
         );
-        expect(server).toBeDefined();
-        expect(build["logging.googleapis.com/trace"]).toBe(traceField(server!.traceId));
+        assert(Option.isSome(server));
+        expect(build["logging.googleapis.com/trace"]).toBe(traceField(server.value.traceId));
       }
     }),
   );
@@ -114,13 +120,14 @@ describe("CallableFunction logging", () => {
         const traceId = randomTraceId();
         const callId = crypto.randomUUID();
         expect(yield* call("audited", traceId, { callId })).toBe(401);
-        const server = readLines<RecordedSpan>(spansLog).find(
+        const server = Array.findFirst(
+          readLines<RecordedSpan>(spansLog),
           (span) =>
             span.name === "CallableFunction.audited" && span.attributes["callId"] === callId,
         );
-        expect(server).toBeDefined();
-        const entries = readEntries().filter((entry) => entry["callId"] === callId);
-        expect(entries.map((entry) => [entry["message"], entry["severity"]])).toEqual([
+        assert(Option.isSome(server));
+        const entries = Array.filter(readEntries(), (entry) => entry["callId"] === callId);
+        expect(Array.map(entries, (entry) => [entry["message"], entry["severity"]])).toEqual([
           ["Audit", "INFO"],
           ["Rejected", "WARNING"],
         ]);
@@ -130,7 +137,7 @@ describe("CallableFunction logging", () => {
         for (const entry of entries) {
           expect(entry).toMatchObject({
             "logging.googleapis.com/trace": traceField(traceId),
-            "logging.googleapis.com/spanId": server?.spanId,
+            "logging.googleapis.com/spanId": server.value.spanId,
             "logging.googleapis.com/trace_sampled": true,
           });
         }
@@ -139,7 +146,7 @@ describe("CallableFunction logging", () => {
 
   it.effect("logs concurrent calls each under its own trace", () =>
     Effect.gen(function* () {
-      const calls = Array.from({ length: 4 }, () => ({
+      const calls = Array.makeBy(4, () => ({
         traceId: randomTraceId(),
         callId: crypto.randomUUID(),
       }));
@@ -148,7 +155,7 @@ describe("CallableFunction logging", () => {
       });
       const entries = readEntries();
       for (const { traceId, callId } of calls) {
-        const own = entries.filter((entry) => entry["callId"] === callId);
+        const own = Array.filter(entries, (entry) => entry["callId"] === callId);
         expect(own).toHaveLength(2);
         for (const entry of own) {
           expect(entry["logging.googleapis.com/trace"]).toBe(traceField(traceId));
@@ -161,7 +168,8 @@ describe("CallableFunction logging", () => {
     Effect.gen(function* () {
       const traceId = randomTraceId();
       expect(yield* call("failing-fail", traceId, { with: "defect" })).toBe(500);
-      const errors = readEntries().filter(
+      const errors = Array.filter(
+        readEntries(),
         (entry) => entry["logging.googleapis.com/trace"] === traceField(traceId),
       );
       expect(errors).toHaveLength(1);
@@ -176,7 +184,8 @@ describe("CallableFunction logging", () => {
     Effect.gen(function* () {
       const traceId = randomTraceId();
       expect(yield* call("brokenBuild", traceId)).toBe(500);
-      const errors = readEntries().filter(
+      const errors = Array.filter(
+        readEntries(),
         (entry) => entry["logging.googleapis.com/trace"] === traceField(traceId),
       );
       expect(errors).toHaveLength(1);
@@ -194,7 +203,8 @@ describe("CallableFunction logging", () => {
       expect(yield* call("fail", traceId, { with: "defect" })).toBe(500);
       expect(readLines(serverLog).length).toBeGreaterThan(before);
       expect(
-        readEntries().filter(
+        Array.filter(
+          readEntries(),
           (entry) => entry["logging.googleapis.com/trace"] === traceField(traceId),
         ),
       ).toEqual([]);

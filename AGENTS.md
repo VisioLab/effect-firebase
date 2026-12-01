@@ -75,6 +75,17 @@ The API reference on the website (`apps/website`) is generated from the JSDoc of
 - Give `@example` a title after the tag and a fenced `ts` block with full imports from the packages' public entry points. Examples must type-check: try each one in a scratch file inside the package before committing.
 - Every public export keeps `@since`, `@category` and `@stability`.
 
+## Arrays, records and strings
+
+Pick the Effect function that carries the most type information, reading the module's source in `node_modules/effect/src` first:
+
+- **Non-empty:** type an array that always holds something as `Array.NonEmptyReadonlyArray`. `Array.of`, `append`, `appendAll`, `map` and `String.split` keep it non-empty; read it with `Array.headNonEmpty`, `lastNonEmpty`, `tailNonEmpty` or `initNonEmpty`.
+- **Exact length:** narrow with `Tuple.isTupleOf(xs, n)` (or `isTupleOfAtLeast`), with `assert(...)` in tests, then index. A narrowed property such as `b.rest` stays narrowed only outside callbacks, so destructure it before passing it into one.
+- **Maybe missing:** `Array.get`, `head`, `last` and `findFirst` return an `Option`.
+- **Typed keys:** `Record.keys`, `Record.toEntries`.
+- **Chains:** `pipe(xs, Array.filter(f), Array.map(g))`; call data-first for a single step.
+- Import `Array as Array_` (likewise `String_`, `Record_`) in a file that also uses the global as a value, such as `String(x)`, or declares that name. A type such as `Array<T>` still resolves to the global.
+
 ## Agent skills
 
 ### Issue tracker
