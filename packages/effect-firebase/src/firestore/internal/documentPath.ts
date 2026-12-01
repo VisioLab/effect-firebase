@@ -1,4 +1,15 @@
-import { Equal, Hash, Inspectable, Option, Predicate } from "effect";
+import {
+  Array,
+  Equal,
+  type Equivalence as equivalence,
+  Hash,
+  Inspectable,
+  Option,
+  Order as order,
+  pipe,
+  Predicate,
+  String,
+} from "effect";
 import type * as DocumentPath from "../DocumentPath.ts";
 
 /** @internal */
@@ -21,6 +32,42 @@ export const isDocumentPath = (u: unknown): u is DocumentPath.DocumentPath =>
   Predicate.hasProperty(u, "path") &&
   Predicate.isString(u.path);
 
+/**
+ * The same path. Two paths that compare as 0 under {@link Order} hold the same
+ * code points in each segment, so are the same string.
+ *
+ * @internal
+ */
+export const Equivalence: equivalence.Equivalence<DocumentPath.DocumentPath> = (self, that) =>
+  self.path === that.path;
+
+/**
+ * Segment by segment, each by code point, which is the order of UTF-8 bytes,
+ * where comparing strings goes by UTF-16 code units and puts characters beyond
+ * U+FFFF too early. Comparing whole path strings would also put `a-b/x` before
+ * `a/x`, since `-` sorts before `/`.
+ *
+ * @internal
+ */
+export const Order: order.Order<DocumentPath.DocumentPath> = order.mapInput(
+  order.Array(
+    order.mapInput(order.Array(order.Number), (segment: string) =>
+      pipe(
+        segment,
+        Array.fromIterable,
+        Array.map((character) =>
+          pipe(
+            character,
+            String.codePointAt(0),
+            Option.getOrElse(() => 0),
+          ),
+        ),
+      ),
+    ),
+  ),
+  (self) => String.split(self.path, "/"),
+);
+
 const Proto: Omit<DocumentPath.DocumentPath, "path"> = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
@@ -28,7 +75,7 @@ const Proto: Omit<DocumentPath.DocumentPath, "path"> = {
     return { _id: "DocumentPath", path: this.path };
   },
   [Equal.symbol](this: DocumentPath.DocumentPath, that: unknown): boolean {
-    return isDocumentPath(that) && this.path === that.path;
+    return isDocumentPath(that) && Equivalence(this, that);
   },
   [Hash.symbol](this: DocumentPath.DocumentPath): number {
     return Hash.string(this.path);

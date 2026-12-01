@@ -71,7 +71,7 @@ export const DocumentPath: FirestoreSchema.DocumentPath =
   Schema.declare<DocumentPath_.DocumentPath>(documentPath.isDocumentPath, {
     representation: { id: "@visiolab/effect-firebase/firestore/DocumentPath", payload: null },
     expected: "a Firestore document path",
-    toEquivalence: () => Equal.equals,
+    toEquivalence: () => documentPath.Equivalence,
     toCodecFirestore: () => undefined,
     toCodecJson: () =>
       Schema.link<DocumentPath_.DocumentPath>()(DocumentPathJson, {

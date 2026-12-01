@@ -15,7 +15,13 @@
  * @stability unstable
  * @since 0.2.0
  */
-import type { Equal, Inspectable, Option } from "effect";
+import type {
+  Equal,
+  Equivalence as equivalence,
+  Inspectable,
+  Option,
+  Order as order,
+} from "effect";
 import * as documentPath from "./internal/documentPath.ts";
 
 const TypeId = documentPath.TypeId;
@@ -33,7 +39,7 @@ const TypeId = documentPath.TypeId;
  *
  * **Details**
  *
- * Two are equal when their paths are.
+ * Two are equal when their paths are, the same as {@link Equivalence}.
  *
  * @see {@link Collection.DocumentReference} for a reference that knows its collection and model
  * @see {@link FirestoreSchema.DocumentPath} for the schema of this value
@@ -112,3 +118,81 @@ export const make: (path: string) => Option.Option<DocumentPath> = documentPath.
  * @since 0.2.0
  */
 export const makeUnsafe: (path: string) => DocumentPath = documentPath.makeUnsafe;
+
+/**
+ * Checks whether two document paths address the same document.
+ *
+ * **When to use**
+ *
+ * Use to pass path equality to a combinator that takes an `Equivalence`, such
+ * as `Array.dedupeWith`, `Stream.changesWith` or `Equivalence.mapInput`.
+ *
+ * **Details**
+ *
+ * Holds exactly when the two paths are the same string, which is when
+ * {@link Order} compares them as 0, and gives the same answer as `Equal.equals`
+ * on two document paths.
+ *
+ * @example Dropping repeated paths
+ * ```ts
+ * import { Array } from "effect";
+ * import { DocumentPath } from "@visiolab/effect-firebase/firestore";
+ *
+ * const unique = Array.dedupeWith(
+ *   [
+ *     DocumentPath.makeUnsafe("users/alice"),
+ *     DocumentPath.makeUnsafe("users/alice"),
+ *     DocumentPath.makeUnsafe("users/bob"),
+ *   ],
+ *   DocumentPath.Equivalence,
+ * ); // two paths
+ * ```
+ *
+ * @see {@link Order} for sorting document paths the way Firestore does
+ *
+ * @stability unstable
+ * @category instances
+ * @since 0.4.0
+ */
+export const Equivalence: equivalence.Equivalence<DocumentPath> = documentPath.Equivalence;
+
+/**
+ * Orders document paths the way Firestore does: segment by segment, and each
+ * segment by Unicode code point.
+ *
+ * **When to use**
+ *
+ * Use to sort document paths in memory so that they come out in the order
+ * Firestore returns documents in. Do not sort by the `path` string instead.
+ *
+ * **Details**
+ *
+ * This is the Firestore Order of document paths, the order a query with no
+ * order of its own returns documents in. Comparing code points is comparing
+ * UTF-8 bytes, the way Firestore stores strings.
+ *
+ * Comparing the `path` strings gets this wrong twice. It compares the whole
+ * path, so `a-b/x` sorts before `a/x`, because `-` sorts before `/`; here the
+ * segment `a` sorts before `a-b`. And it compares UTF-16 code units, so a
+ * character beyond U+FFFF sorts before U+FFFF; here it sorts after.
+ *
+ * Compares two paths as 0 exactly when {@link Equivalence} holds.
+ *
+ * @example Sorting paths the way Firestore does
+ * ```ts
+ * import { Array } from "effect";
+ * import { DocumentPath } from "@visiolab/effect-firebase/firestore";
+ *
+ * const sorted = Array.sort(
+ *   [DocumentPath.makeUnsafe("teams/a-b"), DocumentPath.makeUnsafe("teams/a/members/x")],
+ *   DocumentPath.Order,
+ * ); // teams/a/members/x, then teams/a-b
+ * ```
+ *
+ * @see {@link Equivalence} for checking whether two paths address the same document
+ *
+ * @stability unstable
+ * @category ordering
+ * @since 0.4.0
+ */
+export const Order: order.Order<DocumentPath> = documentPath.Order;

@@ -348,6 +348,19 @@ describe("DocumentPath", () => {
     expect(equivalence(path, DocumentPath.makeUnsafe("users/bob"))).toBe(false);
   });
 
+  it("compares with DocumentPath.Equivalence", () => {
+    expect(Schema.toEquivalence(FirestoreSchema.DocumentPath)).toBe(DocumentPath.Equivalence);
+    const equivalence = Schema.toEquivalence(
+      Schema.Struct({ author: FirestoreSchema.DocumentPath }),
+    );
+    expect(equivalence({ author: path }, { author: DocumentPath.makeUnsafe("users/alice") })).toBe(
+      true,
+    );
+    expect(equivalence({ author: path }, { author: DocumentPath.makeUnsafe("users/bob") })).toBe(
+      false,
+    );
+  });
+
   it.effect("serializes as JSON as the path string", () =>
     Effect.gen(function* () {
       const codec = Schema.toCodecJson(FirestoreSchema.DocumentPath);

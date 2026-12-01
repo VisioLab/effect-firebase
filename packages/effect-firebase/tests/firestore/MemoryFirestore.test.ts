@@ -14,6 +14,7 @@ import {
 } from "effect";
 import { TestClock } from "effect/testing";
 import * as Collection from "../../src/firestore/Collection.ts";
+import * as CollectionGroup from "../../src/firestore/CollectionGroup.ts";
 import * as DocumentSnapshot from "../../src/firestore/DocumentSnapshot.ts";
 import * as FieldValue from "../../src/firestore/FieldValue.ts";
 import * as Firestore from "../../src/firestore/Firestore.ts";
@@ -201,6 +202,35 @@ describe("Firestore.layerMemory", () => {
       );
       expect(HashMap.isEmpty(documents)).toBe(true);
     }),
+  );
+
+  it.effect("reads a collection group in Firestore Order, by segment and by code point", () =>
+    memory(
+      Effect.gen(function* () {
+        const firestore = yield* Firestore.Firestore;
+        const driver = yield* Firestore.MemoryDriver;
+
+        // Comparing the path strings would read users/a-b first, since `-`
+        // sorts before `/`, and U+1F600 before U+FFFF, by UTF-16 code unit.
+        yield* Effect.forEach(
+          [
+            "users/a-b/contacts/x",
+            "users/a/contacts/\u{1F600}",
+            "users/a/contacts/\uFFFF",
+            "users/a/contacts/x",
+          ],
+          (path) => driver.set(path, berlin),
+        );
+
+        const snapshot = yield* firestore.getDocs(CollectionGroup.make(Contacts));
+        expect(Array.map(snapshot.docs, (doc) => doc.ref.path)).toStrictEqual([
+          "users/a/contacts/x",
+          "users/a/contacts/\uFFFF",
+          "users/a/contacts/\u{1F600}",
+          "users/a-b/contacts/x",
+        ]);
+      }),
+    ),
   );
 
   it.effect("updates a nested field by its path, and leaves its siblings alone", () =>
