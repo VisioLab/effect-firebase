@@ -4,10 +4,18 @@ import type * as GeoPoint from "../GeoPoint.ts";
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/firestore/GeoPoint";
 
-/** Kept apart from the guards below, which narrow a `number` to `never`. */
-const inLatitudeRange = (n: number): boolean => Number.isFinite(n) && n >= -90 && n <= 90;
+/** @internal */
+export const latitudeRange = { minimum: -90, maximum: 90 } as const;
 
-const inLongitudeRange = (n: number): boolean => Number.isFinite(n) && n >= -180 && n <= 180;
+/** @internal */
+export const longitudeRange = { minimum: -180, maximum: 180 } as const;
+
+/** Kept apart from the guards below, which narrow a `number` to `never`. */
+const inLatitudeRange = (n: number): boolean =>
+  Number.isFinite(n) && n >= latitudeRange.minimum && n <= latitudeRange.maximum;
+
+const inLongitudeRange = (n: number): boolean =>
+  Number.isFinite(n) && n >= longitudeRange.minimum && n <= longitudeRange.maximum;
 
 /** @internal */
 export const isGeoPoint = (u: unknown): u is GeoPoint.GeoPoint =>
@@ -34,7 +42,12 @@ const Proto: Omit<GeoPoint.GeoPoint, "latitude" | "longitude"> = {
   },
 };
 
-const makeUnchecked = (latitude: number, longitude: number): GeoPoint.GeoPoint =>
+/**
+ * Builds the value without checking the coordinates, for ones already checked.
+ *
+ * @internal
+ */
+export const makeUnchecked = (latitude: number, longitude: number): GeoPoint.GeoPoint =>
   Object.assign(Object.create(Proto) as typeof Proto, { latitude, longitude });
 
 /** @internal */

@@ -51,6 +51,38 @@ describe("Timestamp", () => {
       expect(Equal.equals(yield* Schema.decodeEffect(codec)(json), at)).toBe(true);
     }),
   );
+
+  it.effect("refuses JSON fields Firestore cannot store, naming the field", () =>
+    Effect.gen(function* () {
+      const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(FirestoreSchema.Timestamp));
+      const seconds = "Expected seconds between 0001-01-01T00:00:00Z and 9999-12-31T23:59:59Z";
+      const nanoseconds = "Expected nanoseconds between 0 and 999,999,999";
+      for (const [json, field, message] of [
+        [{ seconds: 253_402_300_800, nanoseconds: 0 }, "seconds", seconds],
+        [{ seconds: -62_135_596_801, nanoseconds: 0 }, "seconds", seconds],
+        [{ seconds: 0, nanoseconds: 1_000_000_000 }, "nanoseconds", nanoseconds],
+        [{ seconds: 0, nanoseconds: -1 }, "nanoseconds", nanoseconds],
+        [{ seconds: 0.5, nanoseconds: 0 }, "seconds", ""],
+      ] as const) {
+        const failure = yield* Effect.flip(decode(json));
+        expect(failure).toBeInstanceOf(Schema.SchemaError);
+        expect(failure.message).toContain(`at ["${field}"]`);
+        expect(failure.message).toContain(message);
+      }
+    }),
+  );
+
+  it("describes its JSON form with the fields' bounds", () => {
+    const document = Schema.toJsonSchemaDocument(Schema.toCodecJson(FirestoreSchema.Timestamp));
+    expect(document.schema).toMatchObject({
+      type: "object",
+      properties: {
+        seconds: { type: "integer", minimum: -62_135_596_800, maximum: 253_402_300_799 },
+        nanoseconds: { type: "integer", minimum: 0, maximum: 999_999_999 },
+      },
+      required: ["seconds", "nanoseconds"],
+    });
+  });
 });
 
 describe("GeoPoint", () => {
@@ -73,6 +105,49 @@ describe("GeoPoint", () => {
       expect(yield* Effect.flip(encode({ latitude: 0, longitude: 0 }))).toBeDefined();
     }),
   );
+
+  it.effect("serializes as JSON as its latitude and longitude", () =>
+    Effect.gen(function* () {
+      const codec = Schema.toCodecJson(FirestoreSchema.GeoPoint);
+      const where = GeoPoint.makeUnsafe(52.52, -13.405);
+      const json = yield* Schema.encodeEffect(codec)(where);
+      expect(json).toStrictEqual({ latitude: 52.52, longitude: -13.405 });
+      expect(Equal.equals(yield* Schema.decodeEffect(codec)(json), where)).toBe(true);
+    }),
+  );
+
+  it.effect("refuses JSON coordinates out of range, naming the field", () =>
+    Effect.gen(function* () {
+      const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(FirestoreSchema.GeoPoint));
+      for (const [json, field, message] of [
+        [{ latitude: 90.5, longitude: 0 }, "latitude", "Expected a latitude between -90 and 90"],
+        [
+          { latitude: 0, longitude: -181 },
+          "longitude",
+          "Expected a longitude between -180 and 180",
+        ],
+        [{ latitude: "NaN", longitude: 0 }, "latitude", ""],
+        [{ latitude: 0, longitude: "Infinity" }, "longitude", ""],
+      ] as const) {
+        const failure = yield* Effect.flip(decode(json));
+        expect(failure).toBeInstanceOf(Schema.SchemaError);
+        expect(failure.message).toContain(`at ["${field}"]`);
+        expect(failure.message).toContain(message);
+      }
+    }),
+  );
+
+  it("describes its JSON form with the coordinates' bounds", () => {
+    const document = Schema.toJsonSchemaDocument(Schema.toCodecJson(FirestoreSchema.GeoPoint));
+    expect(document.schema).toMatchObject({
+      type: "object",
+      properties: {
+        latitude: { type: "number", minimum: -90, maximum: 90 },
+        longitude: { type: "number", minimum: -180, maximum: 180 },
+      },
+      required: ["latitude", "longitude"],
+    });
+  });
 });
 
 describe("DocumentReference", () => {
@@ -171,6 +246,76 @@ describe("DocumentReference", () => {
     );
     expect(equivalence(hello, Posts.doc(Users.id.make("bob"), Posts.id.make("hello")))).toBe(false);
   });
+
+  describe("as JSON", () => {
+    const toJson = <S extends Schema.Top>(schema: S) =>
+      Schema.encodeUnknownEffect(Schema.toCodecJson(schema));
+    const fromJson = <S extends Schema.Top>(schema: S) =>
+      Schema.decodeUnknownEffect(Schema.toCodecJson(schema));
+
+    it.effect("is the document's full path, and reads back equal", () =>
+      Effect.gen(function* () {
+        const alice = Users.doc(Users.id.make("alice"));
+        for (const [schema, ref, path] of [
+          [FirestoreSchema.DocumentReference(Users), alice, "users/alice"],
+          [Post, hello, "users/alice/posts/hello"],
+        ] as const) {
+          const json = yield* toJson(schema)(ref);
+          expect(json).toBe(path);
+          const decoded = yield* fromJson(schema)(json);
+          expect(decoded.collection).toBe(ref.collection);
+          expect(Equal.equals(decoded, ref)).toBe(true);
+        }
+      }),
+    );
+
+    it.effect("reads a member of a collection group back into its own collection", () =>
+      Effect.gen(function* () {
+        const AnyPost = Schema.Union([Post, FirestoreSchema.DocumentReference(OrgPosts)]);
+        expect(yield* toJson(AnyPost)(elsewhere)).toBe("orgs/acme/posts/hello");
+        const decoded = yield* fromJson(AnyPost)("orgs/acme/posts/hello");
+        expect(decoded.collection).toBe(OrgPosts);
+        expect(Equal.equals(decoded, elsewhere)).toBe(true);
+      }),
+    );
+
+    it.effect("refuses a path outside the collection", () =>
+      Effect.gen(function* () {
+        for (const path of [
+          "orgs/acme/posts/hello",
+          "users/alice",
+          "users/alice/posts/hello/comments/first",
+          "users//posts/hello",
+          "users/alice/posts/",
+        ]) {
+          const failure = yield* Effect.flip(fromJson(Post)(path));
+          expect(failure).toBeInstanceOf(Schema.SchemaError);
+          expect(failure.message).toContain(
+            "Expected a path to a document in users/{id}/posts/{id}",
+          );
+        }
+      }),
+    );
+
+    it.effect("matches a collection id literally, even one with regex characters", () =>
+      Effect.gen(function* () {
+        const Dotted = FirestoreSchema.DocumentReference(Collection.make("a.b", Member));
+        expect((yield* fromJson(Dotted)("a.b/x")).id).toBe("x");
+        expect(yield* Effect.flip(fromJson(Dotted)("aXb/x"))).toBeInstanceOf(Schema.SchemaError);
+      }),
+    );
+
+    it("describes its JSON form with the collection's pattern", () => {
+      const document = Schema.toJsonSchemaDocument(Schema.toCodecJson(Post));
+      expect(document.schema).toMatchObject({
+        type: "string",
+        description: "A path to a document in users/{id}/posts/{id}",
+      });
+      const pattern = new RegExp((document.schema as { pattern: string }).pattern, "u");
+      expect(pattern.test("users/alice/posts/hello")).toBe(true);
+      expect(pattern.test("orgs/acme/posts/hello")).toBe(false);
+    });
+  });
 });
 
 describe("DocumentPath", () => {
@@ -187,6 +332,45 @@ describe("DocumentPath", () => {
     const equivalence = Schema.toEquivalence(FirestoreSchema.DocumentPath);
     expect(equivalence(path, DocumentPath.makeUnsafe("users/alice"))).toBe(true);
     expect(equivalence(path, DocumentPath.makeUnsafe("users/bob"))).toBe(false);
+  });
+
+  it.effect("serializes as JSON as the path string", () =>
+    Effect.gen(function* () {
+      const codec = Schema.toCodecJson(FirestoreSchema.DocumentPath);
+      const deep = DocumentPath.makeUnsafe("users/alice/posts/p.1");
+      for (const value of [path, deep]) {
+        const json = yield* Schema.encodeEffect(codec)(value);
+        expect(json).toBe(value.path);
+        expect(Equal.equals(yield* Schema.decodeEffect(codec)(json), value)).toBe(true);
+      }
+    }),
+  );
+
+  it.effect("refuses a JSON path that does not address a document", () =>
+    Effect.gen(function* () {
+      const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(FirestoreSchema.DocumentPath));
+      for (const json of [
+        "users",
+        "users/alice/posts",
+        "users//posts/p1",
+        "/users/alice",
+        "users/alice/",
+        "",
+      ]) {
+        const failure = yield* Effect.flip(decode(json));
+        expect(failure).toBeInstanceOf(Schema.SchemaError);
+        expect(failure.message).toContain("Expected a path to a document");
+        expect(DocumentPath.make(json)._tag).toBe("None");
+      }
+    }),
+  );
+
+  it("describes its JSON form as a string with a pattern", () => {
+    const document = Schema.toJsonSchemaDocument(Schema.toCodecJson(FirestoreSchema.DocumentPath));
+    const pattern = new RegExp((document.schema as { pattern: string }).pattern, "u");
+    expect(document.schema).toMatchObject({ type: "string" });
+    expect(pattern.test("users/alice/posts/p1")).toBe(true);
+    expect(pattern.test("users/alice/posts")).toBe(false);
   });
 });
 
@@ -575,6 +759,38 @@ describe("ArrayOr", () => {
   it.effect("decodes the array, which is all a read ever holds", () =>
     Effect.gen(function* () {
       expect(yield* Schema.decodeEffect(Tags)(["a"])).toEqual(["a"]);
+    }),
+  );
+});
+
+describe("a model as JSON", () => {
+  class Member extends FirestoreModel.Class<Member>("Member")({ name: Schema.String }) {}
+  const Members = Collection.make("members", Member);
+
+  class Visit extends FirestoreModel.Class<Visit>("Visit")({
+    at: FirestoreSchema.Timestamp,
+    where: FirestoreSchema.GeoPoint,
+    by: FirestoreSchema.DocumentReference(Members),
+  }) {}
+
+  it.effect("round-trips its timestamp, geopoint and reference", () =>
+    Effect.gen(function* () {
+      const codec = Schema.toCodecJson(FirestoreModel.extract(Visit, "read"));
+      const visit = new Visit({
+        at: Timestamp.makeUnsafe(1_700_000_000, 5),
+        where: GeoPoint.makeUnsafe(48.1, 11.6),
+        by: Members.doc(Members.id.make("alice")),
+      });
+      const json = yield* Schema.encodeEffect(codec)(visit);
+      expect(json).toStrictEqual({
+        at: { seconds: 1_700_000_000, nanoseconds: 5 },
+        where: { latitude: 48.1, longitude: 11.6 },
+        by: "members/alice",
+      });
+      const decoded = yield* Schema.decodeEffect(codec)(json);
+      expect(Equal.equals(decoded.at, visit.at)).toBe(true);
+      expect(Equal.equals(decoded.where, visit.where)).toBe(true);
+      expect(Equal.equals(decoded.by, visit.by)).toBe(true);
     }),
   );
 });

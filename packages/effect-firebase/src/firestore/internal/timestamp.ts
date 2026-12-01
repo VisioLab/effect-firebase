@@ -13,19 +13,25 @@ import type * as Timestamp from "../Timestamp.ts";
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/firestore/Timestamp";
 
-/** `0001-01-01T00:00:00Z`, the earliest instant Firestore addresses. */
-const minSeconds = -62_135_596_800;
-/** `9999-12-31T23:59:59Z`, the latest. */
-const maxSeconds = 253_402_300_799;
-const maxNanoseconds = 999_999_999;
+/**
+ * From `0001-01-01T00:00:00Z`, the earliest instant Firestore addresses, to
+ * `9999-12-31T23:59:59Z`, the latest.
+ *
+ * @internal
+ */
+export const secondsRange = { minimum: -62_135_596_800, maximum: 253_402_300_799 } as const;
+
+/** @internal */
+export const nanosecondsRange = { minimum: 0, maximum: 999_999_999 } as const;
+
 const nanosecondsPerMillisecond = 1_000_000;
 
 /** Kept apart from the guards below, which narrow a `number` to `never`. */
 const inSecondsRange = (n: number): boolean =>
-  Number.isInteger(n) && n >= minSeconds && n <= maxSeconds;
+  Number.isInteger(n) && n >= secondsRange.minimum && n <= secondsRange.maximum;
 
 const inNanosecondsRange = (n: number): boolean =>
-  Number.isInteger(n) && n >= 0 && n <= maxNanoseconds;
+  Number.isInteger(n) && n >= nanosecondsRange.minimum && n <= nanosecondsRange.maximum;
 
 /** @internal */
 export const isTimestamp = (u: unknown): u is Timestamp.Timestamp =>
@@ -54,19 +60,24 @@ const Proto: Omit<Timestamp.Timestamp, "seconds" | "nanoseconds"> = {
   },
 };
 
-const makeUnchecked = (seconds: number, nanoseconds: number): Timestamp.Timestamp =>
+/**
+ * Builds the value without checking its fields, for ones already checked.
+ *
+ * @internal
+ */
+export const makeUnchecked = (seconds: number, nanoseconds: number): Timestamp.Timestamp =>
   Object.assign(Object.create(Proto) as typeof Proto, { seconds, nanoseconds });
 
 /** @internal */
 export const makeUnsafe = (seconds: number, nanoseconds: number): Timestamp.Timestamp => {
   if (!inSecondsRange(seconds)) {
     throw new Error(
-      `Invalid Firestore timestamp: seconds must be an integer between ${minSeconds} and ${maxSeconds}, got ${seconds}`,
+      `Invalid Firestore timestamp: seconds must be an integer between ${secondsRange.minimum} and ${secondsRange.maximum}, got ${seconds}`,
     );
   }
   if (!inNanosecondsRange(nanoseconds)) {
     throw new Error(
-      `Invalid Firestore timestamp: nanoseconds must be an integer between 0 and ${maxNanoseconds}, got ${nanoseconds}`,
+      `Invalid Firestore timestamp: nanoseconds must be an integer between ${nanosecondsRange.minimum} and ${nanosecondsRange.maximum}, got ${nanoseconds}`,
     );
   }
   return makeUnchecked(seconds, nanoseconds);

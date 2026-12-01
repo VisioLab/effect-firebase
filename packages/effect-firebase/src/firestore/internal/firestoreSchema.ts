@@ -24,6 +24,20 @@ import * as timestampSchema from "./timestampSchema.ts";
 /** @internal */
 export const Timestamp: FirestoreSchema.Timestamp = timestampSchema.Timestamp;
 
+/** A geopoint's JSON form, checked as `GeoPoint.make` checks its coordinates. */
+const GeoPointJson = Schema.Struct({
+  latitude: Schema.Finite.check(
+    Schema.isBetween(geoPoint.latitudeRange, {
+      message: `Expected a latitude between ${geoPoint.latitudeRange.minimum} and ${geoPoint.latitudeRange.maximum}`,
+    }),
+  ),
+  longitude: Schema.Finite.check(
+    Schema.isBetween(geoPoint.longitudeRange, {
+      message: `Expected a longitude between ${geoPoint.longitudeRange.minimum} and ${geoPoint.longitudeRange.maximum}`,
+    }),
+  ),
+}).annotate({ expected: "an object that will be decoded as a Firestore GeoPoint" });
+
 /** @internal */
 export const GeoPoint: FirestoreSchema.GeoPoint = Schema.declare<GeoPoint_.GeoPoint>(
   geoPoint.isGeoPoint,
@@ -32,8 +46,25 @@ export const GeoPoint: FirestoreSchema.GeoPoint = Schema.declare<GeoPoint_.GeoPo
     expected: "a Firestore GeoPoint",
     toEquivalence: () => Equal.equals,
     toCodecFirestore: () => undefined,
+    toCodecJson: () =>
+      Schema.link<GeoPoint_.GeoPoint>()(GeoPointJson, {
+        decode: SchemaGetter.transform((json: typeof GeoPointJson.Type) =>
+          geoPoint.makeUnchecked(json.latitude, json.longitude),
+        ),
+        encode: SchemaGetter.transform((value: GeoPoint_.GeoPoint) => ({
+          latitude: value.latitude,
+          longitude: value.longitude,
+        })),
+      }),
   },
 );
+
+/** A document path's JSON form, checked as `DocumentPath.make` checks it. */
+const DocumentPathJson = Schema.String.check(
+  Schema.isPattern(documentPath.documentPathPattern, {
+    message: "Expected a path to a document: an even number of non-empty segments",
+  }),
+).annotate({ expected: "a string that will be decoded as a Firestore document path" });
 
 /** @internal */
 export const DocumentPath: FirestoreSchema.DocumentPath =
@@ -42,6 +73,11 @@ export const DocumentPath: FirestoreSchema.DocumentPath =
     expected: "a Firestore document path",
     toEquivalence: () => Equal.equals,
     toCodecFirestore: () => undefined,
+    toCodecJson: () =>
+      Schema.link<DocumentPath_.DocumentPath>()(DocumentPathJson, {
+        decode: SchemaGetter.transform(documentPath.makeUnchecked),
+        encode: SchemaGetter.transform((value: DocumentPath_.DocumentPath) => value.path),
+      }),
   });
 
 /** @internal */
@@ -82,6 +118,25 @@ export const DocumentReference = <C extends Collection.Any>(
             encode: SchemaGetter.transform((ref: Collection.DocumentReference<C>) =>
               documentPath.makeUnchecked(ref.path),
             ),
+          },
+        ),
+      // JSON is checked by a pattern instead, so the JSON Schema states the
+      // rule and decoding only builds the reference.
+      toCodecJson: () =>
+        Schema.link<Collection.DocumentReference<C>>()(
+          Schema.String.check(
+            Schema.isPattern(collection_.pathRegExp(collection), {
+              message: `Expected a path to a document in ${pattern}`,
+            }),
+          ).annotate({
+            expected: `a string that will be decoded as a reference to a document in ${pattern}`,
+            description: `A path to a document in ${pattern}`,
+          }),
+          {
+            decode: SchemaGetter.transform((path: string) =>
+              collection_.fromPathUnchecked(collection, path),
+            ),
+            encode: SchemaGetter.transform((ref: Collection.DocumentReference<C>) => ref.path),
           },
         ),
     },

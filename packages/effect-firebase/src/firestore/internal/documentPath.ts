@@ -4,11 +4,15 @@ import type * as DocumentPath from "../DocumentPath.ts";
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/firestore/DocumentPath";
 
-/** A collection id, then a document id, and so on: an even number of non-empty segments. */
-const addressesDocument = (path: string): boolean => {
-  const segments = path.split("/");
-  return segments.length % 2 === 0 && segments.every((segment) => segment.length > 0);
-};
+/**
+ * A collection id, then a document id, and so on: an even number of non-empty
+ * segments. The `u` flag lets `Schema.isPattern` export it to JSON Schema.
+ *
+ * @internal
+ */
+export const documentPathPattern = /^[^/]+\/[^/]+(?:\/[^/]+\/[^/]+)*$/u;
+
+const addressesDocument = (path: string): boolean => documentPathPattern.test(path);
 
 /** @internal */
 export const isDocumentPath = (u: unknown): u is DocumentPath.DocumentPath =>
