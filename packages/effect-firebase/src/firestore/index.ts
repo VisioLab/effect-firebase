@@ -12,9 +12,19 @@ export * as Collection from "./Collection.ts";
 export * as CollectionGroup from "./CollectionGroup.ts";
 /**
  * @stability unstable
+ * @since 0.4.0
+ */
+export * as CollectionReference from "./CollectionReference.ts";
+/**
+ * @stability unstable
  * @since 0.2.0
  */
 export * as DocumentPath from "./DocumentPath.ts";
+/**
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as DocumentReference from "./DocumentReference.ts";
 /**
  * @stability unstable
  * @since 0.2.0

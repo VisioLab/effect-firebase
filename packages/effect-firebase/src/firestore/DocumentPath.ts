@@ -151,8 +151,8 @@ export const makeUnsafe: (path: string) => DocumentPath = documentPath.makeUnsaf
  * ```
  *
  * @see {@link Order} for sorting document paths the way Firestore does
- * @see {@link Collection.DocumentReferenceEquivalence} for comparing typed references by path
- * @see {@link Collection.CollectionReferenceEquivalence} for comparing collection references by path
+ * @see {@link DocumentReference.Equivalence} for comparing typed references by path
+ * @see {@link CollectionReference.Equivalence} for comparing collection references by path
  *
  * @stability unstable
  * @category instances
@@ -194,8 +194,8 @@ export const Equivalence: equivalence.Equivalence<DocumentPath> = documentPath.E
  * ```
  *
  * @see {@link Equivalence} for checking whether two paths address the same document
- * @see {@link Collection.DocumentReferenceOrder} for sorting typed references by path
- * @see {@link Collection.CollectionReferenceOrder} for sorting collection references by path
+ * @see {@link DocumentReference.Order} for sorting typed references by path
+ * @see {@link CollectionReference.Order} for sorting collection references by path
  *
  * @stability unstable
  * @category ordering

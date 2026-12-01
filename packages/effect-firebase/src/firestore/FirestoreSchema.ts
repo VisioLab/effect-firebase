@@ -244,7 +244,7 @@ type CollectionOf<C> = C extends { readonly "~collection": infer K extends Colle
  * collection, even one with the same last segment, fails to decode.
  * `Schema.is` only accepts references built from `collection`.
  * `Schema.toEquivalence` compares references by path, with
- * {@link Collection.DocumentReferenceEquivalence}.
+ * {@link DocumentReference.Equivalence}.
  *
  * It serializes with `Schema.toCodecJson` as the document's full path, such as
  * `"users/alice/posts/p1"`, and reads back the same way. The JSON Schema

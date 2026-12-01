@@ -161,7 +161,7 @@ export type Valid<Members extends ReadonlyArray<Collection.Any>> = {
  * Checks whether a value is a {@link CollectionGroup}.
  *
  * @see {@link Collection.isCollection} for a collection definition
- * @see {@link Collection.isCollectionReference} for a reference to one collection
+ * @see {@link CollectionReference.isCollectionReference} for a reference to one collection
  *
  * @stability unstable
  * @category guards

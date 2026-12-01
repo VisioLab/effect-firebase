@@ -151,18 +151,20 @@ The In-memory Firestore provides only the portable `Firestore`. Code that asks f
 
 Everything is exported from `@visiolab/effect-firebase/firestore`, and each module from its own path, such as `@visiolab/effect-firebase/firestore/Collection`.
 
-| Module             | What it is for                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `Firestore`        | The service: read, listen to, write and update documents, and run transactions. The In-memory Firestore for tests. |
-| `FirestoreModel`   | Document models, with the shapes a document is created, updated and read in.                                       |
-| `FirestoreSchema`  | Schemas for Firestore's own values, such as timestamps and server-side sentinels.                                  |
-| `Collection`       | Where documents live, and typed references to them.                                                                |
-| `CollectionGroup`  | Every collection with the same id, read together.                                                                  |
-| `DocumentSnapshot` | A document as a read found it: there or missing.                                                                   |
-| `QuerySnapshot`    | The documents a read of a collection or group found.                                                               |
-| `FieldValue`       | Server-side writes: `serverTimestamp`, `increment`, `arrayUnion` and the others.                                   |
-| `Patch`            | `Patch.replace`, to write a nested struct whole in an update.                                                      |
-| `Timestamp`        | Firestore's timestamp, to the nanosecond.                                                                          |
-| `GeoPoint`         | Firestore's geographic point.                                                                                      |
-| `DocumentPath`     | An untyped document reference, as Firestore stores it in a field.                                                  |
-| `FirestoreValue`   | Values as Firestore stores them, and the codec models encode through.                                              |
+| Module                | What it is for                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `Firestore`           | The service: read, listen to, write and update documents, and run transactions. The In-memory Firestore for tests. |
+| `FirestoreModel`      | Document models, with the shapes a document is created, updated and read in.                                       |
+| `FirestoreSchema`     | Schemas for Firestore's own values, such as timestamps and server-side sentinels.                                  |
+| `Collection`          | Where documents live, and typed references to them.                                                                |
+| `DocumentReference`   | Comparing and recognising typed references to documents, by path.                                                  |
+| `CollectionReference` | Comparing and recognising typed references to collections, by path.                                                |
+| `CollectionGroup`     | Every collection with the same id, read together.                                                                  |
+| `DocumentSnapshot`    | A document as a read found it: there or missing.                                                                   |
+| `QuerySnapshot`       | The documents a read of a collection or group found.                                                               |
+| `FieldValue`          | Server-side writes: `serverTimestamp`, `increment`, `arrayUnion` and the others.                                   |
+| `Patch`               | `Patch.replace`, to write a nested struct whole in an update.                                                      |
+| `Timestamp`           | Firestore's timestamp, to the nanosecond.                                                                          |
+| `GeoPoint`            | Firestore's geographic point.                                                                                      |
+| `DocumentPath`        | An untyped document reference, as Firestore stores it in a field.                                                  |
+| `FirestoreValue`      | Values as Firestore stores them, and the codec models encode through.                                              |

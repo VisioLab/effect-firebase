@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Arbitrary, Array, Equal, Hash, Option, Schema, pipe } from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
+import * as CollectionReference from "../../src/firestore/CollectionReference.ts";
 import * as DocumentPath from "../../src/firestore/DocumentPath.ts";
+import * as DocumentReference from "../../src/firestore/DocumentReference.ts";
 import * as DocumentSnapshot from "../../src/firestore/DocumentSnapshot.ts";
 import * as FirestoreModel from "../../src/firestore/FirestoreModel.ts";
 import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
@@ -89,40 +91,40 @@ describe("DocumentReference", () => {
 /** A separately built `users/{id}/posts`, so references into it share paths with `Posts` but not the definition. */
 const OtherPosts = Collection.make("users", User).subcollection("posts", Post);
 
-describe("DocumentReferenceEquivalence", () => {
+describe("DocumentReference.Equivalence", () => {
   it("holds for one path from different definitions, which are not Equal", () => {
     const self = Posts.doc(alice, hello);
     const that = OtherPosts.doc(alice, hello);
-    expect(Collection.DocumentReferenceEquivalence(self, that)).toBe(true);
+    expect(DocumentReference.Equivalence(self, that)).toBe(true);
     expect(Equal.equals(self, that)).toBe(false);
   });
 
   it("holds for one path from one definition, which are Equal and hash the same", () => {
     const self = Posts.doc(alice, hello);
     const that = Posts.doc(alice, hello);
-    expect(Collection.DocumentReferenceEquivalence(self, that)).toBe(true);
+    expect(DocumentReference.Equivalence(self, that)).toBe(true);
     expect(Equal.equals(self, that)).toBe(true);
     expect(Hash.hash(self)).toBe(Hash.hash(that));
   });
 
   it("does not hold for different paths", () => {
-    expect(
-      Collection.DocumentReferenceEquivalence(Users.doc(alice), Users.doc(Users.id.make("bob"))),
-    ).toBe(false);
+    expect(DocumentReference.Equivalence(Users.doc(alice), Users.doc(Users.id.make("bob")))).toBe(
+      false,
+    );
   });
 
   it("deduplicates references into several collections", () => {
     const refs = [Posts.doc(alice, hello), Users.doc(alice), OtherPosts.doc(alice, hello)];
     expect(
       pipe(
-        Array.dedupeWith(refs, Collection.DocumentReferenceEquivalence),
+        Array.dedupeWith(refs, DocumentReference.Equivalence),
         Array.map((ref) => ref.path),
       ),
     ).toEqual(["users/alice/posts/hello", "users/alice"]);
   });
 });
 
-describe("DocumentReferenceOrder", () => {
+describe("DocumentReference.Order", () => {
   it("sorts references the way DocumentPath.Order sorts their paths", () => {
     const ab = Users.id.make("a-b");
     const a = Users.id.make("a");
@@ -130,7 +132,7 @@ describe("DocumentReferenceOrder", () => {
     const refs = [Users.doc(ab), Posts.doc(a, x), Users.doc(a)];
     expect(
       pipe(
-        Array.sort(refs, Collection.DocumentReferenceOrder),
+        Array.sort(refs, DocumentReference.Order),
         Array.map((ref) => ref.path),
       ),
     ).toEqual(["users/a", "users/a/posts/x", "users/a-b"]);
@@ -148,7 +150,7 @@ describe("DocumentReferenceOrder", () => {
     const refs = [Users.doc(Users.id.make("\u{1F600}")), Users.doc(Users.id.make("\uFFFF"))];
     expect(
       pipe(
-        Array.sort(refs, Collection.DocumentReferenceOrder),
+        Array.sort(refs, DocumentReference.Order),
         Array.map((ref) => ref.id),
       ),
     ).toEqual(["\uFFFF", "\u{1F600}"]);
@@ -156,21 +158,21 @@ describe("DocumentReferenceOrder", () => {
 
   it("compares one path from different definitions as 0", () => {
     const that = OtherPosts.doc(alice, hello);
-    expect(Collection.DocumentReferenceOrder(Posts.doc(alice, hello), that)).toBe(0);
+    expect(DocumentReference.Order(Posts.doc(alice, hello), that)).toBe(0);
   });
 });
 
-describe("CollectionReferenceEquivalence", () => {
+describe("CollectionReference.Equivalence", () => {
   it("holds for one path from different definitions, which are not Equal", () => {
     const self = Posts.collection(alice);
     const that = OtherPosts.collection(alice);
-    expect(Collection.CollectionReferenceEquivalence(self, that)).toBe(true);
+    expect(CollectionReference.Equivalence(self, that)).toBe(true);
     expect(Equal.equals(self, that)).toBe(false);
   });
 
   it("does not hold for different paths", () => {
     expect(
-      Collection.CollectionReferenceEquivalence(
+      CollectionReference.Equivalence(
         Posts.collection(alice),
         Posts.collection(Users.id.make("bob")),
       ),
@@ -178,7 +180,7 @@ describe("CollectionReferenceEquivalence", () => {
   });
 });
 
-describe("CollectionReferenceOrder", () => {
+describe("CollectionReference.Order", () => {
   it("sorts references the way Firestore sorts their paths, segment by segment", () => {
     const refs = [
       Posts.collection(Users.id.make("a-b")),
@@ -187,7 +189,7 @@ describe("CollectionReferenceOrder", () => {
     ];
     expect(
       pipe(
-        Array.sort(refs, Collection.CollectionReferenceOrder),
+        Array.sort(refs, CollectionReference.Order),
         Array.map((ref) => ref.path),
       ),
     ).toEqual(["users/a/posts", "users/a/posts/x/comments", "users/a-b/posts"]);
@@ -195,7 +197,7 @@ describe("CollectionReferenceOrder", () => {
 
   it("compares one path from different definitions as 0", () => {
     const that = OtherPosts.collection(alice);
-    expect(Collection.CollectionReferenceOrder(Posts.collection(alice), that)).toBe(0);
+    expect(CollectionReference.Order(Posts.collection(alice), that)).toBe(0);
   });
 });
 
@@ -266,8 +268,8 @@ describe("contains", () => {
 
 comparisonLaws<Collection.DocumentReference<typeof Posts>>("DocumentReference", {
   schema: FirestoreSchema.DocumentReference(Posts),
-  equivalence: Collection.DocumentReferenceEquivalence,
-  order: Collection.DocumentReferenceOrder,
+  equivalence: DocumentReference.Equivalence,
+  order: DocumentReference.Order,
   clustered: Arbitrary.map(Arbitrary.schema(Schema.Tuple([Ids, Ids])), ([user, post]) =>
     Posts.doc(Users.id.make(user), Posts.id.make(post)),
   ),
@@ -295,7 +297,7 @@ comparisonLaws<PostsOrComments>("CollectionReference", {
   arbitrary: collectionReferences(Schema.String.check(Schema.isPattern(/^[^/]+$/u))),
   copy: (ref) =>
     isComments(ref) ? Comments.collection(...ref.ancestors) : Posts.collection(...ref.ancestors),
-  equivalence: Collection.CollectionReferenceEquivalence,
-  order: Collection.CollectionReferenceOrder,
+  equivalence: CollectionReference.Equivalence,
+  order: CollectionReference.Order,
   clustered: collectionReferences(Ids),
 });

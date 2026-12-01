@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Equal, Schema } from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
 import * as DocumentPath from "../../src/firestore/DocumentPath.ts";
+import * as DocumentReference from "../../src/firestore/DocumentReference.ts";
 import * as FieldValue from "../../src/firestore/FieldValue.ts";
 import * as FirestoreModel from "../../src/firestore/FirestoreModel.ts";
 import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
@@ -275,8 +276,8 @@ describe("DocumentReference", () => {
     expect(equivalence(hello, Posts.doc(Users.id.make("bob"), Posts.id.make("hello")))).toBe(false);
   });
 
-  it("compares with Collection.DocumentReferenceEquivalence, by path alone", () => {
-    expect(Schema.toEquivalence(Post)).toBe(Collection.DocumentReferenceEquivalence);
+  it("compares with DocumentReference.Equivalence, by path alone", () => {
+    expect(Schema.toEquivalence(Post)).toBe(DocumentReference.Equivalence);
     const Clip = Schema.Struct({ post: Post });
     const equivalence = Schema.toEquivalence(Clip);
     // A separately built definition with the same path: not Equal, but one document.
