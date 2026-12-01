@@ -31,7 +31,16 @@
  * @stability unstable
  * @since 0.1.0
  */
-import type { Array, Brand, Equal, Inspectable, Option, Schema } from "effect";
+import type {
+  Array,
+  Brand,
+  Equal,
+  Equivalence as equivalence,
+  Inspectable,
+  Option,
+  Order as order,
+  Schema,
+} from "effect";
 import type * as DocumentSnapshot from "./DocumentSnapshot.ts";
 import type * as FirestoreModel from "./FirestoreModel.ts";
 import * as collection from "./internal/collection.ts";
@@ -375,10 +384,14 @@ export type DocumentSchema<C extends Any> = Leaf<C["~levels"]>[1];
  * **Details**
  *
  * Build one with {@link Collection.collection}. Two references are
- * `Equal` when they have the same path and come from the same definition.
+ * `Equal` when they have the same path and come from the same definition, so
+ * a `HashSet` or `HashMap` keeps references from different definitions apart.
+ * {@link CollectionReferenceEquivalence} compares the path alone.
  *
  * @see {@link Collection} for the definition it is built from
  * @see {@link DocumentReference} for a reference to one document
+ * @see {@link CollectionReferenceEquivalence} for comparing references by path alone
+ * @see {@link CollectionReferenceOrder} for sorting references by path
  *
  * @stability unstable
  * @category models
@@ -412,10 +425,14 @@ export interface CollectionReference<C extends Any> extends Inspectable.Inspecta
  * decode with that collection's model and writes encode with it. Build one
  * with {@link Collection.doc}, {@link CollectionReference.doc} or
  * {@link fromPath}. Two references are `Equal` when they have the same path and
- * come from the same definition.
+ * come from the same definition, so a `HashSet` or `HashMap` keeps references
+ * from different definitions apart. {@link DocumentReferenceEquivalence}
+ * compares the path alone.
  *
  * @see {@link CollectionGroup.DocumentReference} for a reference into any collection of a group
  * @see {@link DocumentPath.DocumentPath} for the untyped path a reference is stored as in a field
+ * @see {@link DocumentReferenceEquivalence} for comparing references by path alone
+ * @see {@link DocumentReferenceOrder} for sorting references by path
  *
  * @stability unstable
  * @category models
@@ -473,6 +490,195 @@ export const isCollectionReference: (u: unknown) => u is CollectionReference<Any
  */
 export const isDocumentReference: (u: unknown) => u is DocumentReference<Any> =
   collection.isDocumentReference;
+
+/**
+ * Checks whether two document references have the same path, whichever
+ * collection definitions built them.
+ *
+ * **When to use**
+ *
+ * Use to pass reference equality to a combinator that takes an `Equivalence`,
+ * such as `Array.dedupeWith`, `Stream.changesWith` or `Equivalence.mapInput`.
+ * Use `Equal.equals` to also tell apart references from different definitions.
+ *
+ * **Details**
+ *
+ * Two references with one path address one document, so they are equivalent
+ * even when separately built definitions made them. `Equal.equals` compares
+ * the path and the definition, so the two are not `Equal`; this is the split
+ * `DateTime.Zoned` makes between its `Equal` and `DateTime.Equivalence`.
+ *
+ * Holds exactly when {@link DocumentReferenceOrder} compares the references
+ * as 0.
+ *
+ * @example Dropping references to one document
+ * ```ts
+ * import { Array } from "effect";
+ * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+ * import { Schema } from "effect";
+ *
+ * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
+ *
+ * const Users = Collection.make("users", User);
+ * const alice = Users.id.make("alice");
+ *
+ * const unique = Array.dedupeWith(
+ *   [Users.doc(alice), Users.doc(alice), Users.doc(Users.id.make("bob"))],
+ *   Collection.DocumentReferenceEquivalence,
+ * ); // users/alice, then users/bob
+ * ```
+ *
+ * @see {@link DocumentReferenceOrder} for sorting document references the way Firestore does
+ * @see {@link CollectionReferenceEquivalence} for comparing collection references by path
+ * @see {@link DocumentPath.Equivalence} for comparing untyped document paths
+ *
+ * @stability unstable
+ * @category instances
+ * @since 0.4.0
+ */
+export const DocumentReferenceEquivalence: equivalence.Equivalence<DocumentReference<Any>> =
+  collection.DocumentReferenceEquivalence;
+
+/**
+ * Orders document references by path, the way Firestore orders document paths.
+ *
+ * **When to use**
+ *
+ * Use to sort document references in memory so that they come out in the
+ * order Firestore returns documents in. Do not sort by the `path` string
+ * instead.
+ *
+ * **Details**
+ *
+ * Sorts references as {@link DocumentPath.Order} sorts their paths: segment by
+ * segment, and each segment by Unicode code point. The collection definition
+ * plays no part, so references with one path compare as 0 even when they are
+ * not `Equal`.
+ *
+ * Compares two references as 0 exactly when
+ * {@link DocumentReferenceEquivalence} holds.
+ *
+ * @example Sorting references the way Firestore does
+ * ```ts
+ * import { Array } from "effect";
+ * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+ * import { Schema } from "effect";
+ *
+ * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
+ *
+ * const Users = Collection.make("users", User);
+ *
+ * const sorted = Array.sort(
+ *   [Users.doc(Users.id.make("a-b")), Users.doc(Users.id.make("a"))],
+ *   Collection.DocumentReferenceOrder,
+ * ); // users/a, then users/a-b
+ * ```
+ *
+ * @see {@link DocumentReferenceEquivalence} for checking whether two references address the same document
+ * @see {@link CollectionReferenceOrder} for sorting collection references
+ * @see {@link DocumentPath.Order} for sorting untyped document paths
+ *
+ * @stability unstable
+ * @category ordering
+ * @since 0.4.0
+ */
+export const DocumentReferenceOrder: order.Order<DocumentReference<Any>> =
+  collection.DocumentReferenceOrder;
+
+/**
+ * Checks whether two collection references have the same path, whichever
+ * collection definitions built them.
+ *
+ * **When to use**
+ *
+ * Use to pass collection reference equality to a combinator that takes an
+ * `Equivalence`, such as `Array.dedupeWith`. Use `Equal.equals` to also tell
+ * apart references from different definitions.
+ *
+ * **Details**
+ *
+ * Two references with one path address one collection, so they are equivalent
+ * even when separately built definitions made them. `Equal.equals` compares
+ * the path and the definition, so the two are not `Equal`.
+ *
+ * Holds exactly when {@link CollectionReferenceOrder} compares the references
+ * as 0.
+ *
+ * @example Dropping references to one collection
+ * ```ts
+ * import { Array } from "effect";
+ * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+ * import { Schema } from "effect";
+ *
+ * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
+ * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
+ *
+ * const Users = Collection.make("users", User);
+ * const Posts = Users.subcollection("posts", Post);
+ * const alice = Users.id.make("alice");
+ *
+ * const unique = Array.dedupeWith(
+ *   [Posts.collection(alice), Posts.collection(alice)],
+ *   Collection.CollectionReferenceEquivalence,
+ * ); // users/alice/posts
+ * ```
+ *
+ * @see {@link CollectionReferenceOrder} for sorting collection references the way Firestore does
+ * @see {@link DocumentReferenceEquivalence} for comparing document references by path
+ *
+ * @stability unstable
+ * @category instances
+ * @since 0.4.0
+ */
+export const CollectionReferenceEquivalence: equivalence.Equivalence<CollectionReference<Any>> =
+  collection.CollectionReferenceEquivalence;
+
+/**
+ * Orders collection references by path, segment by segment and each segment
+ * by Unicode code point, as Firestore orders paths.
+ *
+ * **When to use**
+ *
+ * Use to sort collection references in memory. Do not sort by the `path`
+ * string instead.
+ *
+ * **Details**
+ *
+ * Compares paths as {@link DocumentPath.Order} does, so `users/a/posts` sorts
+ * before `users/a-b/posts`, where a string compare puts it after. The
+ * collection definition plays no part, so references with one path compare as
+ * 0 even when they are not `Equal`.
+ *
+ * Compares two references as 0 exactly when
+ * {@link CollectionReferenceEquivalence} holds.
+ *
+ * @example Sorting collection references
+ * ```ts
+ * import { Array } from "effect";
+ * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+ * import { Schema } from "effect";
+ *
+ * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
+ * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
+ *
+ * const Users = Collection.make("users", User);
+ * const Posts = Users.subcollection("posts", Post);
+ *
+ * const sorted = Array.sort(
+ *   [Posts.collection(Users.id.make("a-b")), Posts.collection(Users.id.make("a"))],
+ *   Collection.CollectionReferenceOrder,
+ * ); // users/a/posts, then users/a-b/posts
+ * ```
+ *
+ * @see {@link CollectionReferenceEquivalence} for checking whether two references address the same collection
+ * @see {@link DocumentReferenceOrder} for sorting document references
+ *
+ * @stability unstable
+ * @category ordering
+ * @since 0.4.0
+ */
+export const CollectionReferenceOrder: order.Order<CollectionReference<Any>> =
+  collection.CollectionReferenceOrder;
 
 /**
  * Defines a root collection and the model of its documents.

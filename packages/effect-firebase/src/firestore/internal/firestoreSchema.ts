@@ -98,7 +98,7 @@ export const DocumentReference = <C extends Collection.Any>(
         payload: null,
       },
       expected: `a reference to a document in ${pattern}`,
-      toEquivalence: () => Equal.equals,
+      toEquivalence: () => collection_.DocumentReferenceEquivalence,
       // Firestore stores the path alone, so reading one back checks it against
       // `collection`'s segments and builds `collection`'s own reference.
       toCodecFirestore: () =>

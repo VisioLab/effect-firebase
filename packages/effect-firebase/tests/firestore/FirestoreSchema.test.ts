@@ -275,6 +275,23 @@ describe("DocumentReference", () => {
     expect(equivalence(hello, Posts.doc(Users.id.make("bob"), Posts.id.make("hello")))).toBe(false);
   });
 
+  it("compares with Collection.DocumentReferenceEquivalence, by path alone", () => {
+    expect(Schema.toEquivalence(Post)).toBe(Collection.DocumentReferenceEquivalence);
+    const Clip = Schema.Struct({ post: Post });
+    const equivalence = Schema.toEquivalence(Clip);
+    // A separately built definition with the same path: not Equal, but one document.
+    const OtherPosts = Collection.make("users", Member).subcollection("posts", Article);
+    const other = OtherPosts.doc(Users.id.make("alice"), Posts.id.make("hello"));
+    expect(Equal.equals(hello, other)).toBe(false);
+    expect(equivalence({ post: hello }, { post: other })).toBe(true);
+    expect(
+      equivalence(
+        { post: hello },
+        { post: Posts.doc(Users.id.make("bob"), Posts.id.make("hello")) },
+      ),
+    ).toBe(false);
+  });
+
   describe("as JSON", () => {
     const toJson = <S extends Schema.Top>(schema: S) =>
       Schema.encodeUnknownEffect(Schema.toCodecJson(schema));
