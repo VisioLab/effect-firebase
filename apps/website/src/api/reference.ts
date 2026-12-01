@@ -9,7 +9,7 @@
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { format } from "oxfmt";
+import { format } from "vite-plus/fmt";
 import ts from "typescript";
 import { packageRoot, packageVersion, packages, publicModules } from "./packages.ts";
 

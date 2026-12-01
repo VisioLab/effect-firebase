@@ -12,8 +12,8 @@
     "@astrojs/starlight": "catalog:",
     "@catppuccin/starlight": "catalog:",
     "astro": "catalog:",
-    "oxfmt": "catalog:",
-    "typescript": "catalog:website"
+    "typescript": "catalog:website",
+    "vite-plus": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "catalog:"
