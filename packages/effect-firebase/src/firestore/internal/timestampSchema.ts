@@ -3,7 +3,7 @@
  * which writes instants as timestamps, need not import the schemas that
  * derive it in turn.
  */
-import { Equal, Schema, SchemaGetter } from "effect";
+import { Schema, SchemaGetter } from "effect";
 import type * as FirestoreSchema from "../FirestoreSchema.ts";
 import type * as Timestamp_ from "../Timestamp.ts";
 import * as timestamp from "./timestamp.ts";
@@ -31,7 +31,7 @@ export const Timestamp: FirestoreSchema.Timestamp = Schema.declare<Timestamp_.Ti
   {
     representation: { id: "@visiolab/effect-firebase/firestore/Timestamp", payload: null },
     expected: "a Firestore Timestamp",
-    toEquivalence: () => Equal.equals,
+    toEquivalence: () => timestamp.Equivalence,
     toCodecFirestore: () => undefined,
     toCodecJson: () =>
       Schema.link<Timestamp_.Timestamp>()(TimestampJson, {

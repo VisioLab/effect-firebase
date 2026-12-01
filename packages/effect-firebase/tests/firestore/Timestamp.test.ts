@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { DateTime, Effect, Equal, Hash, HashSet, Option } from "effect";
+import { Arbitrary, DateTime, Effect, Equal, Hash, HashSet, Option, Schema } from "effect";
+import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import * as Timestamp from "../../src/firestore/Timestamp.ts";
+import { comparisonLaws } from "./laws.ts";
 
 /** The shape an SDK hands back, which is not one of ours. */
 const native = (seconds: number, nanoseconds: number) => ({ seconds, nanoseconds });
@@ -115,6 +117,41 @@ describe("Order", () => {
   });
 });
 
+describe("Equivalence", () => {
+  it("holds for the same instant, down to the nanosecond", () => {
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 2))).toBe(
+      true,
+    );
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 3))).toBe(
+      false,
+    );
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(1, 0), Timestamp.makeUnsafe(2, 0))).toBe(
+      false,
+    );
+  });
+
+  it("counts -0 seconds as 0", () => {
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(-0, 0), Timestamp.makeUnsafe(0, 0))).toBe(
+      true,
+    );
+  });
+});
+
+comparisonLaws("Timestamp", {
+  schema: FirestoreSchema.Timestamp,
+  equivalence: Timestamp.Equivalence,
+  order: Timestamp.Order,
+  clustered: Arbitrary.map(
+    Arbitrary.schema(
+      Schema.Struct({
+        seconds: Schema.Literals([-62_135_596_800, -1, -0, 0, 1, 253_402_300_799]),
+        nanoseconds: Schema.Literals([0, 1, 999_999_999]),
+      }),
+    ),
+    ({ seconds, nanoseconds }) => Timestamp.makeUnsafe(seconds, nanoseconds),
+  ),
+});
+
 describe("equality", () => {
   it("compares the instant rather than the identity", () => {
     expect(Equal.equals(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 2))).toBe(true);
@@ -126,6 +163,15 @@ describe("equality", () => {
     expect(HashSet.size(HashSet.make(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 2)))).toBe(
       1,
     );
+  });
+
+  it("treats -0 seconds as 0", () => {
+    expect(Equal.equals(Timestamp.makeUnsafe(-0, 0), Timestamp.makeUnsafe(0, 0))).toBe(true);
+    expect(Hash.hash(Timestamp.makeUnsafe(-0, 0))).toBe(Hash.hash(Timestamp.makeUnsafe(0, 0)));
+  });
+
+  it("is false against values that are not timestamps", () => {
+    expect(Equal.equals(Timestamp.makeUnsafe(1, 2), native(1, 2))).toBe(false);
   });
 });
 

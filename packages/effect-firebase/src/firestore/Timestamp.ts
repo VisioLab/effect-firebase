@@ -14,7 +14,15 @@
  * @stability unstable
  * @since 0.2.0
  */
-import type { DateTime, Effect, Equal, Inspectable, Option, Order as order } from "effect";
+import type {
+  DateTime,
+  Effect,
+  Equal,
+  Equivalence as equivalence,
+  Inspectable,
+  Option,
+  Order as order,
+} from "effect";
 import * as timestamp from "./internal/timestamp.ts";
 
 const TypeId = timestamp.TypeId;
@@ -31,7 +39,8 @@ const TypeId = timestamp.TypeId;
  *
  * **Details**
  *
- * Two timestamps are equal when their `seconds` and `nanoseconds` are.
+ * Two timestamps are equal when their `seconds` and `nanoseconds` are, the
+ * same as {@link Equivalence}.
  * Firestore addresses instants from the start of year 1 to the end of year
  * 9999, and every constructor here checks for that range.
  *
@@ -284,6 +293,12 @@ export const toDateTime: (self: Timestamp) => DateTime.Utc = timestamp.toDateTim
 /**
  * Orders timestamps from earliest to latest, at full precision.
  *
+ * **Details**
+ *
+ * This is the Firestore Order of timestamps, so sorting in memory agrees with
+ * `orderBy` on the server. It compares two timestamps as 0 exactly when
+ * {@link Equivalence} holds.
+ *
  * @example Sorting timestamps
  * ```ts
  * import { Array } from "effect";
@@ -295,8 +310,42 @@ export const toDateTime: (self: Timestamp) => DateTime.Utc = timestamp.toDateTim
  * );
  * ```
  *
+ * @see {@link Equivalence} for checking whether two timestamps are the same instant
+ *
  * @stability unstable
  * @category ordering
  * @since 0.2.0
  */
 export const Order: order.Order<Timestamp> = timestamp.Order;
+
+/**
+ * Checks whether two timestamps are the same instant, at full precision.
+ *
+ * **When to use**
+ *
+ * Use to pass timestamp equality to a combinator that takes an `Equivalence`,
+ * such as `Array.dedupeWith`, `Stream.changesWith` or `Equivalence.mapInput`.
+ *
+ * **Details**
+ *
+ * Holds exactly when {@link Order} compares the two as 0, and gives the same
+ * answer as `Equal.equals` on two timestamps. `-0` seconds count as `0`.
+ *
+ * @example Dropping repeated timestamps
+ * ```ts
+ * import { Array } from "effect";
+ * import { Timestamp } from "@visiolab/effect-firebase/firestore";
+ *
+ * const unique = Array.dedupeWith(
+ *   [Timestamp.makeUnsafe(1, 500), Timestamp.makeUnsafe(1, 500), Timestamp.makeUnsafe(2, 0)],
+ *   Timestamp.Equivalence,
+ * ); // two timestamps
+ * ```
+ *
+ * @see {@link Order} for sorting timestamps from earliest to latest
+ *
+ * @stability unstable
+ * @category instances
+ * @since 0.4.0
+ */
+export const Equivalence: equivalence.Equivalence<Timestamp> = timestamp.Equivalence;

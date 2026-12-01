@@ -34,6 +34,20 @@ describe("Timestamp", () => {
     }),
   );
 
+  it("compares with Timestamp.Equivalence", () => {
+    expect(Schema.toEquivalence(FirestoreSchema.Timestamp)).toBe(Timestamp.Equivalence);
+    const equivalence = Schema.toEquivalence(Schema.Struct({ at: FirestoreSchema.Timestamp }));
+    expect(
+      equivalence({ at: Timestamp.makeUnsafe(1, 2) }, { at: Timestamp.makeUnsafe(1, 2) }),
+    ).toBe(true);
+    expect(
+      equivalence({ at: Timestamp.makeUnsafe(1, 2) }, { at: Timestamp.makeUnsafe(1, 3) }),
+    ).toBe(false);
+    expect(
+      equivalence({ at: Timestamp.makeUnsafe(-0, 0) }, { at: Timestamp.makeUnsafe(0, 0) }),
+    ).toBe(true);
+  });
+
   it.effect("refuses what is not a portable Timestamp", () =>
     Effect.gen(function* () {
       const decode = Schema.decodeUnknownEffect(FirestoreSchema.Timestamp);
