@@ -12,7 +12,7 @@ catalog:
   "@catppuccin/starlight": ^2.1.0
   "@changesets/changelog-github": ^1.0.1
   "@changesets/cli": ^3.0.3
-  "@effect/tsgo": 0.63.0
+  "@effect/tsgo": 0.74.1
   "@effect/vitest": ^4.1.0
   astro: ^7.4.5
   # The versions the packages are developed and tested against. Consumers get
@@ -22,18 +22,15 @@ catalog:
   firebase-admin: ^14.5.1
   firebase-functions: ^7.4.0
   firebase-tools: 15.34.0
-  # The version vite-plus formats the repo with, which the website also
-  # formats API signatures with.
-  oxfmt: 0.74.0
   tstyche: ^7.2.5
   typescript: ^7.0.2
   # TSTyche 7 cannot load the native TypeScript 7 package, so type tests run on
   # TypeScript 6.0 instead. The root `test-types` script points TSTyche at this
   # alias. Revisit once TypeScript 7.1 and TSTyche 8 are both stable (#94).
   typescript6: npm:typescript@6.0.3
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
-  vitest: 5.0.5
+  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite-plus: 1.8.0
+  vitest: 5.1.1
 catalogs:
   # The website reads the packages through TypeScript's compiler API to build
   # its API reference, and TypeScript 7 no longer ships that API.
