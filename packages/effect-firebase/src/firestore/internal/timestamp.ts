@@ -2,6 +2,7 @@ import {
   DateTime,
   Effect,
   Equal,
+  type Equivalence as equivalence,
   Hash,
   Inspectable,
   Option,
@@ -45,6 +46,15 @@ export const isTimestamp = (u: unknown): u is Timestamp.Timestamp =>
   inSecondsRange(u.seconds) &&
   inNanosecondsRange(u.nanoseconds);
 
+/**
+ * The same instant, at full precision. `===` counts `-0` seconds as `0`, which
+ * `Hash.number` hashes alike.
+ *
+ * @internal
+ */
+export const Equivalence: equivalence.Equivalence<Timestamp.Timestamp> = (self, that) =>
+  self.seconds === that.seconds && self.nanoseconds === that.nanoseconds;
+
 const Proto: Omit<Timestamp.Timestamp, "seconds" | "nanoseconds"> = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
@@ -55,9 +65,7 @@ const Proto: Omit<Timestamp.Timestamp, "seconds" | "nanoseconds"> = {
     return `Timestamp(${formatIso(this)})`;
   },
   [Equal.symbol](this: Timestamp.Timestamp, that: unknown): boolean {
-    return (
-      isTimestamp(that) && this.seconds === that.seconds && this.nanoseconds === that.nanoseconds
-    );
+    return isTimestamp(that) && Equivalence(this, that);
   },
   [Hash.symbol](this: Timestamp.Timestamp): number {
     return Hash.combine(Hash.number(this.seconds), Hash.number(this.nanoseconds));

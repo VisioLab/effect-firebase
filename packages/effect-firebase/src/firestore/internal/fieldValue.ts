@@ -1,6 +1,9 @@
 import { Array, Equal, Hash, Inspectable, Predicate } from "effect";
 import type * as FieldValue from "../FieldValue.ts";
 
+// Elements are compared pairwise with `Equal.equals`, in order.
+const elementsEquivalence = Array.makeEquivalence(Equal.asEquivalence<unknown>());
+
 /** @internal */
 export const ServerTimestampTypeId =
   "~@visiolab/effect-firebase/firestore/FieldValue/ServerTimestamp";
@@ -10,6 +13,12 @@ const ServerTimestampProto: FieldValue.ServerTimestamp = {
   [ServerTimestampTypeId]: ServerTimestampTypeId,
   toJSON() {
     return { _id: "ServerTimestamp" };
+  },
+  [Equal.symbol](this: FieldValue.ServerTimestamp, that: unknown): boolean {
+    return this === that;
+  },
+  [Hash.symbol](): number {
+    return Hash.string(ServerTimestampTypeId);
   },
 };
 
@@ -63,6 +72,12 @@ const DeleteFieldProto: FieldValue.DeleteField = {
   toJSON() {
     return { _id: "DeleteField" };
   },
+  [Equal.symbol](this: FieldValue.DeleteField, that: unknown): boolean {
+    return this === that;
+  },
+  [Hash.symbol](): number {
+    return Hash.string(DeleteFieldTypeId);
+  },
 };
 
 /** @internal */
@@ -86,6 +101,12 @@ const ArrayUnionProto: Omit<FieldValue.ArrayUnion<unknown>, "elements"> = {
       elements: Array.map(this.elements, (element) => Inspectable.toJson(element)),
     };
   },
+  [Equal.symbol](this: FieldValue.ArrayUnion<unknown>, that: unknown): boolean {
+    return isArrayUnion(that) && elementsEquivalence(this.elements, that.elements);
+  },
+  [Hash.symbol](this: FieldValue.ArrayUnion<unknown>): number {
+    return Hash.combine(Hash.string(ArrayUnionTypeId), Hash.array(this.elements));
+  },
 };
 
 /** @internal */
@@ -107,6 +128,12 @@ const ArrayRemoveProto: Omit<FieldValue.ArrayRemove<unknown>, "elements"> = {
       _id: "ArrayRemove",
       elements: Array.map(this.elements, (element) => Inspectable.toJson(element)),
     };
+  },
+  [Equal.symbol](this: FieldValue.ArrayRemove<unknown>, that: unknown): boolean {
+    return isArrayRemove(that) && elementsEquivalence(this.elements, that.elements);
+  },
+  [Hash.symbol](this: FieldValue.ArrayRemove<unknown>): number {
+    return Hash.combine(Hash.string(ArrayRemoveTypeId), Hash.array(this.elements));
   },
 };
 

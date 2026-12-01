@@ -30,11 +30,15 @@ const ServerTimestampTypeId = fieldValue.ServerTimestampTypeId;
  * The sentinel for the time the server applies the write. Its only value is
  * {@link serverTimestamp}.
  *
+ * **Details**
+ *
+ * Being the only value, it equals itself and no other sentinel.
+ *
  * @stability unstable
  * @category models
  * @since 0.2.0
  */
-export interface ServerTimestamp extends Inspectable.Inspectable {
+export interface ServerTimestamp extends Equal.Equal, Inspectable.Inspectable {
   readonly [ServerTimestampTypeId]: typeof ServerTimestampTypeId;
 }
 
@@ -176,11 +180,15 @@ const DeleteFieldTypeId = fieldValue.DeleteFieldTypeId;
  * The sentinel for a field an update removes. Its only value is
  * {@link deleteField}.
  *
+ * **Details**
+ *
+ * Being the only value, it equals itself and no other sentinel.
+ *
  * @stability unstable
  * @category models
  * @since 0.2.0
  */
-export interface DeleteField extends Inspectable.Inspectable {
+export interface DeleteField extends Equal.Equal, Inspectable.Inspectable {
   readonly [DeleteFieldTypeId]: typeof DeleteFieldTypeId;
 }
 
@@ -247,11 +255,15 @@ const ArrayUnionTypeId = fieldValue.ArrayUnionTypeId;
  * same values, whatever their order. A field that holds no array, or is
  * missing, ends up holding just `elements`.
  *
+ * Two sentinels are equal when their `elements` are pairwise `Equal`, in the
+ * same order. An `ArrayUnion` never equals an {@link ArrayRemove}, whatever
+ * elements they hold.
+ *
  * @stability unstable
  * @category models
  * @since 0.2.0
  */
-export interface ArrayUnion<A> extends Inspectable.Inspectable {
+export interface ArrayUnion<A> extends Equal.Equal, Inspectable.Inspectable {
   readonly [ArrayUnionTypeId]: typeof ArrayUnionTypeId;
   /** The elements to add, in the order they are appended. */
   readonly elements: ReadonlyArray<A>;
@@ -320,11 +332,15 @@ const ArrayRemoveTypeId = fieldValue.ArrayRemoveTypeId;
  * from. A field that holds no array, or is missing, ends up holding an empty
  * one.
  *
+ * Two sentinels are equal when their `elements` are pairwise `Equal`, in the
+ * same order. An `ArrayRemove` never equals an {@link ArrayUnion}, whatever
+ * elements they hold.
+ *
  * @stability unstable
  * @category models
  * @since 0.2.0
  */
-export interface ArrayRemove<A> extends Inspectable.Inspectable {
+export interface ArrayRemove<A> extends Equal.Equal, Inspectable.Inspectable {
   readonly [ArrayRemoveTypeId]: typeof ArrayRemoveTypeId;
   /** The elements to remove, wherever they are in the array. */
   readonly elements: ReadonlyArray<A>;

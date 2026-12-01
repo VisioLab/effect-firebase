@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { DateTime, Effect, Equal, Hash, HashSet, Option } from "effect";
+import { Arbitrary, DateTime, Effect, Equal, Hash, HashSet, Option, pipe, Schema } from "effect";
+import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import * as Timestamp from "../../src/firestore/Timestamp.ts";
+import { comparisonLaws } from "./laws.ts";
 
 /** The shape an SDK hands back, which is not one of ours. */
 const native = (seconds: number, nanoseconds: number) => ({ seconds, nanoseconds });
@@ -115,6 +117,117 @@ describe("Order", () => {
   });
 });
 
+describe("Equivalence", () => {
+  it("holds for the same instant, down to the nanosecond", () => {
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 2))).toBe(
+      true,
+    );
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 3))).toBe(
+      false,
+    );
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(1, 0), Timestamp.makeUnsafe(2, 0))).toBe(
+      false,
+    );
+  });
+
+  it("counts -0 seconds as 0", () => {
+    expect(Timestamp.Equivalence(Timestamp.makeUnsafe(-0, 0), Timestamp.makeUnsafe(0, 0))).toBe(
+      true,
+    );
+  });
+});
+
+comparisonLaws("Timestamp", {
+  schema: FirestoreSchema.Timestamp,
+  equivalence: Timestamp.Equivalence,
+  order: Timestamp.Order,
+  clustered: Arbitrary.map(
+    Arbitrary.schema(
+      Schema.Struct({
+        seconds: Schema.Literals([-62_135_596_800, -1, -0, 0, 1, 253_402_300_799]),
+        nanoseconds: Schema.Literals([0, 1, 999_999_999]),
+      }),
+    ),
+    ({ seconds, nanoseconds }) => Timestamp.makeUnsafe(seconds, nanoseconds),
+  ),
+});
+
+describe("comparisons", () => {
+  // Same millisecond, one nanosecond apart.
+  const earlier = Timestamp.makeUnsafe(1_700_000_000, 123_456_788);
+  const later = Timestamp.makeUnsafe(1_700_000_000, 123_456_789);
+  const same = Timestamp.makeUnsafe(1_700_000_000, 123_456_789);
+
+  it("isLessThan holds only for a strictly earlier instant", () => {
+    expect(Timestamp.isLessThan(earlier, later)).toBe(true);
+    expect(Timestamp.isLessThan(later, earlier)).toBe(false);
+    expect(Timestamp.isLessThan(later, same)).toBe(false);
+    expect(pipe(earlier, Timestamp.isLessThan(later))).toBe(true);
+    expect(pipe(later, Timestamp.isLessThan(same))).toBe(false);
+  });
+
+  it("isLessThanOrEqualTo also holds for the same instant", () => {
+    expect(Timestamp.isLessThanOrEqualTo(earlier, later)).toBe(true);
+    expect(Timestamp.isLessThanOrEqualTo(later, same)).toBe(true);
+    expect(Timestamp.isLessThanOrEqualTo(later, earlier)).toBe(false);
+    expect(pipe(later, Timestamp.isLessThanOrEqualTo(same))).toBe(true);
+    expect(pipe(later, Timestamp.isLessThanOrEqualTo(earlier))).toBe(false);
+  });
+
+  it("isGreaterThan holds only for a strictly later instant", () => {
+    expect(Timestamp.isGreaterThan(later, earlier)).toBe(true);
+    expect(Timestamp.isGreaterThan(earlier, later)).toBe(false);
+    expect(Timestamp.isGreaterThan(later, same)).toBe(false);
+    expect(pipe(later, Timestamp.isGreaterThan(earlier))).toBe(true);
+    expect(pipe(later, Timestamp.isGreaterThan(same))).toBe(false);
+  });
+
+  it("isGreaterThanOrEqualTo also holds for the same instant", () => {
+    expect(Timestamp.isGreaterThanOrEqualTo(later, earlier)).toBe(true);
+    expect(Timestamp.isGreaterThanOrEqualTo(later, same)).toBe(true);
+    expect(Timestamp.isGreaterThanOrEqualTo(earlier, later)).toBe(false);
+    expect(pipe(later, Timestamp.isGreaterThanOrEqualTo(same))).toBe(true);
+    expect(pipe(earlier, Timestamp.isGreaterThanOrEqualTo(later))).toBe(false);
+  });
+
+  it("between includes both ends of the range", () => {
+    const minimum = Timestamp.makeUnsafe(10, 1);
+    const maximum = Timestamp.makeUnsafe(10, 3);
+    const range = { minimum, maximum };
+    expect(Timestamp.between(Timestamp.makeUnsafe(10, 0), range)).toBe(false);
+    expect(Timestamp.between(minimum, range)).toBe(true);
+    expect(Timestamp.between(Timestamp.makeUnsafe(10, 2), range)).toBe(true);
+    expect(Timestamp.between(maximum, range)).toBe(true);
+    expect(Timestamp.between(Timestamp.makeUnsafe(10, 4), range)).toBe(false);
+    expect(pipe(Timestamp.makeUnsafe(10, 2), Timestamp.between(range))).toBe(true);
+    expect(pipe(Timestamp.makeUnsafe(10, 4), Timestamp.between(range))).toBe(false);
+  });
+
+  it("min returns the earlier instant", () => {
+    expect(Timestamp.min(earlier, later)).toBe(earlier);
+    expect(Timestamp.min(later, earlier)).toBe(earlier);
+    expect(pipe(later, Timestamp.min(earlier))).toBe(earlier);
+  });
+
+  it("max returns the later instant", () => {
+    expect(Timestamp.max(earlier, later)).toBe(later);
+    expect(Timestamp.max(later, earlier)).toBe(later);
+    expect(pipe(earlier, Timestamp.max(later))).toBe(later);
+  });
+
+  it("clamp bounds an instant to the range, keeping one already inside", () => {
+    const minimum = Timestamp.makeUnsafe(10, 1);
+    const maximum = Timestamp.makeUnsafe(10, 3);
+    const inside = Timestamp.makeUnsafe(10, 2);
+    const range = { minimum, maximum };
+    expect(Timestamp.clamp(Timestamp.makeUnsafe(10, 0), range)).toBe(minimum);
+    expect(Timestamp.clamp(inside, range)).toBe(inside);
+    expect(Timestamp.clamp(Timestamp.makeUnsafe(10, 4), range)).toBe(maximum);
+    expect(pipe(Timestamp.makeUnsafe(10, 4), Timestamp.clamp(range))).toBe(maximum);
+    expect(pipe(inside, Timestamp.clamp(range))).toBe(inside);
+  });
+});
+
 describe("equality", () => {
   it("compares the instant rather than the identity", () => {
     expect(Equal.equals(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 2))).toBe(true);
@@ -126,6 +239,15 @@ describe("equality", () => {
     expect(HashSet.size(HashSet.make(Timestamp.makeUnsafe(1, 2), Timestamp.makeUnsafe(1, 2)))).toBe(
       1,
     );
+  });
+
+  it("treats -0 seconds as 0", () => {
+    expect(Equal.equals(Timestamp.makeUnsafe(-0, 0), Timestamp.makeUnsafe(0, 0))).toBe(true);
+    expect(Hash.hash(Timestamp.makeUnsafe(-0, 0))).toBe(Hash.hash(Timestamp.makeUnsafe(0, 0)));
+  });
+
+  it("is false against values that are not timestamps", () => {
+    expect(Equal.equals(Timestamp.makeUnsafe(1, 2), native(1, 2))).toBe(false);
   });
 });
 
