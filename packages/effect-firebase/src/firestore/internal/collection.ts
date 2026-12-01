@@ -1,4 +1,4 @@
-import { Equal, Hash, Inspectable, Option, Predicate, Schema } from "effect";
+import { Equal, Hash, Inspectable, Option, Predicate, RegExp as RegExp_, Schema } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as FirestoreModel from "../FirestoreModel.ts";
 import * as documentSnapshot from "./documentSnapshot.ts";
@@ -244,3 +244,21 @@ export const fromPath = <C extends Collection.Any>(
  */
 export const pattern = (collection: Collection.Any): string =>
   (collection as unknown as CollectionImpl).path.map((segment) => `${segment}/{id}`).join("/");
+
+/**
+ * Matches the path of a document in `collection`, as {@link fromPath} reads
+ * it: each segment literally, each id non-empty.
+ *
+ * Effect's `RegExp.escape` rather than the native one, which only exists from
+ * Node 24; its escapes are valid under the `u` flag, which `Schema.isPattern`
+ * needs to export the regex to JSON Schema.
+ *
+ * @internal
+ */
+export const pathRegExp = (collection: Collection.Any): RegExp => {
+  const segments = (collection as unknown as CollectionImpl).path;
+  return new RegExp(
+    `^${segments.map((segment) => `${RegExp_.escape(segment)}/[^/]+`).join("/")}$`,
+    "u",
+  );
+};
