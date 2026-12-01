@@ -458,34 +458,6 @@ export interface DocumentReference<C extends Any> extends Inspectable.Inspectabl
 export const isCollection: (u: unknown) => u is Any = collection.isCollection;
 
 /**
- * Checks whether a value is a {@link CollectionReference}.
- *
- * @deprecated Use {@link CollectionReference.isCollectionReference} instead.
- *
- * @see {@link CollectionReference.isCollectionReference} for the same guard in its own module
- *
- * @stability unstable
- * @category guards
- * @since 0.1.0
- */
-export const isCollectionReference: (u: unknown) => u is CollectionReference<Any> =
-  collection.isCollectionReference;
-
-/**
- * Checks whether a value is a {@link DocumentReference} into any collection.
- *
- * @deprecated Use {@link DocumentReference.isDocumentReference} instead.
- *
- * @see {@link DocumentReference.isDocumentReference} for the same guard in its own module
- *
- * @stability unstable
- * @category guards
- * @since 0.1.0
- */
-export const isDocumentReference: (u: unknown) => u is DocumentReference<Any> =
-  collection.isDocumentReference;
-
-/**
  * Defines a root collection and the model of its documents.
  *
  * **When to use**
