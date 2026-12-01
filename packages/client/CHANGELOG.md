@@ -1,5 +1,18 @@
 # @visiolab/effect-firebase-client
 
+## 0.4.0
+
+### Minor Changes
+
+- [#256](https://github.com/VisioLab/effect-firebase/pull/256) [`5a0f108`](https://github.com/VisioLab/effect-firebase/commit/5a0f108f492bc8263f9b74a4b25792491e71a292) Thanks [@Kaeldehta](https://github.com/Kaeldehta)! - Supports firebase 12.18 and later as well as 13: the peer range widens from `^13.0.0` to `^12.18.0 || ^13`.
+
+- [#239](https://github.com/VisioLab/effect-firebase/pull/239) [`9976401`](https://github.com/VisioLab/effect-firebase/commit/9976401381140fb3cd0bcdd5f5eca619d59cbfa4) Thanks [@Kaeldehta](https://github.com/Kaeldehta)! - `Firestore`, `AdminFirestore` and `ClientFirestore` can delete a document with `firestore.deleteDoc(ref)`, and a transaction can queue a delete with `transaction.deleteDoc(ref)`. Deleting a document that is not there succeeds. A custom backend built with `Firestore.make` must now provide a `deleteDoc` hook, both in its options and in the operations its `runTransaction` hook hands to the body.
+
+### Patch Changes
+
+- Updated dependencies [[`b94fdbd`](https://github.com/VisioLab/effect-firebase/commit/b94fdbd2f39af4f0a247b7d0559b51d9e01b2a01), [`c1a602b`](https://github.com/VisioLab/effect-firebase/commit/c1a602b5d082bf501de6cb6f1da21431d9c69a89), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`9976401`](https://github.com/VisioLab/effect-firebase/commit/9976401381140fb3cd0bcdd5f5eca619d59cbfa4), [`3452fb6`](https://github.com/VisioLab/effect-firebase/commit/3452fb6ca5c9310fbc75516d5d49c62c35ec8fdd), [`f35c797`](https://github.com/VisioLab/effect-firebase/commit/f35c797ba4e19b97f95b2ec790140d940f65bc9f)]:
+  - @visiolab/effect-firebase@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes

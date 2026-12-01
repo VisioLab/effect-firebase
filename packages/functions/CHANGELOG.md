@@ -1,5 +1,17 @@
 # @visiolab/effect-firebase-functions
 
+## 0.4.0
+
+### Minor Changes
+
+- [#256](https://github.com/VisioLab/effect-firebase/pull/256) [`5a0f108`](https://github.com/VisioLab/effect-firebase/commit/5a0f108f492bc8263f9b74a4b25792491e71a292) Thanks [@Kaeldehta](https://github.com/Kaeldehta)! - Supports every firebase-functions 7 release: the peer range widens from `^7.4.0` to `^7`, and the firebase-admin range from `^14.5.0` to `^13.5.0 || ^14`. firebase-admin 14 needs firebase-functions 7.3 or later, as firebase-functions declares itself.
+
+### Patch Changes
+
+- Updated dependencies [[`5a0f108`](https://github.com/VisioLab/effect-firebase/commit/5a0f108f492bc8263f9b74a4b25792491e71a292), [`b94fdbd`](https://github.com/VisioLab/effect-firebase/commit/b94fdbd2f39af4f0a247b7d0559b51d9e01b2a01), [`c1a602b`](https://github.com/VisioLab/effect-firebase/commit/c1a602b5d082bf501de6cb6f1da21431d9c69a89), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`9976401`](https://github.com/VisioLab/effect-firebase/commit/9976401381140fb3cd0bcdd5f5eca619d59cbfa4), [`3452fb6`](https://github.com/VisioLab/effect-firebase/commit/3452fb6ca5c9310fbc75516d5d49c62c35ec8fdd), [`f35c797`](https://github.com/VisioLab/effect-firebase/commit/f35c797ba4e19b97f95b2ec790140d940f65bc9f)]:
+  - @visiolab/effect-firebase-admin@0.4.0
+  - @visiolab/effect-firebase@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes
