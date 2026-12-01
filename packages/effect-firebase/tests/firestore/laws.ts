@@ -7,9 +7,9 @@ import { describe, expect, it } from "@effect/vitest";
 import { Arbitrary, type Equivalence, Equal, Hash, type Order, Schema } from "effect";
 
 /** What {@link comparisonLaws} checks a type's comparisons with. */
-export interface ComparisonLaws<A> {
-  /** The type's schema: generates values, and reads back copies through its JSON codec. */
-  readonly schema: Schema.Codec<A, unknown>;
+export type ComparisonLaws<A> = Comparisons<A> & (FromSchema<A> | WithoutSchema<A>);
+
+interface Comparisons<A> {
   readonly equivalence: Equivalence.Equivalence<A>;
   readonly order: Order.Order<A>;
   /**
@@ -20,16 +20,31 @@ export interface ComparisonLaws<A> {
   readonly clustered: Arbitrary.Arbitrary<A>;
 }
 
+interface FromSchema<A> {
+  /** The type's schema: generates values, and reads back copies through its JSON codec. */
+  readonly schema: Schema.Codec<A, unknown>;
+}
+
+/** For a type with no schema, such as a collection reference. */
+interface WithoutSchema<A> {
+  /** Values spread widely, in place of the ones a schema would generate. */
+  readonly arbitrary: Arbitrary.Arbitrary<A>;
+  /** Builds a separate copy of a value the way the type is built again, such as from its ids. */
+  readonly copy: (value: A) => A;
+}
+
 /**
  * Registers property tests checking that a type's comparisons agree:
  *
- * - a copy read back through the schema's JSON codec is `Equal`, equivalent,
- *   ordered as 0 and hashes the same;
+ * - a copy read back through the schema's JSON codec, or made by `copy` for a
+ *   type with no schema, is `Equal`, equivalent, ordered as 0 and hashes the
+ *   same;
  * - `equivalence(a, b)` holds exactly when `order(a, b) === 0`;
  * - `Equal.equals(a, b)` implies `equivalence(a, b)` and the same `Hash`;
  * - `order` is antisymmetric and transitive.
  *
- * Each law runs over values from `schema` and over values from `clustered`.
+ * Each law runs over values from `schema` (or `arbitrary`) and over values
+ * from `clustered`.
  *
  * @example
  * comparisonLaws("Timestamp", {
@@ -40,17 +55,23 @@ export interface ComparisonLaws<A> {
  * });
  */
 export const comparisonLaws = <A>(name: string, laws: ComparisonLaws<A>): void => {
-  const { schema, equivalence, order, clustered } = laws;
-  const json = Schema.toCodecJson(schema);
-  const copy = (value: A): A => Schema.decodeSync(json)(Schema.encodeSync(json)(value));
+  const { equivalence, order, clustered } = laws;
+  const { wide, copy, copied } =
+    "schema" in laws
+      ? {
+          wide: ["from the schema", Arbitrary.schema(laws.schema)] as const,
+          copy: (value: A): A => {
+            const json = Schema.toCodecJson(laws.schema);
+            return Schema.decodeSync(json)(Schema.encodeSync(json)(value));
+          },
+          copied: "read back through JSON",
+        }
+      : { wide: ["arbitrary", laws.arbitrary] as const, copy: laws.copy, copied: "built again" };
 
   describe(`${name} comparison laws`, () => {
-    for (const [source, values] of [
-      ["from the schema", Arbitrary.schema(schema)],
-      ["clustered", clustered],
-    ] as const) {
+    for (const [source, values] of [wide, ["clustered", clustered]] as const) {
       describe(source, () => {
-        it.prop("a copy read back through JSON is the same value", [values], ([a]) => {
+        it.prop(`a copy ${copied} is the same value`, [values], ([a]) => {
           const b = copy(a);
           expect(Equal.equals(a, b)).toBe(true);
           expect(equivalence(a, b)).toBe(true);
