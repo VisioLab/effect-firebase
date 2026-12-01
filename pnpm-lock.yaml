@@ -277,6 +277,9 @@ overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@1.4.0
   vitest@*: 5.0.5
 
+patchedDependencies:
+  firebase-tools@15.34.0: a9daba9483047bba27cf7e02aacfb99787bac16a85751c9c70217fbede2b4591
+
 importers:
 
   .:
@@ -295,7 +298,7 @@ importers:
         version: 7.4.0(firebase-admin@14.5.1(@firebase/app-compat@0.5.19)(@firebase/app@0.16.3)(supports-color@7.2.0))(supports-color@7.2.0)
       firebase-tools:
         specifier: 'catalog:'
-        version: 15.34.0(@types/node@26.2.0)(supports-color@7.2.0)
+        version: 15.34.0(patch_hash=a9daba9483047bba27cf7e02aacfb99787bac16a85751c9c70217fbede2b4591)(@types/node@26.2.0)(supports-color@7.2.0)
       tstyche:
         specifier: 'catalog:'
         version: 7.2.5(typescript@7.0.2)
@@ -9519,7 +9522,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  firebase-tools@15.34.0(@types/node@26.2.0)(supports-color@7.2.0):
+  firebase-tools@15.34.0(patch_hash=a9daba9483047bba27cf7e02aacfb99787bac16a85751c9c70217fbede2b4591)(@types/node@26.2.0)(supports-color@7.2.0):
     dependencies:
       '@electric-sql/pglite': 0.3.16
       '@electric-sql/pglite-tools': 0.2.21(@electric-sql/pglite@0.3.16)
