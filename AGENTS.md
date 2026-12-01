@@ -84,7 +84,7 @@ Pick the Effect function that carries the most type information, reading the mod
 - **Maybe missing:** `Array.get`, `head`, `last` and `findFirst` return an `Option`.
 - **Typed keys:** `Record.keys`, `Record.toEntries`.
 - **Chains:** `pipe(xs, Array.filter(f), Array.map(g))`; call data-first for a single step.
-- Import `Array as Array_` (likewise `String_`, `Record_`) in a file that also uses the global or declares that name.
+- Import `Array as Array_` (likewise `String_`, `Record_`) in a file that also uses the global as a value, such as `String(x)`, or declares that name. A type such as `Array<T>` still resolves to the global.
 
 ## Agent skills
 

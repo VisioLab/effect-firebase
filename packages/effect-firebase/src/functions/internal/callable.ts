@@ -276,9 +276,6 @@ export const handler = (group: FirebaseFunction.Group | undefined, callable: Fie
         ),
         // The Payload was encoded from its own type, so a Payload that doesn't
         // decode back is a defect of its schema.
-        Effect.catchIf(
-          (error): error is PayloadDecodeError => error instanceof PayloadDecodeError,
-          (error) => Effect.die(error.cause),
-        ),
+        Effect.catchTag("PayloadDecodeError", (error) => Effect.die(error.cause)),
       );
   });

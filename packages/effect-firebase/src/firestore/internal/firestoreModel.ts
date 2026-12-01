@@ -337,8 +337,10 @@ const recordNode = (
 ): Node => {
   const keys = recordKeys(key);
   return {
-    fields: Record_.fromEntries(
-      Array_.map(keys.known, (k) => Tuple.make(k, value)),
+    fields: pipe(
+      keys.known,
+      Array_.map((k) => Tuple.make(k, value)),
+      Record_.fromEntries,
     ) as VariantSchema.Struct.Fields,
     key: keys.rest ? undefined : key,
     rest: keys.rest ? { key, value } : undefined,

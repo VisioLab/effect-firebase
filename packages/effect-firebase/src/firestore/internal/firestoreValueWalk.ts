@@ -54,7 +54,11 @@ export type Kinds = { readonly [K in keyof typeof kinds]: Guarded<(typeof kinds)
 const kindNames = Record_.keys(kinds);
 
 const kindOf = (u: object): keyof Kinds | undefined =>
-  Option.getOrUndefined(Array_.findFirst(kindNames, (kind) => kinds[kind](u)));
+  pipe(
+    kindNames,
+    Array_.findFirst((kind) => kinds[kind](u)),
+    Option.getOrUndefined,
+  );
 
 /**
  * Walks the value a kind holds, such as an array union's elements: `key` is

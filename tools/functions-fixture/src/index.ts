@@ -190,7 +190,7 @@ export const { tracing } = Functions.group(
 
 const ServerLogLive = Logger.layer([
   Logger.make(({ cause, logLevel, message }) => {
-    const values = Array_.map(Array_.isArray(message) ? message : [message], String);
+    const values = pipe(message, Array_.ensure, Array_.map(String));
     if (cause.reasons.length > 0) values.push(Cause.pretty(cause));
     appendFileSync(serverLog, `${JSON.stringify({ level: logLevel, message: values })}\n`);
   }),

@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Result, Schema, Stream, String } from "effect";
+import { Array, Context, Effect, pipe, Result, Schema, Stream, String } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as CollectionGroup from "../CollectionGroup.ts";
 import type * as DocumentSnapshot from "../DocumentSnapshot.ts";
@@ -21,7 +21,7 @@ export const TransactionTypeId = "~@visiolab/effect-firebase/firestore/Firestore
 type Source = Collection.CollectionReference<Collection.Any> | CollectionGroup.Any;
 
 /** The last segment of a document's path: its id. */
-const idOf = (path: string): string => Array.lastNonEmpty(String.split(path, "/"));
+const idOf = (path: string): string => pipe(path, String.split("/"), Array.lastNonEmpty);
 
 /**
  * What a hook is handed for `source`, and how each document it read is

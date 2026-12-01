@@ -9,7 +9,7 @@ import { triggersLog } from "@visiolab/functions-fixture/records";
 import { waitForLine } from "./records.ts";
 
 const parts = String.split(process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:5001", ":");
-const host = Array.join(Array.initNonEmpty(parts), ":");
+const host = pipe(parts, Array.initNonEmpty, Array.join(":"));
 const port = Array.lastNonEmpty(parts);
 
 interface RecordedEvent {

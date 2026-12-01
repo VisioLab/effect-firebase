@@ -34,9 +34,8 @@ export const waitForLine = <A>(
 ): Effect.Effect<A, NoMatchingLine> => waitForPick(path, Option.liftPredicate(match), timeout);
 
 /**
- * Waits for the first line of the file at `path` that `pick` takes something
- * out of, as {@link waitForLine} waits for one it accepts, and returns what it
- * took.
+ * Waits for the first line of the file at `path` that `pick` returns `Some`
+ * for, and returns that value. Times out as {@link waitForLine} does.
  */
 export const waitForPick = <A, B>(
   path: string,
