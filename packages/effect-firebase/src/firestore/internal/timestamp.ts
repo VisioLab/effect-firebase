@@ -8,6 +8,7 @@ import {
   Option,
   Order as order,
   Predicate,
+  String as String_,
 } from "effect";
 import type * as Timestamp from "../Timestamp.ts";
 
@@ -59,6 +60,9 @@ const Proto: Omit<Timestamp.Timestamp, "seconds" | "nanoseconds"> = {
   [TypeId]: TypeId,
   toJSON(this: Timestamp.Timestamp) {
     return { _id: "Timestamp", seconds: this.seconds, nanoseconds: this.nanoseconds };
+  },
+  toString(this: Timestamp.Timestamp) {
+    return `Timestamp(${formatIso(this)})`;
   },
   [Equal.symbol](this: Timestamp.Timestamp, that: unknown): boolean {
     return isTimestamp(that) && Equivalence(this, that);
@@ -136,3 +140,14 @@ export const Order: order.Order<Timestamp.Timestamp> = order.make((self, that) =
     ? order.Number(self.nanoseconds, that.nanoseconds)
     : order.Number(self.seconds, that.seconds),
 );
+
+/** @internal */
+export const formatIso = (self: Timestamp.Timestamp): string => {
+  // `toISOString` writes years 1 to 9999 with four digits; only the
+  // milliseconds it prints need replacing by the nanoseconds.
+  const wholeSeconds = String_.slice(
+    0,
+    -"000Z".length,
+  )(new Date(self.seconds * 1000).toISOString());
+  return `${wholeSeconds}${String_.padStart(9, "0")(String(self.nanoseconds))}Z`;
+};

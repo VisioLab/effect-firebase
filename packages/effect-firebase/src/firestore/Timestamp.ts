@@ -271,6 +271,7 @@ export const now: Effect.Effect<Timestamp> = timestamp.now;
  *
  * @see {@link fromMillis} for the reverse conversion
  * @see {@link toDateTime} for converting to a `DateTime.Utc`
+ * @see {@link formatIso} for an ISO string at full precision
  *
  * @stability unstable
  * @category conversions
@@ -284,6 +285,7 @@ export const toMillis: (self: Timestamp) => number = timestamp.toMillis;
  *
  * @see {@link fromDateTime} for the reverse conversion
  * @see {@link toMillis} for converting to milliseconds
+ * @see {@link formatIso} for an ISO string at full precision
  *
  * @stability unstable
  * @category conversions
@@ -631,3 +633,35 @@ export const clamp: {
     options: { readonly minimum: Timestamp; readonly maximum: Timestamp },
   ): Timestamp;
 } = Order_.clamp(Order);
+
+/**
+ * Formats a timestamp as an ISO 8601 string in UTC, with all nine fractional
+ * digits.
+ *
+ * **When to use**
+ *
+ * Use to print or log a timestamp without losing the digits finer than a
+ * millisecond. Use {@link toDateTime} to compute with it as a date.
+ *
+ * **Details**
+ *
+ * Always writes nine fractional digits and a four-digit year, so the strings
+ * of any two timestamps from year 1 to year 9999 sort as the timestamps do.
+ * A timestamp's `toString` wraps this string as `Timestamp(…)`.
+ *
+ * @example Formatting a timestamp
+ * ```ts
+ * import { Timestamp } from "@visiolab/effect-firebase/firestore";
+ *
+ * Timestamp.formatIso(Timestamp.makeUnsafe(1_700_000_000, 123_456_789));
+ * // => "2023-11-14T22:13:20.123456789Z"
+ * ```
+ *
+ * @see {@link toDateTime} for a `DateTime.Utc`, to the millisecond
+ * @see {@link toMillis} for milliseconds since the Unix epoch
+ *
+ * @stability unstable
+ * @category conversions
+ * @since 0.4.0
+ */
+export const formatIso: (self: Timestamp) => string = timestamp.formatIso;
