@@ -111,6 +111,20 @@ describe("GeoPoint", () => {
     }),
   );
 
+  it("compares with GeoPoint.Equivalence", () => {
+    expect(Schema.toEquivalence(FirestoreSchema.GeoPoint)).toBe(GeoPoint.Equivalence);
+    const equivalence = Schema.toEquivalence(Schema.Struct({ where: FirestoreSchema.GeoPoint }));
+    expect(
+      equivalence({ where: GeoPoint.makeUnsafe(1, 2) }, { where: GeoPoint.makeUnsafe(1, 2) }),
+    ).toBe(true);
+    expect(
+      equivalence({ where: GeoPoint.makeUnsafe(1, 2) }, { where: GeoPoint.makeUnsafe(1, 3) }),
+    ).toBe(false);
+    expect(
+      equivalence({ where: GeoPoint.makeUnsafe(-0, 0) }, { where: GeoPoint.makeUnsafe(0, 0) }),
+    ).toBe(true);
+  });
+
   it.effect("refuses what is not a portable GeoPoint", () =>
     Effect.gen(function* () {
       const decode = Schema.decodeUnknownEffect(FirestoreSchema.GeoPoint);
