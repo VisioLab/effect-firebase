@@ -101,3 +101,12 @@ describe("isDocumentPath", () => {
     expect(DocumentPath.isDocumentPath("users/alice")).toBe(false);
   });
 });
+
+describe("inspection", () => {
+  it("keeps the path it holds as JSON", () => {
+    expect(DocumentPath.makeUnsafe("users/alice").toJSON()).toEqual({
+      _id: "DocumentPath",
+      path: "users/alice",
+    });
+  });
+});
