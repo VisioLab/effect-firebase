@@ -45,7 +45,7 @@ export const GeoPoint: FirestoreSchema.GeoPoint = Schema.declare<GeoPoint_.GeoPo
     representation: { id: "@visiolab/effect-firebase/firestore/GeoPoint", payload: null },
     expected: "a Firestore GeoPoint",
     toFormatter: () => (value) => `(${value.latitude}, ${value.longitude})`,
-    toEquivalence: () => Equal.equals,
+    toEquivalence: () => geoPoint.Equivalence,
     toCodecFirestore: () => undefined,
     toCodecJson: () =>
       Schema.link<GeoPoint_.GeoPoint>()(GeoPointJson, {
