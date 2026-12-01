@@ -1,6 +1,36 @@
 import { Array, Equal, Hash, Inspectable, Predicate } from "effect";
 import type * as FieldValue from "../FieldValue.ts";
 
+/** `Equal` and `Hash` for a value equal only to itself, such as a sentinel. */
+const identityEquality = (typeId: string) => ({
+  [Equal.symbol](this: unknown, that: unknown): boolean {
+    return this === that;
+  },
+  [Hash.symbol](): number {
+    return Hash.string(typeId);
+  },
+});
+
+// Elements are compared pairwise with `Equal.equals`, in order.
+const elementsEquivalence = Array.makeEquivalence(Equal.asEquivalence<unknown>());
+
+interface HasElements {
+  readonly elements: ReadonlyArray<unknown>;
+}
+
+/**
+ * `Equal` and `Hash` over the elements, for a value equal to another that
+ * passes `isSameKind` with pairwise `Equal` elements in the same order.
+ */
+const elementsEquality = (typeId: string, isSameKind: (u: unknown) => u is HasElements) => ({
+  [Equal.symbol](this: HasElements, that: unknown): boolean {
+    return isSameKind(that) && elementsEquivalence(this.elements, that.elements);
+  },
+  [Hash.symbol](this: HasElements): number {
+    return Hash.combine(Hash.string(typeId), Hash.array(this.elements));
+  },
+});
+
 /** @internal */
 export const ServerTimestampTypeId =
   "~@visiolab/effect-firebase/firestore/FieldValue/ServerTimestamp";
@@ -11,6 +41,7 @@ const ServerTimestampProto: FieldValue.ServerTimestamp = {
   toJSON() {
     return { _id: "ServerTimestamp" };
   },
+  ...identityEquality(ServerTimestampTypeId),
 };
 
 /** @internal */
@@ -63,6 +94,7 @@ const DeleteFieldProto: FieldValue.DeleteField = {
   toJSON() {
     return { _id: "DeleteField" };
   },
+  ...identityEquality(DeleteFieldTypeId),
 };
 
 /** @internal */
@@ -77,6 +109,10 @@ export const isDeleteField = (u: unknown): u is FieldValue.DeleteField =>
 /** @internal */
 export const ArrayUnionTypeId = "~@visiolab/effect-firebase/firestore/FieldValue/ArrayUnion";
 
+/** @internal */
+export const isArrayUnion = (u: unknown): u is FieldValue.ArrayUnion<unknown> =>
+  Predicate.hasProperty(u, ArrayUnionTypeId);
+
 const ArrayUnionProto: Omit<FieldValue.ArrayUnion<unknown>, "elements"> = {
   ...Inspectable.BaseProto,
   [ArrayUnionTypeId]: ArrayUnionTypeId,
@@ -86,11 +122,8 @@ const ArrayUnionProto: Omit<FieldValue.ArrayUnion<unknown>, "elements"> = {
       elements: Array.map(this.elements, (element) => Inspectable.toJson(element)),
     };
   },
+  ...elementsEquality(ArrayUnionTypeId, isArrayUnion),
 };
-
-/** @internal */
-export const isArrayUnion = (u: unknown): u is FieldValue.ArrayUnion<unknown> =>
-  Predicate.hasProperty(u, ArrayUnionTypeId);
 
 /** @internal */
 export const arrayUnion = <A>(...elements: ReadonlyArray<A>): FieldValue.ArrayUnion<A> =>
@@ -98,6 +131,10 @@ export const arrayUnion = <A>(...elements: ReadonlyArray<A>): FieldValue.ArrayUn
 
 /** @internal */
 export const ArrayRemoveTypeId = "~@visiolab/effect-firebase/firestore/FieldValue/ArrayRemove";
+
+/** @internal */
+export const isArrayRemove = (u: unknown): u is FieldValue.ArrayRemove<unknown> =>
+  Predicate.hasProperty(u, ArrayRemoveTypeId);
 
 const ArrayRemoveProto: Omit<FieldValue.ArrayRemove<unknown>, "elements"> = {
   ...Inspectable.BaseProto,
@@ -108,11 +145,8 @@ const ArrayRemoveProto: Omit<FieldValue.ArrayRemove<unknown>, "elements"> = {
       elements: Array.map(this.elements, (element) => Inspectable.toJson(element)),
     };
   },
+  ...elementsEquality(ArrayRemoveTypeId, isArrayRemove),
 };
-
-/** @internal */
-export const isArrayRemove = (u: unknown): u is FieldValue.ArrayRemove<unknown> =>
-  Predicate.hasProperty(u, ArrayRemoveTypeId);
 
 /** @internal */
 export const arrayRemove = <A>(...elements: ReadonlyArray<A>): FieldValue.ArrayRemove<A> =>

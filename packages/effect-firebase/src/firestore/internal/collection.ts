@@ -1,9 +1,11 @@
 import {
   Array,
   Equal,
+  Equivalence as equivalence,
   Hash,
   Inspectable,
   Option,
+  Order as order,
   pipe,
   Predicate,
   RegExp as RegExp_,
@@ -12,6 +14,7 @@ import {
 } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as FirestoreModel from "../FirestoreModel.ts";
+import * as documentPath from "./documentPath.ts";
 import * as documentSnapshot from "./documentSnapshot.ts";
 
 /** @internal */
@@ -221,6 +224,36 @@ const makeDocumentReference = (
     path: `${parent.path}/${id}`,
     parent,
   });
+
+/** The same path, whichever definition built either reference. */
+const pathEquivalence = equivalence.mapInput(
+  documentPath.pathEquivalence,
+  (ref: { readonly path: string }) => ref.path,
+);
+
+/** By path, in Firestore Order. */
+const pathOrder = order.mapInput(
+  documentPath.pathOrder,
+  (ref: { readonly path: string }) => ref.path,
+);
+
+/** @internal */
+export const DocumentReferenceEquivalence: equivalence.Equivalence<
+  Collection.DocumentReference<Collection.Any>
+> = pathEquivalence;
+
+/** @internal */
+export const DocumentReferenceOrder: order.Order<Collection.DocumentReference<Collection.Any>> =
+  pathOrder;
+
+/** @internal */
+export const CollectionReferenceEquivalence: equivalence.Equivalence<
+  Collection.CollectionReference<Collection.Any>
+> = pathEquivalence;
+
+/** @internal */
+export const CollectionReferenceOrder: order.Order<Collection.CollectionReference<Collection.Any>> =
+  pathOrder;
 
 /** @internal */
 export const make = <const Segment extends string, S extends FirestoreModel.Any>(

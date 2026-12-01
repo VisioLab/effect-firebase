@@ -44,7 +44,8 @@ export const GeoPoint: FirestoreSchema.GeoPoint = Schema.declare<GeoPoint_.GeoPo
   {
     representation: { id: "@visiolab/effect-firebase/firestore/GeoPoint", payload: null },
     expected: "a Firestore GeoPoint",
-    toEquivalence: () => Equal.equals,
+    toFormatter: () => (value) => `(${value.latitude}, ${value.longitude})`,
+    toEquivalence: () => geoPoint.Equivalence,
     toCodecFirestore: () => undefined,
     toCodecJson: () =>
       Schema.link<GeoPoint_.GeoPoint>()(GeoPointJson, {
@@ -71,7 +72,8 @@ export const DocumentPath: FirestoreSchema.DocumentPath =
   Schema.declare<DocumentPath_.DocumentPath>(documentPath.isDocumentPath, {
     representation: { id: "@visiolab/effect-firebase/firestore/DocumentPath", payload: null },
     expected: "a Firestore document path",
-    toEquivalence: () => Equal.equals,
+    toFormatter: () => (value) => value.path,
+    toEquivalence: () => documentPath.Equivalence,
     toCodecFirestore: () => undefined,
     toCodecJson: () =>
       Schema.link<DocumentPath_.DocumentPath>()(DocumentPathJson, {
@@ -96,7 +98,7 @@ export const DocumentReference = <C extends Collection.Any>(
         payload: null,
       },
       expected: `a reference to a document in ${pattern}`,
-      toEquivalence: () => Equal.equals,
+      toEquivalence: () => collection_.DocumentReferenceEquivalence,
       // Firestore stores the path alone, so reading one back checks it against
       // `collection`'s segments and builds `collection`'s own reference.
       toCodecFirestore: () =>

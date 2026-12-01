@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Equal, Hash, HashSet, Option } from "effect";
+import { Arbitrary, Array, Equal, Hash, HashSet, Option, Schema } from "effect";
+import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import * as GeoPoint from "../../src/firestore/GeoPoint.ts";
+import { comparisonLaws } from "./laws.ts";
 
 /** The shape an SDK hands back, which is not one of ours. */
 const native = (latitude: number, longitude: number) => ({ latitude, longitude });
@@ -49,6 +51,72 @@ describe("guards", () => {
   });
 });
 
+describe("Equivalence", () => {
+  it("holds for the same latitude and longitude", () => {
+    expect(GeoPoint.Equivalence(GeoPoint.makeUnsafe(1, 2), GeoPoint.makeUnsafe(1, 2))).toBe(true);
+    expect(GeoPoint.Equivalence(GeoPoint.makeUnsafe(1, 2), GeoPoint.makeUnsafe(1, 3))).toBe(false);
+    expect(GeoPoint.Equivalence(GeoPoint.makeUnsafe(1, 2), GeoPoint.makeUnsafe(2, 2))).toBe(false);
+  });
+
+  it("counts -0 as 0", () => {
+    expect(GeoPoint.Equivalence(GeoPoint.makeUnsafe(-0, -0), GeoPoint.makeUnsafe(0, 0))).toBe(true);
+  });
+
+  it("tells apart what Firestore tells apart, though they are one place", () => {
+    expect(GeoPoint.Equivalence(GeoPoint.makeUnsafe(0, 180), GeoPoint.makeUnsafe(0, -180))).toBe(
+      false,
+    );
+    expect(GeoPoint.Equivalence(GeoPoint.makeUnsafe(90, 0), GeoPoint.makeUnsafe(90, 45))).toBe(
+      false,
+    );
+  });
+});
+
+describe("Order", () => {
+  it("sorts by latitude first, whatever the longitude", () => {
+    expect(GeoPoint.Order(GeoPoint.makeUnsafe(1, 180), GeoPoint.makeUnsafe(2, -180))).toBe(-1);
+    expect(GeoPoint.Order(GeoPoint.makeUnsafe(2, -180), GeoPoint.makeUnsafe(1, 180))).toBe(1);
+  });
+
+  it("sorts by longitude on the same latitude", () => {
+    expect(GeoPoint.Order(GeoPoint.makeUnsafe(1, -180), GeoPoint.makeUnsafe(1, 180))).toBe(-1);
+    expect(GeoPoint.Order(GeoPoint.makeUnsafe(1, 2), GeoPoint.makeUnsafe(1, 2))).toBe(0);
+  });
+
+  it("sorts a list the way Firestore does", () => {
+    const sorted = Array.sort(
+      [
+        GeoPoint.makeUnsafe(10, -5),
+        GeoPoint.makeUnsafe(-10, 170),
+        GeoPoint.makeUnsafe(10, -170),
+        GeoPoint.makeUnsafe(-10, 5),
+      ],
+      GeoPoint.Order,
+    );
+    expect(Array.map(sorted, ({ latitude, longitude }) => [latitude, longitude])).toEqual([
+      [-10, 5],
+      [-10, 170],
+      [10, -170],
+      [10, -5],
+    ]);
+  });
+});
+
+comparisonLaws("GeoPoint", {
+  schema: FirestoreSchema.GeoPoint,
+  equivalence: GeoPoint.Equivalence,
+  order: GeoPoint.Order,
+  clustered: Arbitrary.map(
+    Arbitrary.schema(
+      Schema.Struct({
+        latitude: Schema.Literals([-90, -1, -0, 0, 1, 90]),
+        longitude: Schema.Literals([-180, -0, 0, 0.5, 180]),
+      }),
+    ),
+    ({ latitude, longitude }) => GeoPoint.makeUnsafe(latitude, longitude),
+  ),
+});
+
 describe("equality", () => {
   it("compares the place rather than the identity", () => {
     expect(Equal.equals(GeoPoint.makeUnsafe(1, 2), GeoPoint.makeUnsafe(1, 2))).toBe(true);
@@ -61,15 +129,27 @@ describe("equality", () => {
       1,
     );
   });
+
+  it("treats -0 as 0", () => {
+    expect(Equal.equals(GeoPoint.makeUnsafe(-0, -0), GeoPoint.makeUnsafe(0, 0))).toBe(true);
+    expect(Hash.hash(GeoPoint.makeUnsafe(-0, -0))).toBe(Hash.hash(GeoPoint.makeUnsafe(0, 0)));
+  });
+
+  it("is false against values that are not geopoints", () => {
+    expect(Equal.equals(GeoPoint.makeUnsafe(1, 2), native(1, 2))).toBe(false);
+  });
 });
 
 describe("inspection", () => {
-  it("prints the fields it holds", () => {
+  it("prints the latitude and longitude", () => {
+    expect(String(GeoPoint.makeUnsafe(52.52, -13.405))).toBe("GeoPoint(52.52, -13.405)");
+  });
+
+  it("keeps the fields it holds as JSON", () => {
     expect(GeoPoint.makeUnsafe(1, 2).toJSON()).toEqual({
       _id: "GeoPoint",
       latitude: 1,
       longitude: 2,
     });
-    expect(GeoPoint.makeUnsafe(1, 2).toString()).toContain("GeoPoint");
   });
 });

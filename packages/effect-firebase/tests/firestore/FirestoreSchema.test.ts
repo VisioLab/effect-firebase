@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { DateTime, Effect, Equal, Schema } from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
 import * as DocumentPath from "../../src/firestore/DocumentPath.ts";
+import * as DocumentReference from "../../src/firestore/DocumentReference.ts";
 import * as FieldValue from "../../src/firestore/FieldValue.ts";
 import * as FirestoreModel from "../../src/firestore/FirestoreModel.ts";
 import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
@@ -33,6 +34,20 @@ describe("Timestamp", () => {
       expect(decoded.at.nanoseconds).toBe(123_456_789);
     }),
   );
+
+  it("compares with Timestamp.Equivalence", () => {
+    expect(Schema.toEquivalence(FirestoreSchema.Timestamp)).toBe(Timestamp.Equivalence);
+    const equivalence = Schema.toEquivalence(Schema.Struct({ at: FirestoreSchema.Timestamp }));
+    expect(
+      equivalence({ at: Timestamp.makeUnsafe(1, 2) }, { at: Timestamp.makeUnsafe(1, 2) }),
+    ).toBe(true);
+    expect(
+      equivalence({ at: Timestamp.makeUnsafe(1, 2) }, { at: Timestamp.makeUnsafe(1, 3) }),
+    ).toBe(false);
+    expect(
+      equivalence({ at: Timestamp.makeUnsafe(-0, 0) }, { at: Timestamp.makeUnsafe(0, 0) }),
+    ).toBe(true);
+  });
 
   it.effect("refuses what is not a portable Timestamp", () =>
     Effect.gen(function* () {
@@ -96,6 +111,20 @@ describe("GeoPoint", () => {
       expect(Equal.equals(decoded.where, where)).toBe(true);
     }),
   );
+
+  it("compares with GeoPoint.Equivalence", () => {
+    expect(Schema.toEquivalence(FirestoreSchema.GeoPoint)).toBe(GeoPoint.Equivalence);
+    const equivalence = Schema.toEquivalence(Schema.Struct({ where: FirestoreSchema.GeoPoint }));
+    expect(
+      equivalence({ where: GeoPoint.makeUnsafe(1, 2) }, { where: GeoPoint.makeUnsafe(1, 2) }),
+    ).toBe(true);
+    expect(
+      equivalence({ where: GeoPoint.makeUnsafe(1, 2) }, { where: GeoPoint.makeUnsafe(1, 3) }),
+    ).toBe(false);
+    expect(
+      equivalence({ where: GeoPoint.makeUnsafe(-0, 0) }, { where: GeoPoint.makeUnsafe(0, 0) }),
+    ).toBe(true);
+  });
 
   it.effect("refuses what is not a portable GeoPoint", () =>
     Effect.gen(function* () {
@@ -247,6 +276,23 @@ describe("DocumentReference", () => {
     expect(equivalence(hello, Posts.doc(Users.id.make("bob"), Posts.id.make("hello")))).toBe(false);
   });
 
+  it("compares with DocumentReference.Equivalence, by path alone", () => {
+    expect(Schema.toEquivalence(Post)).toBe(DocumentReference.Equivalence);
+    const Clip = Schema.Struct({ post: Post });
+    const equivalence = Schema.toEquivalence(Clip);
+    // A separately built definition with the same path: not Equal, but one document.
+    const OtherPosts = Collection.make("users", Member).subcollection("posts", Article);
+    const other = OtherPosts.doc(Users.id.make("alice"), Posts.id.make("hello"));
+    expect(Equal.equals(hello, other)).toBe(false);
+    expect(equivalence({ post: hello }, { post: other })).toBe(true);
+    expect(
+      equivalence(
+        { post: hello },
+        { post: Posts.doc(Users.id.make("bob"), Posts.id.make("hello")) },
+      ),
+    ).toBe(false);
+  });
+
   describe("as JSON", () => {
     const toJson = <S extends Schema.Top>(schema: S) =>
       Schema.encodeUnknownEffect(Schema.toCodecJson(schema));
@@ -332,6 +378,19 @@ describe("DocumentPath", () => {
     const equivalence = Schema.toEquivalence(FirestoreSchema.DocumentPath);
     expect(equivalence(path, DocumentPath.makeUnsafe("users/alice"))).toBe(true);
     expect(equivalence(path, DocumentPath.makeUnsafe("users/bob"))).toBe(false);
+  });
+
+  it("compares with DocumentPath.Equivalence", () => {
+    expect(Schema.toEquivalence(FirestoreSchema.DocumentPath)).toBe(DocumentPath.Equivalence);
+    const equivalence = Schema.toEquivalence(
+      Schema.Struct({ author: FirestoreSchema.DocumentPath }),
+    );
+    expect(equivalence({ author: path }, { author: DocumentPath.makeUnsafe("users/alice") })).toBe(
+      true,
+    );
+    expect(equivalence({ author: path }, { author: DocumentPath.makeUnsafe("users/bob") })).toBe(
+      false,
+    );
   });
 
   it.effect("serializes as JSON as the path string", () =>
@@ -793,4 +852,25 @@ describe("a model as JSON", () => {
       expect(Equal.equals(decoded.by, visit.by)).toBe(true);
     }),
   );
+});
+
+describe("toFormatter", () => {
+  it("prints a timestamp, a geopoint and a document path readably", () => {
+    const format = Schema.toFormatter(
+      Schema.Struct({
+        at: FirestoreSchema.Timestamp,
+        where: FirestoreSchema.GeoPoint,
+        path: FirestoreSchema.DocumentPath,
+      }),
+    );
+    expect(
+      format({
+        at: Timestamp.makeUnsafe(1_700_000_000, 123_456_789),
+        where: GeoPoint.makeUnsafe(52.52, 13.405),
+        path: DocumentPath.makeUnsafe("users/alice"),
+      }),
+    ).toBe(
+      '{ "at": 2023-11-14T22:13:20.123456789Z, "where": (52.52, 13.405), "path": users/alice }',
+    );
+  });
 });

@@ -29,6 +29,7 @@ import {
 } from "effect";
 import type * as Firestore from "../Firestore.ts";
 import type * as FirestoreValue from "../FirestoreValue.ts";
+import * as documentPath from "./documentPath.ts";
 import * as fieldValue from "./fieldValue.ts";
 import { FirestoreError } from "./firestoreError.ts";
 import * as firestoreValueWalk from "./firestoreValueWalk.ts";
@@ -358,28 +359,12 @@ const newId: Effect.Effect<string> = Effect.map(
 );
 
 /**
- * Orders documents by path, segment by segment, as Firestore orders the
- * results of a query with no order of its own.
+ * Orders documents by path in Firestore Order, as Firestore orders the results
+ * of a query with no order of its own.
  */
 const byPath: Order.Order<Firestore.QueryDocumentRead> = Order.mapInput(
-  Order.Array(
-    // By code point, which is the order of UTF-8 bytes, where comparing strings
-    // goes by UTF-16 code units and puts characters beyond U+FFFF too early.
-    Order.mapInput(Order.Array(Order.Number), (segment: string) =>
-      pipe(
-        segment,
-        Array.fromIterable,
-        Array.map((character) =>
-          pipe(
-            character,
-            String.codePointAt(0),
-            Option.getOrElse(() => 0),
-          ),
-        ),
-      ),
-    ),
-  ),
-  (doc) => String.split(doc.path, "/"),
+  documentPath.pathOrder,
+  (doc) => doc.path,
 );
 
 /**

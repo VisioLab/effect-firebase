@@ -217,7 +217,7 @@ export interface Collection<L extends Levels> extends Inspectable.Inspectable {
    * contain this one's documents. It does not use `this`, so it can be passed
    * on unbound.
    *
-   * @see {@link isDocumentReference} for checking that a value is a reference to any collection
+   * @see {@link DocumentReference.isDocumentReference} for checking that a value is a reference to any collection
    */
   readonly contains: <V extends DocumentReference<Any> | DocumentSnapshot.DocumentSnapshot<Any>>(
     value: V,
@@ -375,10 +375,15 @@ export type DocumentSchema<C extends Any> = Leaf<C["~levels"]>[1];
  * **Details**
  *
  * Build one with {@link Collection.collection}. Two references are
- * `Equal` when they have the same path and come from the same definition.
+ * `Equal` when they have the same path and come from the same definition, so
+ * a `HashSet` or `HashMap` keeps references from different definitions apart.
+ * {@link CollectionReference.Equivalence} compares the path alone.
  *
  * @see {@link Collection} for the definition it is built from
  * @see {@link DocumentReference} for a reference to one document
+ * @see {@link CollectionReference.Equivalence} for comparing references by path alone
+ * @see {@link CollectionReference.Order} for sorting references by path
+ * @see {@link CollectionReference.isCollectionReference} for checking that a value is one
  *
  * @stability unstable
  * @category models
@@ -412,10 +417,15 @@ export interface CollectionReference<C extends Any> extends Inspectable.Inspecta
  * decode with that collection's model and writes encode with it. Build one
  * with {@link Collection.doc}, {@link CollectionReference.doc} or
  * {@link fromPath}. Two references are `Equal` when they have the same path and
- * come from the same definition.
+ * come from the same definition, so a `HashSet` or `HashMap` keeps references
+ * from different definitions apart. {@link DocumentReference.Equivalence}
+ * compares the path alone.
  *
  * @see {@link CollectionGroup.DocumentReference} for a reference into any collection of a group
  * @see {@link DocumentPath.DocumentPath} for the untyped path a reference is stored as in a field
+ * @see {@link DocumentReference.Equivalence} for comparing references by path alone
+ * @see {@link DocumentReference.Order} for sorting references by path
+ * @see {@link DocumentReference.isDocumentReference} for checking that a value is one
  *
  * @stability unstable
  * @category models
@@ -438,7 +448,7 @@ export interface DocumentReference<C extends Any> extends Inspectable.Inspectabl
 /**
  * Checks whether a value is a collection definition.
  *
- * @see {@link isCollectionReference} for a reference to a collection
+ * @see {@link CollectionReference.isCollectionReference} for a reference to a collection
  * @see {@link CollectionGroup.isCollectionGroup} for a Collection Group
  *
  * @stability unstable
@@ -446,33 +456,6 @@ export interface DocumentReference<C extends Any> extends Inspectable.Inspectabl
  * @since 0.1.0
  */
 export const isCollection: (u: unknown) => u is Any = collection.isCollection;
-
-/**
- * Checks whether a value is a {@link CollectionReference}.
- *
- * @see {@link isCollection} for a collection definition
- * @see {@link isDocumentReference} for a reference to a document
- *
- * @stability unstable
- * @category guards
- * @since 0.1.0
- */
-export const isCollectionReference: (u: unknown) => u is CollectionReference<Any> =
-  collection.isCollectionReference;
-
-/**
- * Checks whether a value is a {@link DocumentReference} into any collection.
- *
- * @see {@link Collection.contains} for checking that a reference belongs to one collection, with narrowing
- * @see {@link isCollectionReference} for a reference to a collection
- * @see {@link DocumentPath.isDocumentPath} for the untyped path stored in a field
- *
- * @stability unstable
- * @category guards
- * @since 0.1.0
- */
-export const isDocumentReference: (u: unknown) => u is DocumentReference<Any> =
-  collection.isDocumentReference;
 
 /**
  * Defines a root collection and the model of its documents.

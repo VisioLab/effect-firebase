@@ -1,4 +1,12 @@
-import { Equal, Hash, Inspectable, Option, Predicate } from "effect";
+import {
+  Equal,
+  type Equivalence as equivalence,
+  Hash,
+  Inspectable,
+  Option,
+  Order as order,
+  Predicate,
+} from "effect";
 import type * as GeoPoint from "../GeoPoint.ts";
 
 /** @internal */
@@ -28,14 +36,37 @@ export const isGeoPoint = (u: unknown): u is GeoPoint.GeoPoint =>
   inLatitudeRange(u.latitude) &&
   inLongitudeRange(u.longitude);
 
+/**
+ * The same latitude and longitude. `===` counts `-0` as `0`, which
+ * `Hash.number` hashes alike.
+ *
+ * @internal
+ */
+export const Equivalence: equivalence.Equivalence<GeoPoint.GeoPoint> = (self, that) =>
+  self.latitude === that.latitude && self.longitude === that.longitude;
+
+/**
+ * Firestore Order: latitude, then longitude.
+ *
+ * @internal
+ */
+export const Order: order.Order<GeoPoint.GeoPoint> = order.make((self, that) =>
+  self.latitude === that.latitude
+    ? order.Number(self.longitude, that.longitude)
+    : order.Number(self.latitude, that.latitude),
+);
+
 const Proto: Omit<GeoPoint.GeoPoint, "latitude" | "longitude"> = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
   toJSON(this: GeoPoint.GeoPoint) {
     return { _id: "GeoPoint", latitude: this.latitude, longitude: this.longitude };
   },
+  toString(this: GeoPoint.GeoPoint) {
+    return `GeoPoint(${this.latitude}, ${this.longitude})`;
+  },
   [Equal.symbol](this: GeoPoint.GeoPoint, that: unknown): boolean {
-    return isGeoPoint(that) && this.latitude === that.latitude && this.longitude === that.longitude;
+    return isGeoPoint(that) && Equivalence(this, that);
   },
   [Hash.symbol](this: GeoPoint.GeoPoint): number {
     return Hash.combine(Hash.number(this.latitude), Hash.number(this.longitude));

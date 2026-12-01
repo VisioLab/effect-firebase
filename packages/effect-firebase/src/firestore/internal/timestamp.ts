@@ -2,11 +2,13 @@ import {
   DateTime,
   Effect,
   Equal,
+  type Equivalence as equivalence,
   Hash,
   Inspectable,
   Option,
   Order as order,
   Predicate,
+  String as String_,
 } from "effect";
 import type * as Timestamp from "../Timestamp.ts";
 
@@ -44,16 +46,26 @@ export const isTimestamp = (u: unknown): u is Timestamp.Timestamp =>
   inSecondsRange(u.seconds) &&
   inNanosecondsRange(u.nanoseconds);
 
+/**
+ * The same instant, at full precision. `===` counts `-0` seconds as `0`, which
+ * `Hash.number` hashes alike.
+ *
+ * @internal
+ */
+export const Equivalence: equivalence.Equivalence<Timestamp.Timestamp> = (self, that) =>
+  self.seconds === that.seconds && self.nanoseconds === that.nanoseconds;
+
 const Proto: Omit<Timestamp.Timestamp, "seconds" | "nanoseconds"> = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
   toJSON(this: Timestamp.Timestamp) {
     return { _id: "Timestamp", seconds: this.seconds, nanoseconds: this.nanoseconds };
   },
+  toString(this: Timestamp.Timestamp) {
+    return `Timestamp(${formatIso(this)})`;
+  },
   [Equal.symbol](this: Timestamp.Timestamp, that: unknown): boolean {
-    return (
-      isTimestamp(that) && this.seconds === that.seconds && this.nanoseconds === that.nanoseconds
-    );
+    return isTimestamp(that) && Equivalence(this, that);
   },
   [Hash.symbol](this: Timestamp.Timestamp): number {
     return Hash.combine(Hash.number(this.seconds), Hash.number(this.nanoseconds));
@@ -128,3 +140,74 @@ export const Order: order.Order<Timestamp.Timestamp> = order.make((self, that) =
     ? order.Number(self.nanoseconds, that.nanoseconds)
     : order.Number(self.seconds, that.seconds),
 );
+
+/** @internal */
+export const isLessThan: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isLessThan(Order);
+
+/** @internal */
+export const isLessThanOrEqualTo: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isLessThanOrEqualTo(Order);
+
+/** @internal */
+export const isGreaterThan: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isGreaterThan(Order);
+
+/** @internal */
+export const isGreaterThanOrEqualTo: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => boolean;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): boolean;
+} = order.isGreaterThanOrEqualTo(Order);
+
+/** @internal */
+export const between: {
+  (options: {
+    readonly minimum: Timestamp.Timestamp;
+    readonly maximum: Timestamp.Timestamp;
+  }): (self: Timestamp.Timestamp) => boolean;
+  (
+    self: Timestamp.Timestamp,
+    options: { readonly minimum: Timestamp.Timestamp; readonly maximum: Timestamp.Timestamp },
+  ): boolean;
+} = order.isBetween(Order);
+
+/** @internal */
+export const min: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => Timestamp.Timestamp;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): Timestamp.Timestamp;
+} = order.min(Order);
+
+/** @internal */
+export const max: {
+  (that: Timestamp.Timestamp): (self: Timestamp.Timestamp) => Timestamp.Timestamp;
+  (self: Timestamp.Timestamp, that: Timestamp.Timestamp): Timestamp.Timestamp;
+} = order.max(Order);
+
+/** @internal */
+export const clamp: {
+  (options: {
+    readonly minimum: Timestamp.Timestamp;
+    readonly maximum: Timestamp.Timestamp;
+  }): (self: Timestamp.Timestamp) => Timestamp.Timestamp;
+  (
+    self: Timestamp.Timestamp,
+    options: { readonly minimum: Timestamp.Timestamp; readonly maximum: Timestamp.Timestamp },
+  ): Timestamp.Timestamp;
+} = order.clamp(Order);
+
+/** @internal */
+export const formatIso = (self: Timestamp.Timestamp): string => {
+  // `toISOString` writes years 1 to 9999 with four digits; only the
+  // milliseconds it prints need replacing by the nanoseconds.
+  const wholeSeconds = String_.slice(
+    0,
+    -"000Z".length,
+  )(new Date(self.seconds * 1000).toISOString());
+  return `${wholeSeconds}${String_.padStart(9, "0")(String(self.nanoseconds))}Z`;
+};

@@ -67,6 +67,10 @@ A reference to a document in a collection the model defines, and so typed by wha
 A reference to a document as Firestore stores it: the document's path and nothing else, saying nothing of what the document holds.
 _Avoid_: untyped reference, reference value, raw reference
 
+**Firestore Order**:
+The order Firestore sorts **Firestore Values** in: by type first, then within each type, such as a **Document Path** segment by segment.
+_Avoid_: natural order, sort order
+
 ### Writes
 
 **Shared Field**:
