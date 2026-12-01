@@ -75,3 +75,5 @@ peerDependencyRules:
   allowedVersions:
     vite: "*"
     vitest: "*"
+patchedDependencies:
+  firebase-tools@15.34.0: patches/firebase-tools@15.34.0.patch
