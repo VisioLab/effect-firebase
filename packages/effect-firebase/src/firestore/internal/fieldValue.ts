@@ -1,4 +1,4 @@
-import { Equal, Hash, Inspectable, Predicate } from "effect";
+import { Array, Equal, Hash, Inspectable, Predicate } from "effect";
 import type * as FieldValue from "../FieldValue.ts";
 
 /** @internal */
@@ -83,7 +83,7 @@ const ArrayUnionProto: Omit<FieldValue.ArrayUnion<unknown>, "elements"> = {
   toJSON(this: FieldValue.ArrayUnion<unknown>) {
     return {
       _id: "ArrayUnion",
-      elements: this.elements.map((element) => Inspectable.toJson(element)),
+      elements: Array.map(this.elements, (element) => Inspectable.toJson(element)),
     };
   },
 };
@@ -105,7 +105,7 @@ const ArrayRemoveProto: Omit<FieldValue.ArrayRemove<unknown>, "elements"> = {
   toJSON(this: FieldValue.ArrayRemove<unknown>) {
     return {
       _id: "ArrayRemove",
-      elements: this.elements.map((element) => Inspectable.toJson(element)),
+      elements: Array.map(this.elements, (element) => Inspectable.toJson(element)),
     };
   },
 };

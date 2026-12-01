@@ -18,10 +18,12 @@ const bob = DocumentSnapshot.existing(Users.doc(Users.id.make("bob")), { name: "
 interface Metadata {
   readonly fromCache: boolean;
 }
+const live: Metadata = { fromCache: false };
+const cached: Metadata = { fromCache: true };
 const carol = DocumentSnapshot.existing(
   Users.doc(Users.id.make("carol")),
   { name: "Carol" },
-  { metadata: { fromCache: false } as Metadata },
+  { metadata: live },
 );
 
 describe("make", () => {
@@ -39,11 +41,12 @@ describe("make", () => {
     expect(QuerySnapshot.make([carol])).type.toBe<
       QuerySnapshot.QuerySnapshot<typeof Users, { metadata: Metadata }>
     >();
-    expect(QuerySnapshot.make([carol]).docs[0].metadata).type.toBe<Metadata>();
+    const { docs } = QuerySnapshot.make([carol]);
+    expect<(typeof docs)[number]["metadata"]>().type.toBe<Metadata>();
   });
 
   test("keeps the read's own extra beside its documents' extra", () => {
-    expect(QuerySnapshot.make([carol], { metadata: { fromCache: true } as Metadata })).type.toBe<
+    expect(QuerySnapshot.make([carol], { metadata: cached })).type.toBe<
       QuerySnapshot.QuerySnapshot<typeof Users, { metadata: Metadata }> & { metadata: Metadata }
     >();
   });

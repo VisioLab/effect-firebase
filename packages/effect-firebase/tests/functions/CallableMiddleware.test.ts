@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, pipe, Schema, String } from "effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Callable from "../../src/functions/Callable.ts";
 import * as CallableError from "../../src/functions/CallableError.ts";
@@ -154,7 +154,7 @@ describe("Callable.handler", () => {
           ),
         ),
       );
-      const text = "x".repeat(1_000_000);
+      const text = pipe("x", String.repeat(1_000_000));
       yield* note({ text }, {});
       expect(seen).toEqual([`{"text":"${text}"}`]);
     }),

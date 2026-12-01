@@ -4,7 +4,7 @@
  * value outside the union is reported. What differs per SDK is only how each
  * kind of value in {@link kinds} becomes the SDK's own, and back.
  */
-import { Equal, Result } from "effect";
+import { Array as Array_, Data, Equal, Option, pipe, Record as Record_, Result } from "effect";
 import { FirestoreError } from "./firestoreError.ts";
 import type * as FirestoreValue from "../FirestoreValue.ts";
 import * as documentPath from "./documentPath.ts";
@@ -19,9 +19,11 @@ export type FieldPath = ReadonlyArray<string | number>;
 export const formatFieldPath = (path: FieldPath): string =>
   path.length === 0
     ? "the document"
-    : `"${path
-        .map((key, i) => (typeof key === "number" ? `[${key}]` : i === 0 ? key : `.${key}`))
-        .join("")}"`;
+    : `"${pipe(
+        path,
+        Array_.map((key, i) => (typeof key === "number" ? `[${key}]` : i === 0 ? key : `.${key}`)),
+        Array_.join(""),
+      )}"`;
 
 /**
  * The kinds of Firestore Value other than scalars, arrays and maps, each with
@@ -49,9 +51,10 @@ type Guarded<F> = F extends ((u: unknown) => u is infer A) ? A : never;
  */
 export type Kinds = { readonly [K in keyof typeof kinds]: Guarded<(typeof kinds)[K]> };
 
-const kindNames = Object.keys(kinds) as ReadonlyArray<keyof Kinds>;
+const kindNames = Record_.keys(kinds);
 
-const kindOf = (u: object): keyof Kinds | undefined => kindNames.find((kind) => kinds[kind](u));
+const kindOf = (u: object): keyof Kinds | undefined =>
+  Option.getOrUndefined(Array_.findFirst(kindNames, (kind) => kinds[kind](u)));
 
 /**
  * Walks the value a kind holds, such as an array union's elements: `key` is
@@ -93,7 +96,7 @@ export type Reader = (
  */
 export const isMap = (u: unknown): u is Record<string, unknown> => {
   if (typeof u !== "object" || u === null) return false;
-  const proto = Object.getPrototypeOf(u);
+  const proto: unknown = Object.getPrototypeOf(u);
   return (
     (proto === Object.prototype || proto === null) && Object.getOwnPropertySymbols(u).length === 0
   );
@@ -105,16 +108,11 @@ const describe = (u: object): string => {
 };
 
 /** A value outside the Firestore Value union, at `path`. */
-class Outside {
+class Outside extends Data.Error<{
   readonly kind: string;
   readonly value: unknown;
   readonly path: FieldPath;
-  constructor(kind: string, value: unknown, path: FieldPath) {
-    this.kind = kind;
-    this.value = value;
-    this.path = path;
-  }
-}
+}> {}
 
 const unhandled: unique symbol = Symbol("unhandled");
 
@@ -149,22 +147,29 @@ const walk = (
         return u;
       case "object":
         break;
-      default:
-        throw new Outside(`a value of type ${typeof u}`, u, [...path]);
+      case "bigint":
+      case "function":
+      case "symbol":
+      case "undefined":
+        throw new Outside({
+          kind: `a value of type ${typeof u}`,
+          value: u,
+          path: Array_.copy(path),
+        });
     }
     if (u === null) return u;
     const fail = (kind: string): never => {
-      throw new Outside(kind, u, [...path]);
+      throw new Outside({ kind, value: u, path: Array_.copy(path) });
     };
     if (ancestors.has(u)) return fail("a value that contains itself");
     ancestors.add(u);
     try {
       const out = visit(u, within, fail);
       if (out !== unhandled) return out;
-      if (Array.isArray(u)) return u.map((e, i) => within(e, i));
+      if (Array_.isArray(u)) return Array_.map(u, (e, i) => within(e, i));
       if (isMap(u)) {
         const map: Record<string, unknown> = {};
-        for (const key of Object.keys(u)) map[key] = within(u[key], key);
+        for (const key of Record_.keys(u)) map[key] = within(u[key], key);
         return map;
       }
       return fail(describe(u));
@@ -192,8 +197,8 @@ const checker: Writer = {
   serverTimestamp: keep,
   increment: keep,
   deleteField: keep,
-  arrayUnion: (u, within) => u.elements.forEach(within),
-  arrayRemove: (u, within) => u.elements.forEach(within),
+  arrayUnion: (u, within) => Array_.forEach(u.elements, within),
+  arrayRemove: (u, within) => Array_.forEach(u.elements, within),
 };
 
 /** @internal */
@@ -221,12 +226,15 @@ export const equals = (self: unknown, that: unknown): boolean => {
   if (typeof self !== "object" || typeof that !== "object" || self === null || that === null) {
     return false;
   }
-  if (Array.isArray(self) || Array.isArray(that)) {
+  if (Array_.isArray(self) || Array_.isArray(that)) {
     return (
-      Array.isArray(self) &&
-      Array.isArray(that) &&
+      Array_.isArray(self) &&
+      Array_.isArray(that) &&
       self.length === that.length &&
-      self.every((element, i) => equals(element, that[i]))
+      pipe(
+        Array_.zip(self, that),
+        Array_.every(([a, b]) => equals(a, b)),
+      )
     );
   }
   const kind = kindOf(self);
@@ -238,8 +246,8 @@ export const equals = (self: unknown, that: unknown): boolean => {
       return (
         isMap(self) &&
         isMap(that) &&
-        Object.keys(self).length === Object.keys(that).length &&
-        Object.keys(self).every((key) => Object.hasOwn(that, key) && equals(self[key], that[key]))
+        Record_.size(self) === Record_.size(that) &&
+        Record_.every(self, (value, key) => Record_.has(that, key) && equals(value, that[key]))
       );
     case "bytes": {
       const a = self as Uint8Array;
@@ -249,7 +257,12 @@ export const equals = (self: unknown, that: unknown): boolean => {
     case "arrayUnion":
     case "arrayRemove":
       return equals((self as Kinds["arrayUnion"]).elements, (that as Kinds["arrayUnion"]).elements);
-    default:
+    case "timestamp":
+    case "geoPoint":
+    case "documentPath":
+    case "serverTimestamp":
+    case "increment":
+    case "deleteField":
       return Equal.equals(self, that);
   }
 };
@@ -337,7 +350,7 @@ export const readDocument = (
 const asIs: Reader = (u, { walk }) => {
   const kind = kindOf(u);
   if (kind === "arrayUnion" || kind === "arrayRemove") {
-    (u as Kinds["arrayUnion"]).elements.forEach((element, i) => walk(element, i));
+    Array_.forEach((u as Kinds["arrayUnion"]).elements, (element, i) => walk(element, i));
   }
   return kind === undefined ? undefined : (u as FirestoreValue.FirestoreValue);
 };

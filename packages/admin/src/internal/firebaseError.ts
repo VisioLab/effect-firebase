@@ -1,3 +1,5 @@
+import { pipe, String } from "effect";
+
 /**
  * The `service/string-code` of an error the Admin SDK raised, or `undefined`
  * for anything else.
@@ -13,6 +15,6 @@ export const codeOf = (cause: unknown): string | undefined =>
   cause !== null &&
   "code" in cause &&
   typeof cause.code === "string" &&
-  cause.code.includes("/")
+  pipe(cause.code, String.includes("/"))
     ? cause.code
     : undefined;

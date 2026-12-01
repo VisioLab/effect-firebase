@@ -1,6 +1,10 @@
 import {
+  Array,
   DateTime,
   Effect,
+  Option,
+  Order,
+  pipe,
   Predicate,
   Schema,
   SchemaAST,
@@ -98,14 +102,15 @@ const declarationStep = (
         readonly toCodec?: unknown;
       }
     | undefined;
-  const getLink = [
-    annotations?.toCodecFirestore,
-    annotations?.toCodecJson,
-    annotations?.toCodec,
-  ].find(Predicate.isFunction) as GetLink | undefined;
-  if (getLink === undefined) return schemaAST.replaceEncoding(ast, [unknownToFirestore]);
-  const typeParameters = ast.typeParameters.map((tp) => Schema.make(SchemaAST.toEncoded(tp)));
-  const link = getLink(typeParameters);
+  const getLink = Array.findFirst(
+    [annotations?.toCodecFirestore, annotations?.toCodecJson, annotations?.toCodec],
+    Predicate.isFunction,
+  );
+  if (Option.isNone(getLink)) return schemaAST.replaceEncoding(ast, [unknownToFirestore]);
+  const typeParameters = Array.map(ast.typeParameters, (tp) =>
+    Schema.make(SchemaAST.toEncoded(tp)),
+  );
+  const link = (getLink.value as GetLink)(typeParameters);
   // `undefined` means the declaration is already canonical, and so is
   // everything it holds: in Firestore form, or in JSON form, and every JSON
   // value is a Firestore Value.
@@ -118,17 +123,20 @@ const reorderUnion = (types: ReadonlyArray<SchemaAST.AST>): ReadonlyArray<Schema
   // Members written as strings go first, so a string member doesn't swallow
   // them when reading back, as `toCodecJson` does.
   const priority = (ast: SchemaAST.AST): number => {
-    switch (SchemaAST.toEncoded(ast)._tag) {
-      case "BigInt":
-      case "Symbol":
-      case "UniqueSymbol":
-        return 0;
-      default:
-        return 1;
-    }
+    const encoded = SchemaAST.toEncoded(ast);
+    return SchemaAST.isBigInt(encoded) ||
+      SchemaAST.isSymbol(encoded) ||
+      SchemaAST.isUniqueSymbol(encoded)
+      ? 0
+      : 1;
   };
-  const sorted = [...types].sort((a, b) => priority(a) - priority(b));
-  return sorted.some((ast, i) => ast !== types[i]) ? sorted : types;
+  const sorted = Array.sort(types, Order.mapInput(Order.Number, priority));
+  return pipe(
+    Array.zip(sorted, types),
+    Array.some(([a, b]) => a !== b),
+  )
+    ? sorted
+    : types;
 };
 
 const step = (ast: SchemaAST.AST, recur: (ast: SchemaAST.AST) => SchemaAST.AST): SchemaAST.AST => {
@@ -153,7 +161,7 @@ const step = (ast: SchemaAST.AST, recur: (ast: SchemaAST.AST) => SchemaAST.AST):
       // A map's keys are strings, so a struct keyed by a symbol has no
       // Firestore form. Derivation never fails: the struct takes Firestore
       // Values only, and encoding one fails with a schema issue at its path.
-      if (ast.propertySignatures.some((ps) => typeof ps.name !== "string")) {
+      if (Array.some(ast.propertySignatures, (ps) => typeof ps.name !== "string")) {
         return schemaAST.replaceEncoding(ast, [unknownToFirestore]);
       }
       return schemaAST.recur(ast, recur, schemaAST.parameterFromString);
@@ -176,9 +184,18 @@ const step = (ast: SchemaAST.AST, recur: (ast: SchemaAST.AST) => SchemaAST.AST):
     case "Arrays":
     case "Suspend":
       return schemaAST.recur(ast, recur);
+    // `null`, `boolean`, `number` and `string` are already Firestore Values,
+    // and so are the members of an enum and a template literal. `never` holds
+    // no value to convert.
+    case "Null":
+    case "Boolean":
+    case "Number":
+    case "String":
+    case "Enum":
+    case "TemplateLiteral":
+    case "Never":
+      return ast;
   }
-  // `null`, `boolean`, `number` and `string` are already Firestore Values.
-  return ast;
 };
 
 const withoutConstructorDefault = (context: SchemaAST.Context): SchemaAST.Context =>

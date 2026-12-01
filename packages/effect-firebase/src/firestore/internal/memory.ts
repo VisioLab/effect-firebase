@@ -16,13 +16,16 @@ import {
   HashMap,
   Option,
   Order,
+  pipe,
   Predicate,
   Random,
   Record,
   Ref,
   Result,
   Stream,
+  String,
   SubscriptionRef,
+  Tuple,
 } from "effect";
 import type * as Firestore from "../Firestore.ts";
 import type * as FirestoreValue from "../FirestoreValue.ts";
@@ -111,8 +114,8 @@ const isSentinel = (u: unknown): boolean =>
 const containsSentinel = (value: unknown): boolean =>
   isSentinel(value) ||
   (Array.isArray(value)
-    ? value.some(containsSentinel)
-    : isMap(value) && Object.values(value).some(containsSentinel));
+    ? Array.some(value, containsSentinel)
+    : isMap(value) && Record.some(value, containsSentinel));
 
 /**
  * What `value` stores as, written over `before`, with every sentinel in it
@@ -145,10 +148,10 @@ const resolve = (value: Value, before: Value | undefined, now: number): Option.O
 
 /** `map` with every sentinel inside it resolved over nothing. */
 const resolveMap = (map: DocumentData, now: number): DocumentData =>
-  Object.fromEntries(
-    Object.entries(map).flatMap(([field, value]) =>
-      Option.toArray(Option.map(resolve(value, undefined, now), (after) => [field, after])),
-    ),
+  pipe(
+    map,
+    Record.map((value) => resolve(value, undefined, now)),
+    Record.getSomes,
   );
 
 /**
@@ -160,12 +163,11 @@ const resolveMap = (map: DocumentData, now: number): DocumentData =>
 const applyUpdate = (data: DocumentData, update: DocumentData, now: number): DocumentData => {
   const setAt = (
     target: DocumentData,
-    [field, ...rest]: ReadonlyArray<string>,
+    [field, ...rest]: Array.NonEmptyReadonlyArray<string>,
     value: Value,
   ): DocumentData => {
-    if (field === undefined) return target;
     const { [field]: before, ...others } = target;
-    if (rest.length === 0) {
+    if (!Array.isArrayNonEmpty(rest)) {
       return Option.match(resolve(value, before, now), {
         onNone: () => others,
         onSome: (after) => ({ ...target, [field]: after }),
@@ -174,9 +176,8 @@ const applyUpdate = (data: DocumentData, update: DocumentData, now: number): Doc
     if (!isMap(before) && fieldValue.isDeleteField(value)) return target;
     return { ...target, [field]: setAt(isMap(before) ? before : {}, rest, value) };
   };
-  return Object.entries(update).reduce(
-    (next, [fieldPath, value]) => setAt(next, fieldPath.split("."), value),
-    data,
+  return Record.reduce(update, data, (next, value, fieldPath) =>
+    setAt(next, String.split(fieldPath, "."), value),
   );
 };
 
@@ -216,7 +217,9 @@ const stage = (
   writes: ReadonlyArray<Write>,
   now: number,
 ): Result.Result<State, FirestoreError> =>
-  writes.reduce<Result.Result<State, FirestoreError>>(
+  Array.reduce<Write, Result.Result<State, FirestoreError>>(
+    writes,
+    Result.succeed(state),
     (staged, write) =>
       Result.flatMap(staged, (state) =>
         Result.map(written(state, write, now), (data) => ({
@@ -227,7 +230,6 @@ const stage = (
           versions: HashMap.set(state.versions, write.path, versionOf(state, write.path) + 1),
         })),
       ),
-    Result.succeed(state),
   );
 
 /**
@@ -253,7 +255,7 @@ export const commit = <E = never>(
     Effect.flatMap((now) =>
       SubscriptionRef.modifySome(store, (state) => {
         const next = Result.flatMap(check(state), () => stage(state, writes, now));
-        return [next, Result.getSuccess(next)] as const;
+        return Tuple.make(next, Result.getSuccess(next));
       }),
     ),
     Effect.flatMap(Effect.fromResult),
@@ -311,7 +313,7 @@ const runTransaction = <A, E>(
   Effect.gen(function* () {
     const reads = yield* Ref.make(HashMap.empty<string, number>());
     const writes = yield* Ref.make<ReadonlyArray<Write>>([]);
-    const buffer = (write: Write) => Ref.update(writes, (buffered) => [...buffered, write]);
+    const buffer = (write: Write) => Ref.update(writes, Array.append(write));
     const a = yield* body({
       getDoc: (path) =>
         Effect.gen(function* () {
@@ -347,12 +349,12 @@ const runTransaction = <A, E>(
   );
 
 /** The characters of an id Firestore picks: letters and digits. */
-const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+const alphabet = String.split("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789", "");
 
 /** A new 20-character document id, drawn from `Random`. */
 const newId: Effect.Effect<string> = Effect.map(
-  Effect.replicateEffect(Random.nextIntBetween(0, alphabet.length, { halfOpen: true }), 20),
-  (indexes) => indexes.map((i) => alphabet[i]).join(""),
+  Effect.replicateEffect(Random.choice(alphabet), 20),
+  Array.join(""),
 );
 
 /**
@@ -364,10 +366,20 @@ const byPath: Order.Order<Firestore.QueryDocumentRead> = Order.mapInput(
     // By code point, which is the order of UTF-8 bytes, where comparing strings
     // goes by UTF-16 code units and puts characters beyond U+FFFF too early.
     Order.mapInput(Order.Array(Order.Number), (segment: string) =>
-      Array.map(Array.fromIterable(segment), (character) => character.codePointAt(0) ?? 0),
+      pipe(
+        segment,
+        Array.fromIterable,
+        Array.map((character) =>
+          pipe(
+            character,
+            String.codePointAt(0),
+            Option.getOrElse(() => 0),
+          ),
+        ),
+      ),
     ),
   ),
-  (doc) => doc.path.split("/"),
+  (doc) => String.split(doc.path, "/"),
 );
 
 /**
@@ -382,9 +394,19 @@ const byPath: Order.Order<Firestore.QueryDocumentRead> = Order.mapInput(
  * {@link Firestore.make}, which fails on one it doesn't.
  */
 const covers = (selector: Firestore.CollectionSelector, path: string): boolean => {
-  if (selector._tag === "CollectionGroup") return path.split("/").at(-2) === selector.id;
+  if (selector._tag === "CollectionGroup") {
+    return pipe(
+      String.split(path, "/"),
+      Array.initNonEmpty,
+      Array.last,
+      Option.contains(selector.id),
+    );
+  }
   const prefix = `${selector.path}/`;
-  return path.startsWith(prefix) && !path.slice(prefix.length).includes("/");
+  return (
+    pipe(path, String.startsWith(prefix)) &&
+    !pipe(path, String.slice(prefix.length), String.includes("/"))
+  );
 };
 
 /** The documents `selector` covers, in the order of their paths. */

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Context, DateTime, Effect, Exit, Schema, SchemaGetter } from "effect";
+import {
+  Array,
+  Context,
+  DateTime,
+  Effect,
+  Exit,
+  Schema,
+  SchemaGetter,
+  String as String_,
+  Struct,
+} from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
 import * as DocumentPath from "../../src/firestore/DocumentPath.ts";
 import * as FieldValue from "../../src/firestore/FieldValue.ts";
@@ -45,7 +55,7 @@ const read = (overrides?: Partial<Record<string, unknown>>): unknown => ({
 
 describe("Class", () => {
   it("holds one field set per operation", () => {
-    expect(Object.keys(User.read.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(User.read.fields), String_.Order)).toEqual([
       "createdAt",
       "displayName",
       "plan",
@@ -54,13 +64,16 @@ describe("Class", () => {
     ]);
     // What is only ever read is not written, and what is written once is not
     // written again.
-    expect(Object.keys(User.create.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(User.create.fields), String_.Order)).toEqual([
       "createdAt",
       "displayName",
       "signupSource",
       "updatedAt",
     ]);
-    expect(Object.keys(User.update.from.fields).sort()).toEqual(["displayName", "updatedAt"]);
+    expect(Array.sort(Struct.keys(User.update.from.fields), String_.Order)).toEqual([
+      "displayName",
+      "updatedAt",
+    ]);
   });
 
   it.effect("decodes a snapshot into the class itself", () =>
@@ -85,7 +98,7 @@ describe("Class", () => {
       name: Schema.String,
     }) {
       get shout() {
-        return this.name.toUpperCase();
+        return String_.toUpperCase(this.name);
       }
     }
     expect(new Account({ name: "bob" }).shout).toBe("BOB");
@@ -133,7 +146,7 @@ describe("update", () => {
       const encoded = yield* Schema.encodeEffect(User.update)(
         User.update.make({ displayName: "alice in chains" }),
       );
-      expect(Object.keys(encoded)).toEqual(["displayName"]);
+      expect(Struct.keys(encoded)).toEqual(["displayName"]);
       expect(encoded.displayName).toBe("alice in chains");
     }),
   );
@@ -143,7 +156,7 @@ describe("update", () => {
       const encoded = yield* Schema.encodeEffect(User.update)(
         User.update.make({ updatedAt: FieldValue.serverTimestamp }),
       );
-      expect(Object.keys(encoded)).toEqual(["updatedAt"]);
+      expect(Struct.keys(encoded)).toEqual(["updatedAt"]);
       expect(encoded.updatedAt).toBe(FieldValue.serverTimestamp);
     }),
   );
@@ -161,17 +174,20 @@ describe("fields", () => {
       address: Address,
     }) {}
 
-    expect(Object.keys(Place.read.fields.address.fields).sort()).toEqual(["city", "verifiedAt"]);
-    expect(Object.keys(Place.create.fields.address.fields)).toEqual(["city"]);
+    expect(Array.sort(Struct.keys(Place.read.fields.address.fields), String_.Order)).toEqual([
+      "city",
+      "verifiedAt",
+    ]);
+    expect(Struct.keys(Place.create.fields.address.fields)).toEqual(["city"]);
   });
 
   it("holds a field only the named variants see", () => {
     const field = FirestoreModel.FieldOnly(["create"])(Schema.String);
-    expect(Object.keys(field.schemas)).toEqual(["create"]);
+    expect(Struct.keys(field.schemas)).toEqual(["create"]);
   });
 
   it("hands back the definitions it was built from", () => {
-    expect(Object.keys(FirestoreModel.fields(User)).sort()).toEqual([
+    expect(Array.sort(Struct.keys(FirestoreModel.fields(User)), String_.Order)).toEqual([
       "createdAt",
       "displayName",
       "plan",
@@ -208,10 +224,10 @@ describe("a field written either way", () => {
 
   it.effect("reads back as a timestamp either way", () =>
     Effect.gen(function* () {
-      const event = yield* Schema.decodeUnknownEffect(Event)({
+      const event = yield* Schema.decodeEffect(Event)({
         name: "a",
         occurredAt: Timestamp.makeUnsafe(1, 2),
-      } as unknown);
+      });
       expect(Timestamp.isTimestamp(event.occurredAt)).toBe(true);
     }),
   );
@@ -274,7 +290,7 @@ describe("Number", () => {
       const encoded = yield* Schema.encodeEffect(Page.update)(
         Page.update.make({ visits: FieldValue.increment(1) }),
       );
-      expect(Object.keys(encoded)).toEqual(["visits"]);
+      expect(Struct.keys(encoded)).toEqual(["visits"]);
       expect(encoded.visits).toSatisfy(FieldValue.isIncrement);
       expect((encoded.visits as FieldValue.Increment).by).toBe(1);
     }),
@@ -291,7 +307,7 @@ describe("Number", () => {
 
   it.effect("reads back as the number the server wrote", () =>
     Effect.gen(function* () {
-      const page = yield* Schema.decodeUnknownEffect(Page)({ slug: "home", visits: 12 } as unknown);
+      const page = yield* Schema.decodeEffect(Page)({ slug: "home", visits: 12 });
       expect(page.visits).toBe(12);
     }),
   );
@@ -372,7 +388,7 @@ describe("Array", () => {
       const grown = yield* Schema.encodeEffect(Article.update)(
         Article.update.make({ tags: FieldValue.arrayUnion("opinion") }),
       );
-      expect(Object.keys(grown)).toEqual(["tags"]);
+      expect(Struct.keys(grown)).toEqual(["tags"]);
       expect(grown.tags).toSatisfy(FieldValue.isArrayUnion);
       expect((grown.tags as FieldValue.ArrayUnion<unknown>).elements).toEqual(["opinion"]);
 
@@ -388,7 +404,7 @@ describe("Array", () => {
       const encoded = yield* Schema.encodeEffect(Article.update)(
         Article.update.make({ meta: { keywords: FieldValue.arrayUnion("effect") } }),
       );
-      expect(Object.keys(encoded)).toEqual(["meta.keywords"]);
+      expect(Struct.keys(encoded)).toEqual(["meta.keywords"]);
       expect(encoded["meta.keywords"]).toSatisfy(FieldValue.isArrayUnion);
     }),
   );
@@ -428,11 +444,11 @@ describe("Array", () => {
 
   it.effect("reads back as the array the server wrote", () =>
     Effect.gen(function* () {
-      const article = yield* Schema.decodeUnknownEffect(Article)({
+      const article = yield* Schema.decodeEffect(Article)({
         name: "a",
         tags: ["news", "opinion"],
         meta: { keywords: [] },
-      } as unknown);
+      });
       expect(article.tags).toEqual(["news", "opinion"]);
     }),
   );
@@ -449,7 +465,7 @@ describe("Optional", () => {
 
   it.effect("reads a document that goes without the field", () =>
     Effect.gen(function* () {
-      const profile = yield* Schema.decodeUnknownEffect(Profile)({ name: "alice" } as unknown);
+      const profile = yield* Schema.decodeEffect(Profile)({ name: "alice" });
       expect(profile.nickname).toBeUndefined();
       expect("nickname" in profile).toBe(false);
     }),
@@ -457,11 +473,11 @@ describe("Optional", () => {
 
   it.effect("reads one that holds it", () =>
     Effect.gen(function* () {
-      const profile = yield* Schema.decodeUnknownEffect(Profile)({
+      const profile = yield* Schema.decodeEffect(Profile)({
         name: "alice",
         nickname: "ally",
         lastSeenAt: Timestamp.makeUnsafe(1, 2),
-      } as unknown);
+      });
       expect(profile.nickname).toBe("ally");
       expect(Timestamp.isTimestamp(profile.lastSeenAt)).toBe(true);
     }),
@@ -488,7 +504,7 @@ describe("Optional", () => {
       const encoded = yield* Schema.encodeEffect(Profile.update)(
         Profile.update.make({ nickname: FieldValue.deleteField }),
       );
-      expect(Object.keys(encoded)).toEqual(["nickname"]);
+      expect(Struct.keys(encoded)).toEqual(["nickname"]);
       expect(encoded.nickname).toBe(FieldValue.deleteField);
     }),
   );
@@ -508,7 +524,7 @@ describe("Optional", () => {
   );
 
   it("keeps a field with no update out of the update", () => {
-    expect(Object.keys(Profile.update.from.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(Profile.update.from.fields), String_.Order)).toEqual([
       "lastSeenAt",
       "name",
       "nickname",
@@ -550,7 +566,7 @@ describe("an update reaching into a struct", () => {
           visits: FieldValue.increment(1),
         }),
       );
-      expect(Object.keys(encoded).sort()).toEqual([
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual([
         "address.geo.lat",
         "address.nickname",
         "address.verifiedAt",
@@ -589,7 +605,7 @@ describe("an update reaching into a struct", () => {
   );
 
   it("writes at paths it names in its encoded type", () => {
-    expect(Object.keys(Place.update.from.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(Place.update.from.fields), String_.Order)).toEqual([
       "address.city",
       "address.geo",
       "address.geo.lat",
@@ -666,10 +682,10 @@ describe("a struct a document may go without", () => {
 
   it.effect("reads a document that goes without it, and one that holds it", () =>
     Effect.gen(function* () {
-      const without = yield* Schema.decodeUnknownEffect(Place)({ name: "a" } as unknown);
+      const without = yield* Schema.decodeEffect(Place)({ name: "a" });
       expect("address" in without).toBe(false);
 
-      const holding = yield* Schema.decodeUnknownEffect(Place)({
+      const holding = yield* Schema.decodeEffect(Place)({
         name: "a",
         address: {
           city: "Berlin",
@@ -677,7 +693,7 @@ describe("a struct a document may go without", () => {
           geo: { lat: 1, lng: 2 },
           notes: {},
         },
-      } as unknown);
+      });
       expect(holding.address?.city).toBe("Berlin");
     }),
   );
@@ -694,7 +710,7 @@ describe("a struct a document may go without", () => {
       const encoded = yield* Schema.encodeEffect(update)(
         update.make({ address: FieldValue.deleteField }),
       );
-      expect(Object.keys(encoded)).toEqual(["address"]);
+      expect(Struct.keys(encoded)).toEqual(["address"]);
       expect(encoded.address).toBe(FieldValue.deleteField);
     }),
   );
@@ -706,7 +722,7 @@ describe("a struct a document may go without", () => {
         const encoded = yield* Schema.encodeEffect(update)(
           update.make({ address: Patch.replace(address) }),
         );
-        expect(Object.keys(encoded)).toEqual(["address"]);
+        expect(Struct.keys(encoded)).toEqual(["address"]);
         expect(encoded.address).toStrictEqual({
           city: "Berlin",
           verifiedAt: FieldValue.serverTimestamp,
@@ -751,7 +767,7 @@ describe("a struct a document may go without", () => {
           },
         }),
       );
-      expect(Object.keys(encoded).sort()).toEqual([
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual([
         "address.city",
         "address.geo.lat",
         "address.nickname",
@@ -862,7 +878,10 @@ describe("a struct holding a field no update writes", () => {
   });
 
   it("has no path of its own but the removal", () => {
-    expect(Object.keys(Shop.update.from.fields).sort()).toEqual(["address", "address.city"]);
+    expect(Array.sort(Struct.keys(Shop.update.from.fields), String_.Order)).toEqual([
+      "address",
+      "address.city",
+    ]);
   });
 });
 
@@ -1100,7 +1119,7 @@ describe("a geopoint field", () => {
       const encoded = yield* Schema.encodeEffect(Landmark.update)(
         Landmark.update.make({ location: GeoPoint.makeUnsafe(52.52, 13.405) }),
       );
-      expect(Object.keys(encoded)).toEqual(["location"]);
+      expect(Struct.keys(encoded)).toEqual(["location"]);
       expect(GeoPoint.isGeoPoint(encoded.location)).toBe(true);
     }),
   );
@@ -1115,8 +1134,8 @@ const Casing = Context.Service<Casing>("Casing");
 /** A key written in upper case, read in lower case. */
 const Upper = Schema.String.pipe(
   Schema.decodeTo(Schema.String, {
-    decode: SchemaGetter.transform((s: string) => s.toLowerCase()),
-    encode: SchemaGetter.transform((s: string) => s.toUpperCase()),
+    decode: SchemaGetter.transform((s: string) => String_.toLowerCase(s)),
+    encode: SchemaGetter.transform((s: string) => String_.toUpperCase(s)),
   }),
 );
 
@@ -1159,7 +1178,7 @@ describe("Record", () => {
 
   it.effect("decodes a snapshot with the value's read form", () =>
     Effect.gen(function* () {
-      const poll = yield* Schema.decodeUnknownEffect(Poll)(snapshot as unknown);
+      const poll = yield* Schema.decodeEffect(Poll)(snapshot);
       expect(poll.votes).toStrictEqual({ pizza: 2, sushi: 1 });
       expect(Timestamp.isTimestamp(poll.seenAt.alice)).toBe(true);
       expect(poll.scores).toStrictEqual({ r1: { a: 1 } });
@@ -1205,7 +1224,7 @@ describe("Record", () => {
           seenAt: { alice: FieldValue.serverTimestamp, bob: Timestamp.makeUnsafe(1, 2) },
         }),
       );
-      expect(Object.keys(encoded).sort()).toEqual([
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual([
         "seenAt.alice",
         "seenAt.bob",
         "tags.pizza",
@@ -1230,7 +1249,10 @@ describe("Record", () => {
           votes: { gone: FieldValue.deleteField },
         }),
       );
-      expect(Object.keys(encoded).sort()).toEqual(["aliases.old", "votes.gone"]);
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual([
+        "aliases.old",
+        "votes.gone",
+      ]);
       expect(encoded["aliases.old"]).toBe(FieldValue.deleteField);
       expect(encoded["votes.gone"]).toBe(FieldValue.deleteField);
     }),
@@ -1243,7 +1265,7 @@ describe("Record", () => {
           scores: { r1: { a: FieldValue.increment(1) }, r2: FieldValue.deleteField },
         }),
       );
-      expect(Object.keys(encoded).sort()).toEqual(["scores.r1.a", "scores.r2"]);
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual(["scores.r1.a", "scores.r2"]);
       expect(encoded["scores.r1.a"]).toSatisfy(FieldValue.isIncrement);
       expect(encoded["scores.r2"]).toBe(FieldValue.deleteField);
     }),
@@ -1270,7 +1292,7 @@ describe("Record", () => {
           },
         }),
       );
-      expect(Object.keys(encoded).sort()).toEqual(["members.m1", "members.m2"]);
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual(["members.m1", "members.m2"]);
       expect(encoded["members.m1"]).toStrictEqual({ name: "alice", badges: ["early"] });
       expect(encoded["members.m2"]).toBe(FieldValue.deleteField);
     }),
@@ -1358,8 +1380,8 @@ describe("Record", () => {
         byCode: FirestoreModel.Record(
           Schema.String.pipe(
             Schema.decodeTo(Schema.String, {
-              decode: SchemaGetter.transform((s: string) => s.replace("_", ".")),
-              encode: SchemaGetter.transform((s: string) => s.replace("_", ".")),
+              decode: SchemaGetter.transform(String_.replace("_", ".")),
+              encode: SchemaGetter.transform(String_.replace("_", ".")),
             }),
           ),
           Schema.String,
@@ -1396,7 +1418,7 @@ describe("Record", () => {
         byCode: { de: { name: "Germany" } },
       });
       expect(encoded).toStrictEqual({ "byCode.DE.name": "Germany" });
-    }).pipe(Effect.provideService(Casing, { encode: (s) => s.toUpperCase() })),
+    }).pipe(Effect.provideService(Casing, { encode: String_.toUpperCase })),
   );
 });
 
@@ -1417,7 +1439,7 @@ describe("a Record keyed by literals", () => {
       const exit = yield* Schema.decodeUnknownEffect(Survey)({
         counts: { yes: 1 },
         notes: {},
-      } as unknown).pipe(Effect.exit);
+      }).pipe(Effect.exit);
       expect(Exit.isFailure(exit)).toBe(true);
     }),
   );
@@ -1438,7 +1460,7 @@ describe("a Record keyed by literals", () => {
       const encoded = yield* Schema.encodeEffect(Ballot.update)({
         answers: { yes: FieldValue.increment(1) },
       });
-      expect(Object.keys(encoded)).toEqual(["answers.Y"]);
+      expect(Struct.keys(encoded)).toEqual(["answers.Y"]);
     }),
   );
 
@@ -1470,7 +1492,7 @@ describe("a Record keyed by literals", () => {
           notes: { no: FieldValue.deleteField },
         }),
       );
-      expect(Object.keys(encoded).sort()).toEqual(["counts.yes", "notes.no"]);
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual(["counts.yes", "notes.no"]);
       expect(encoded["counts.yes"]).toSatisfy(FieldValue.isIncrement);
       expect(encoded["notes.no"]).toBe(FieldValue.deleteField);
     }),
@@ -1502,7 +1524,7 @@ describe("a Record a document may go without", () => {
 
   it.effect("is an optional key where it is read and created", () =>
     Effect.gen(function* () {
-      const tally = yield* Schema.decodeUnknownEffect(Tally)({} as unknown);
+      const tally = yield* Schema.decodeEffect(Tally)({});
       expect("votes" in tally).toBe(false);
       const encoded = yield* Schema.encodeEffect(Tally.create)(Tally.create.make({}));
       expect(encoded).toStrictEqual({});
@@ -1514,7 +1536,7 @@ describe("a Record a document may go without", () => {
       const encoded = yield* Schema.encodeEffect(update)(
         update.make({ votes: FieldValue.deleteField, counts: FieldValue.deleteField }),
       );
-      expect(Object.keys(encoded).sort()).toEqual(["counts", "votes"]);
+      expect(Array.sort(Struct.keys(encoded), String_.Order)).toEqual(["counts", "votes"]);
       expect(encoded.votes).toBe(FieldValue.deleteField);
     }),
   );
@@ -1526,7 +1548,7 @@ describe("a Record a document may go without", () => {
         const encoded = yield* Schema.encodeEffect(update)(
           update.make({ votes: { pizza: FieldValue.increment(1) } }),
         );
-        expect(Object.keys(encoded)).toEqual(["votes.pizza"]);
+        expect(Struct.keys(encoded)).toEqual(["votes.pizza"]);
       }),
   );
 
@@ -1548,7 +1570,7 @@ describe("a Record of a value no update writes", () => {
   }) {}
 
   it("is left out of the update", () => {
-    expect(Object.keys(Archive.update.from.fields)).toEqual(["name"]);
+    expect(Struct.keys(Archive.update.from.fields)).toEqual(["name"]);
   });
 
   it("is left out at any depth", () => {
@@ -1559,7 +1581,7 @@ describe("a Record of a value no update writes", () => {
         FirestoreModel.Record(Schema.String, FirestoreModel.Immutable(Schema.String)),
       ),
     }) {}
-    expect(Object.keys(Nested.update.from.fields)).toEqual(["name"]);
+    expect(Struct.keys(Nested.update.from.fields)).toEqual(["name"]);
   });
 
   it.effect("is still read and created", () =>
@@ -1621,10 +1643,10 @@ describe("a union field", () => {
 
   it.effect("reads into the member the data matches, narrowed by its literal", () =>
     Effect.gen(function* () {
-      const job = yield* Schema.decodeUnknownEffect(Job)({
+      const job = yield* Schema.decodeEffect(Job)({
         name: "a",
         state: { status: "done", completedAt: Timestamp.makeUnsafe(1, 2), uri: "gs://x" },
-      } as unknown);
+      });
       if (job.state.status !== "done") {
         return expect.unreachable();
       }
@@ -1639,13 +1661,13 @@ describe("a union field", () => {
         name: "a",
         // `done` without what a done job holds.
         state: { status: "done" },
-      } as unknown).pipe(Effect.flip);
+      }).pipe(Effect.flip);
       expect(Schema.isSchemaError(error)).toBe(true);
     }),
   );
 
   it("is written at its own path and at each key a member holds, in either mode", () => {
-    expect(Object.keys(Job.update.from.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(Job.update.from.fields), String_.Order)).toEqual([
       "name",
       "state",
       "state.completedAt",
@@ -1725,7 +1747,7 @@ describe("a union field a document may go without", () => {
       const encoded = yield* Schema.encodeEffect(update)(
         update.make({ state: FieldValue.deleteField }),
       );
-      expect(Object.keys(encoded)).toEqual(["state"]);
+      expect(Struct.keys(encoded)).toEqual(["state"]);
       expect(encoded.state).toBe(FieldValue.deleteField);
     }),
   );
@@ -1845,7 +1867,10 @@ describe("a union field where no member may be replaced", () => {
   }) {}
 
   it("is left out of the update, unless a document may go without it", () => {
-    expect(Object.keys(Post.update.from.fields).sort()).toEqual(["archived", "title"]);
+    expect(Array.sort(Struct.keys(Post.update.from.fields), String_.Order)).toEqual([
+      "archived",
+      "title",
+    ]);
   });
 
   describe("but one member holds a key an update writes", () => {
@@ -1875,7 +1900,7 @@ describe("a union field where no member may be replaced", () => {
           Doc.updateUnchecked.make({ state: { note: "n" } }),
         );
         expect(encoded).toStrictEqual({ "state.note": "n" });
-        expect(Object.keys(Doc.update.from.fields)).toEqual(["state.note"]);
+        expect(Struct.keys(Doc.update.from.fields)).toEqual(["state.note"]);
       }),
     );
   });
@@ -1897,7 +1922,7 @@ describe("a union field patched at its Shared Fields", () => {
   }) {}
 
   it("is written at the path of each Shared Field, besides its own", () => {
-    expect(Object.keys(Job.update.from.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(Job.update.from.fields), String_.Order)).toEqual([
       "state",
       "state.title",
       "state.uri",
@@ -1992,7 +2017,7 @@ describe("a union field patched at its Shared Fields", () => {
     }) {}
 
     it("takes a patch of its own Shared Fields, written at their paths", () => {
-      expect(Object.keys(Order.update.from.fields).sort()).toEqual([
+      expect(Array.sort(Struct.keys(Order.update.from.fields), String_.Order)).toEqual([
         "state",
         "state.meta.carrier",
         "state.meta.owner",
@@ -2136,7 +2161,7 @@ describe("a union field patched at its Shared Fields", () => {
     );
 
     it("is written at the same paths in either mode", () => {
-      expect(Object.keys(Doc.update.from.fields).sort()).toEqual([
+      expect(Array.sort(Struct.keys(Doc.update.from.fields), String_.Order)).toEqual([
         "state",
         "state.title",
         "state.uri",
@@ -2217,12 +2242,12 @@ describe("a union field patched into one member, unchecked", () => {
   );
 
   it("is written at the same paths in either mode", () => {
-    expect(Object.keys(Job.update.from.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(Job.update.from.fields), String_.Order)).toEqual([
       "state",
       "state.completedAt",
       "state.title",
     ]);
-    expect(Object.keys(Job.updateUnchecked.from.fields).sort()).toEqual([
+    expect(Array.sort(Struct.keys(Job.updateUnchecked.from.fields), String_.Order)).toEqual([
       "state",
       "state.completedAt",
       "state.title",
@@ -2329,12 +2354,12 @@ describe("a union field patched into one member, unchecked", () => {
     }) {}
 
     it("is patched and written at just the keys its type has, in either mode", () => {
-      expect(Object.keys(Doc.update.from.fields).sort()).toEqual([
+      expect(Array.sort(Struct.keys(Doc.update.from.fields), String_.Order)).toEqual([
         "state",
         "state.kind",
         "state.title",
       ]);
-      expect(Object.keys(Doc.updateUnchecked.from.fields).sort()).toEqual([
+      expect(Array.sort(Struct.keys(Doc.updateUnchecked.from.fields), String_.Order)).toEqual([
         "state",
         "state.kind",
         "state.title",
@@ -2423,7 +2448,7 @@ describe("a document that is a union", () => {
 
   it("is written at the same paths in either mode, and never whole", () => {
     for (const update of [Task.update, Task.updateUnchecked]) {
-      expect(Object.keys(update.from.fields).sort()).toEqual([
+      expect(Array.sort(Struct.keys(update.from.fields), String_.Order)).toEqual([
         "priority",
         "state",
         "state.uri",
@@ -2511,7 +2536,7 @@ describe("a union held at a key by every member of a union", () => {
 
   it("is written at its own path and at each key its members hold, in either mode", () => {
     for (const update of [Task.update, Task.updateUnchecked]) {
-      expect(Object.keys(update.from.fields).sort()).toEqual([
+      expect(Array.sort(Struct.keys(update.from.fields), String_.Order)).toEqual([
         "priority",
         "state",
         "state.note",
@@ -2690,7 +2715,7 @@ describe("a union field whose members hold tuples", () => {
   }) {}
 
   it("shares no key whose tuples differ in length, in the type and the paths", () => {
-    expect(Object.keys(Doc.update.from.fields)).toEqual(["state"]);
+    expect(Struct.keys(Doc.update.from.fields)).toEqual(["state"]);
   });
 
   it("shares a key where one tuple may go without the other's extra element", () => {
@@ -2703,6 +2728,9 @@ describe("a union field whose members hold tuples", () => {
       state: FirestoreModel.Union([Loose, Single]),
     }) {}
 
-    expect(Object.keys(Mixed.update.from.fields).sort()).toEqual(["state", "state.at"]);
+    expect(Array.sort(Struct.keys(Mixed.update.from.fields), String_.Order)).toEqual([
+      "state",
+      "state.at",
+    ]);
   });
 });

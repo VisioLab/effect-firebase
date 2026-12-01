@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Record } from "effect";
 import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
 import * as App from "../../src/app/App.ts";
 import * as CallableClient from "../../src/functions/CallableClient.ts";
@@ -107,7 +107,7 @@ describe("CallableClient with a group", () => {
   it.effect("calls the Callable of a group that holds a Document Trigger too", () =>
     Effect.gen(function* () {
       const posts = yield* CallableClient.make(PostFunctions);
-      expect(Object.keys(posts)).toEqual(["shout"]);
+      expect(Record.keys(posts)).toEqual(["shout"]);
       expect(yield* posts.shout({ title: "Hello" })).toBe("HELLO");
     }).pipe(Effect.provide(FunctionsLive)),
   );

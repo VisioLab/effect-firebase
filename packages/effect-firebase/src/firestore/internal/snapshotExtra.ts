@@ -1,4 +1,4 @@
-import { Inspectable } from "effect";
+import { Inspectable, Record as Record_ } from "effect";
 
 /**
  * Where a snapshot keeps the extra an SDK built it with, so that it can show
@@ -39,9 +39,5 @@ export const extraToJson = (self: WithExtra): Record<string, unknown> => {
   if (extra === undefined) {
     return {};
   }
-  const json: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(extra)) {
-    json[key] = Inspectable.toJson(value);
-  }
-  return json;
+  return Record_.map(extra, (value) => Inspectable.toJson(value));
 };

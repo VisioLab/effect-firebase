@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Array, Effect, Schema, String } from "effect";
 import * as Callable from "@visiolab/effect-firebase/functions/Callable";
 import { deleteApp, initializeApp } from "firebase/app";
 import {
@@ -12,9 +12,9 @@ import { readFileSync } from "node:fs";
 import { serverLog } from "@visiolab/functions-fixture/records";
 import * as Functions from "../../src/Functions.ts";
 
-const [host = "127.0.0.1", port = "5001"] = (process.env["FUNCTIONS_EMULATOR_HOST"] ?? "").split(
-  ":",
-);
+const parts = String.split(process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:5001", ":");
+const host = Array.join(Array.initNonEmpty(parts), ":");
+const port = Array.lastNonEmpty(parts);
 
 /** The client SDK's Functions, pointed at the emulator, outside any Effect API of ours. */
 const functions = Effect.acquireRelease(
@@ -47,13 +47,13 @@ describe("CallableFunction", () => {
   it.effect("builds the Layer once, however many calls arrive at once", () =>
     Effect.gen(function* () {
       const layerBuilds = httpsCallable(yield* functions, "layerBuilds");
-      const first = yield* Effect.forEach(
-        Array.from({ length: 3 }),
-        () => Effect.promise(() => layerBuilds()),
+      const first = yield* Effect.replicateEffect(
+        Effect.promise(() => layerBuilds()),
+        3,
         { concurrency: "unbounded" },
       );
       const later = yield* Effect.promise(() => layerBuilds());
-      for (const result of [...first, later]) {
+      for (const result of Array.append(first, later)) {
         expect(result.data).toEqual({ builds: 1 });
       }
     }).pipe(Effect.scoped),
@@ -139,7 +139,7 @@ describe("CallableFunction", () => {
 
   it.effect("hands each call's handler its own HTTP request", () =>
     Effect.gen(function* () {
-      const tags = Array.from({ length: 3 }, () => crypto.randomUUID());
+      const tags = Array.makeBy(3, () => crypto.randomUUID());
       const answers = yield* Effect.forEach(
         tags,
         (tag) =>
@@ -152,11 +152,12 @@ describe("CallableFunction", () => {
                 body: JSON.stringify({ data: null }),
               },
             );
-            return (await response.json()) as unknown;
+            const answer: unknown = await response.json();
+            return answer;
           }),
         { concurrency: "unbounded" },
       );
-      expect(answers).toEqual(tags.map((tag) => ({ result: tag })));
+      expect(answers).toEqual(Array.map(tags, (tag) => ({ result: tag })));
     }),
   );
 });

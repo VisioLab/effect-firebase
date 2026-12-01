@@ -1,5 +1,5 @@
-import { describe, expect, it } from "@effect/vitest";
-import { DateTime, Effect, Layer, Option, Schema, Stream } from "effect";
+import { assert, describe, expect, it } from "@effect/vitest";
+import { Array, DateTime, Effect, Layer, Option, Schema, Stream } from "effect";
 import { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
 import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
@@ -50,14 +50,13 @@ describe("A plain model, against the emulator", () => {
       yield* firestore.setDoc(Events.doc(launch), event);
       const raw = yield* Effect.promise(() => firestore.instance.doc("events/launch").get());
 
-      const at = raw.get("at");
-      expect(at).toBeInstanceOf(Admin.Timestamp);
-      expect((at as Admin.Timestamp).isEqual(new Admin.Timestamp(1_714_979_289, 123_000_000))).toBe(
-        true,
-      );
+      const at: unknown = raw.get("at");
+      assert(at instanceof Admin.Timestamp);
+      expect(at.isEqual(new Admin.Timestamp(1_714_979_289, 123_000_000))).toBe(true);
       expect(raw.get("day")).toBeInstanceOf(Admin.Timestamp);
-      expect(raw.get("payload")).toBeInstanceOf(Uint8Array);
-      expect([...raw.get("payload")]).toEqual([1, 2, 3]);
+      const payload: unknown = raw.get("payload");
+      assert(payload instanceof Uint8Array);
+      expect(Array.fromIterable(payload)).toEqual([1, 2, 3]);
     }).pipe(Effect.provide(layer)),
   );
 

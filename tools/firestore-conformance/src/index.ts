@@ -26,6 +26,8 @@ import {
   Ref,
   Schema,
   Stream,
+  Tuple,
+  pipe,
 } from "effect";
 import {
   Collection,
@@ -151,9 +153,10 @@ export const testFirestore = <E, R = never>(
           expect(added.id).not.toBe(hello);
           assert(QuerySnapshot.isQuerySnapshot(snapshot));
           expect(
-            Array.sort(
-              snapshot.docs.map((doc) => doc.id),
-              Order.String,
+            pipe(
+              snapshot.docs,
+              Array.map((doc) => doc.id),
+              Array.sort(Order.String),
             ),
           ).toEqual(Array.sort([hello, added.id], Order.String));
         }),
@@ -226,7 +229,7 @@ export const testFirestore = <E, R = never>(
           yield* firestore.setDoc(Posts.doc(privateUse), { title: "Private use", views: 2 });
           const snapshot = yield* firestore.getDocs(Posts.collection());
 
-          expect(snapshot.docs.map((doc) => doc.id)).toEqual([privateUse, astral]);
+          expect(Array.map(snapshot.docs, (doc) => doc.id)).toEqual([privateUse, astral]);
         }),
       ),
     );
@@ -361,16 +364,21 @@ export const testFirestore = <E, R = never>(
             priority: 1,
           });
 
-          const [doc] = yield* firestore.streamDoc(task).pipe(Stream.take(1), Stream.runCollect);
+          const docs = yield* firestore.streamDoc(task).pipe(Stream.take(1), Stream.runCollect);
+          assert(Tuple.isTupleOf(docs, 1));
+          const [doc] = docs;
           const streamed = yield* read(doc);
           assert(streamed.version === 2);
           expect(streamed).toBeInstanceOf(TaskV2);
           expect(streamed.priority).toBe(1);
 
-          const [docs] = yield* firestore
+          const snapshots = yield* firestore
             .streamDocs(Tasks.collection())
             .pipe(Stream.take(1), Stream.runCollect);
-          const [listed] = yield* Effect.forEach(docs.docs, (snapshot) => snapshot.data);
+          assert(Tuple.isTupleOf(snapshots, 1));
+          const all = yield* Effect.forEach(snapshots[0].docs, (snapshot) => snapshot.data);
+          assert(Tuple.isTupleOfAtLeast(all, 1));
+          const [listed] = all;
           assert(listed.version === 2);
           expect(listed).toBeInstanceOf(TaskV2);
           expect(listed.priority).toBe(1);
@@ -404,8 +412,8 @@ export const testFirestore = <E, R = never>(
           const users = yield* firestore.getDocs(Users.collection());
           const posts = yield* firestore.getDocs(UserPosts.collection(alice));
 
-          expect(users.docs.map((doc) => doc.ref.path)).toEqual(["users/alice"]);
-          expect(posts.docs.map((doc) => doc.ref.path)).toEqual(["users/alice/posts/intro"]);
+          expect(Array.map(users.docs, (doc) => doc.ref.path)).toEqual(["users/alice"]);
+          expect(Array.map(posts.docs, (doc) => doc.ref.path)).toEqual(["users/alice/posts/intro"]);
         }),
       ),
     );
@@ -426,15 +434,20 @@ export const testFirestore = <E, R = never>(
             (doc) => Effect.map(doc.data, (data) => ({ doc, data })),
           );
 
-          expect(byPath.map(({ doc }) => doc.ref.path)).toEqual([
+          expect(Array.map(byPath, ({ doc }) => doc.ref.path)).toEqual([
             "users/alice/posts/again",
             "users/alice/posts/hello",
             "users/bob/posts/intro",
           ]);
-          expect(byPath.map(({ doc }) => doc.ref.ancestors)).toEqual([[alice], [alice], [bob]]);
-          expect(byPath.map(({ doc }) => doc.id)).toEqual([again, greeting, intro]);
+          expect(Array.map(byPath, ({ doc }) => doc.ref.ancestors)).toEqual([
+            [alice],
+            [alice],
+            [bob],
+          ]);
+          expect(Array.map(byPath, ({ doc }) => doc.id)).toEqual([again, greeting, intro]);
+          assert(Tuple.isTupleOf(byPath, 3));
           expect(Equal.equals(byPath[2].doc.ref, UserPosts.doc(bob, intro))).toBe(true);
-          expect(byPath.map(({ data }) => data)).toEqual([
+          expect(Array.map(byPath, ({ data }) => data)).toEqual([
             { title: "Again", views: 2 },
             { title: "Hello", views: 1 },
             { title: "Intro", views: 3 },
@@ -491,16 +504,20 @@ export const testFirestore = <E, R = never>(
 
             const { docs } = yield* firestore.getDocs(AllPosts);
 
-            const userPosts = docs.filter(UserPosts.contains);
-            const orgPosts = docs.filter(OrgPosts.contains);
+            const userPosts = Array.filter(docs, UserPosts.contains);
+            const orgPosts = Array.filter(docs, OrgPosts.contains);
 
-            expect(userPosts.map((doc) => doc.ref.path)).toEqual(["users/alice/posts/hello"]);
-            expect(userPosts.map((doc) => doc.ref.ancestors)).toEqual([[alice]]);
+            expect(Array.map(userPosts, (doc) => doc.ref.path)).toEqual([
+              "users/alice/posts/hello",
+            ]);
+            expect(Array.map(userPosts, (doc) => doc.ref.ancestors)).toEqual([[alice]]);
+            assert(Tuple.isTupleOf(userPosts, 1));
             expect(Equal.equals(userPosts[0].ref, UserPosts.doc(alice, greeting))).toBe(true);
             expect(yield* userPosts[0].data).toEqual({ title: "Hello", views: 1 });
 
-            expect(orgPosts.map((doc) => doc.ref.path)).toEqual(["orgs/acme/posts/launch"]);
-            expect(orgPosts.map((doc) => doc.ref.ancestors)).toEqual([[acme]]);
+            expect(Array.map(orgPosts, (doc) => doc.ref.path)).toEqual(["orgs/acme/posts/launch"]);
+            expect(Array.map(orgPosts, (doc) => doc.ref.ancestors)).toEqual([[acme]]);
+            assert(Tuple.isTupleOf(orgPosts, 1));
             expect(Equal.equals(orgPosts[0].ref, OrgPosts.doc(acme, launch))).toBe(true);
             expect(yield* orgPosts[0].data).toEqual({ headline: "Launch", pinned: true });
           }),
@@ -581,7 +598,7 @@ export const testFirestore = <E, R = never>(
           const snapshots = yield* listening(firestore.streamDocs(AllUserPosts));
 
           const first = yield* eventually(snapshots, holdsPaths(["users/alice/posts/hello"]));
-          expect(first.docs.map((doc) => doc.ref.ancestors)).toEqual([[alice]]);
+          expect(Array.map(first.docs, (doc) => doc.ref.ancestors)).toEqual([[alice]]);
           expect(yield* Effect.forEach(first.docs, (doc) => doc.data)).toEqual([
             { title: "Hello", views: 1 },
           ]);
@@ -598,7 +615,7 @@ export const testFirestore = <E, R = never>(
               Equivalence.Array(Equivalence.Number)(views, [3, 2]),
             ),
           );
-          expect(Array.sort(updated.docs.map(pathOf), Order.String)).toEqual([
+          expect(pipe(updated.docs, Array.map(pathOf), Array.sort(Order.String))).toEqual([
             "users/alice/posts/hello",
             "users/bob/posts/intro",
           ]);
@@ -623,19 +640,19 @@ export const testFirestore = <E, R = never>(
             snapshots,
             holdsPaths(["orgs/acme/posts/launch", "users/alice/posts/hello"]),
           );
-          const orgPost = added.docs.find(OrgPosts.contains);
-          assert(orgPost !== undefined);
-          expect(orgPost.ref.ancestors).toEqual([acme]);
-          expect(yield* orgPost.data).toEqual({ headline: "Launch", pinned: false });
+          const orgPost = Array.findFirst(added.docs, OrgPosts.contains);
+          assert(Option.isSome(orgPost));
+          expect(orgPost.value.ref.ancestors).toEqual([acme]);
+          expect(yield* orgPost.value.data).toEqual({ headline: "Launch", pinned: false });
 
           yield* firestore.updateDoc(UserPosts.doc(alice, greeting), { views: 2 });
           const updated = yield* eventually(snapshots, (snapshot) =>
             Effect.gen(function* () {
-              const userPost = snapshot.docs.find(UserPosts.contains);
-              return userPost !== undefined && (yield* userPost.data).views === 2;
+              const userPost = Array.findFirst(snapshot.docs, UserPosts.contains);
+              return Option.isSome(userPost) && (yield* userPost.value.data).views === 2;
             }),
           );
-          expect(updated.docs.filter(OrgPosts.contains)).toHaveLength(1);
+          expect(Array.filter(updated.docs, OrgPosts.contains)).toHaveLength(1);
         }).pipe(Effect.scoped),
       ),
     );
@@ -846,7 +863,9 @@ export const testFirestore = <E, R = never>(
             seenAt: FieldValue.arrayRemove(at("2024-01-01T00:00:00.001Z")),
           });
           const data = yield* read(yield* firestore.getDoc(poll));
-          expect(data.seenAt.map(DateTime.toEpochMillis)).toEqual([DateTime.toEpochMillis(later)]);
+          expect(Array.map(data.seenAt, DateTime.toEpochMillis)).toEqual([
+            DateTime.toEpochMillis(later),
+          ]);
         }),
       ),
     );
@@ -910,11 +929,12 @@ export const testFirestore = <E, R = never>(
               { concurrency: "unbounded" },
             );
 
-            const failures = exits.filter(Exit.isFailure);
+            const failures = Array.filter(exits, Exit.isFailure);
             expect(failures.length).toBeGreaterThan(0);
+            const anyFirestoreError: unknown = expect.any(FirestoreError);
             for (const exit of failures) {
               expect(exit.cause.reasons).toMatchObject([
-                { _tag: "Fail", error: expect.any(FirestoreError) },
+                { _tag: "Fail", error: anyFirestoreError },
               ]);
             }
             // What did commit, counted.

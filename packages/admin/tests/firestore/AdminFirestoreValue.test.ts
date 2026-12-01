@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Equal, Result } from "effect";
+import { Array, Equal, Predicate, Result, Schema } from "effect";
 import * as DocumentPath from "@visiolab/effect-firebase/firestore/DocumentPath";
 import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
 import * as GeoPoint from "@visiolab/effect-firebase/firestore/GeoPoint";
@@ -10,9 +10,31 @@ import * as AdminFirestoreValue from "../../src/firestore/AdminFirestoreValue.ts
 // Never reaches a server: building values and references is all it is for.
 const firestore = new Admin.Firestore({ projectId: "demo-firestore-value", databaseId: "other" });
 
+// The shapes the SDK values below come back in, so each is read typed. The SDK
+// hides the constructors of these two, so they are checked with `instanceof`.
+const FieldValueSchema = Schema.declare(
+  (u): u is Admin.FieldValue => u instanceof Admin.FieldValue,
+);
+const DocumentReferenceSchema = Schema.declare(
+  (u): u is Admin.DocumentReference => u instanceof Admin.DocumentReference,
+);
+const ToAdminOut = Schema.Struct({
+  "a.b": Schema.Tuple([
+    Schema.instanceOf(Admin.Timestamp),
+    Schema.Struct({ at: Schema.instanceOf(Admin.GeoPoint) }),
+  ]),
+  ref: DocumentReferenceSchema,
+  bytes: Schema.Uint8Array,
+  views: FieldValueSchema,
+  tags: FieldValueSchema,
+  gone: FieldValueSchema,
+  stamped: FieldValueSchema,
+  plain: Schema.Null,
+});
+
 describe("toAdmin", () => {
   it("turns Firestore Values into the Admin SDK's own, all the way down", () => {
-    const out = AdminFirestoreValue.toAdmin(
+    const value = AdminFirestoreValue.toAdmin(
       {
         "a.b": [Timestamp.makeUnsafe(1, 2), { at: GeoPoint.makeUnsafe(3, 4) }],
         ref: DocumentPath.makeUnsafe("posts/hello"),
@@ -24,9 +46,10 @@ describe("toAdmin", () => {
         plain: null,
       },
       firestore,
-    ) as Record<string, any>;
+    );
 
-    expect(Object.keys(out)).toContain("a.b");
+    const out = Schema.decodeUnknownSync(ToAdminOut)(value);
+    expect(Predicate.hasProperty(value, "a.b")).toBe(true);
     expect(out["a.b"][0].isEqual(new Admin.Timestamp(1, 2))).toBe(true);
     expect(out["a.b"][1].at.isEqual(new Admin.GeoPoint(3, 4))).toBe(true);
     expect(out.ref).toBeInstanceOf(Admin.DocumentReference);
@@ -67,13 +90,21 @@ describe("fromAdmin", () => {
     });
 
     assertSuccess(result);
-    const out = result.success as Record<string, any>;
+    const out = Schema.decodeUnknownSync(
+      Schema.Struct({
+        at: Schema.Unknown,
+        nested: Schema.Tuple([Schema.Struct({ where: Schema.Unknown })]),
+        bytes: Schema.Uint8Array,
+        views: Schema.Unknown,
+        text: Schema.String,
+      }),
+    )(result.success);
     expect(out.at).toEqual(Timestamp.makeUnsafe(1, 2));
     expect(Timestamp.isTimestamp(out.at)).toBe(true);
     expect(GeoPoint.isGeoPoint(out.nested[0].where)).toBe(true);
     expect(out.nested[0].where).toEqual(GeoPoint.makeUnsafe(3, 4));
     expect(out.bytes.constructor).toBe(Uint8Array);
-    expect([...out.bytes]).toEqual([1, 2]);
+    expect(Array.fromIterable(out.bytes)).toEqual([1, 2]);
     expect(FieldValue.isIncrement(out.views) && out.views.by).toBe(2);
     expect(out.text).toBe("hello");
   });
@@ -85,7 +116,9 @@ describe("fromAdmin", () => {
     });
 
     assertSuccess(result);
-    const out = result.success as Record<string, any>;
+    const out = Schema.decodeUnknownSync(
+      Schema.Struct({ ref: Schema.Unknown, nested: Schema.Tuple([Schema.Unknown]) }),
+    )(result.success);
     expect(DocumentPath.isDocumentPath(out.ref)).toBe(true);
     expect(Equal.equals(out.ref, DocumentPath.makeUnsafe("posts/hello"))).toBe(true);
     expect(Equal.equals(out.nested[0], DocumentPath.makeUnsafe("posts/hello/comments/first"))).toBe(

@@ -1,5 +1,15 @@
 /** @internal */
-import { Context, Logger, Option, Tracer, type Exit, type Fiber } from "effect";
+import {
+  Array as Array_,
+  Context,
+  Logger,
+  Option,
+  String,
+  Tracer,
+  pipe,
+  type Exit,
+  type Fiber,
+} from "effect";
 import { traceContext } from "firebase-functions/v2";
 
 /**
@@ -17,7 +27,7 @@ export const externalParent = (): Tracer.ExternalSpan | undefined => {
   return Tracer.externalSpan({
     traceId: store.traceId,
     // The Cloud header's decimal span id reaches us as unpadded hex.
-    spanId: store.parentId.padStart(16, "0"),
+    spanId: pipe(store.parentId, String.padStart(16, "0")),
     sampled: store.sample,
   });
 };
@@ -52,7 +62,7 @@ class DeferredSpan implements Tracer.Span {
     this.annotations = options.annotations;
     this.kind = options.kind;
     this.sampled = options.sampled;
-    this.pendingLinks = [...options.links];
+    this.pendingLinks = Array_.copy(options.links);
     this.pendingStatus = { _tag: "Started", startTime: options.startTime };
   }
 
@@ -150,14 +160,23 @@ export class DeferredTracer {
     loggers: ReadonlySet<Logger.Logger<unknown, any>>,
   ): ReadonlySet<Logger.Logger<unknown, any>> {
     return new Set(
-      Array.from(loggers, (logger) =>
-        logger === Logger.tracerLogger
-          ? logger
-          : Logger.make<unknown, unknown>((options) => {
-              if (this.real !== undefined) return logger.log(options);
-              const held = { ...options, fiber: snapshot(options.fiber) };
-              this.held.push(() => logger.log(held));
-            }),
+      pipe(
+        loggers,
+        Array_.fromIterable,
+        Array_.map((logger) =>
+          logger === Logger.tracerLogger
+            ? logger
+            : Logger.make<unknown, unknown>((options) => {
+                if (this.real !== undefined) {
+                  const output: unknown = logger.log(options);
+                  return output;
+                }
+                const held = { ...options, fiber: snapshot(options.fiber) };
+                this.held.push(() => {
+                  logger.log(held);
+                });
+              }),
+        ),
       ),
     );
   }

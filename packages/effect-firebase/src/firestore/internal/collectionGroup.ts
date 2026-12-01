@@ -1,4 +1,4 @@
-import { Inspectable, Option, Predicate, Result } from "effect";
+import { Array, Inspectable, Option, pipe, Predicate, Result, String } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as CollectionGroup from "../CollectionGroup.ts";
 import { UndefinedCollectionError } from "./firestoreError.ts";
@@ -16,13 +16,13 @@ export const isCollectionGroup = (u: unknown): u is CollectionGroup.Any =>
  * id: `users/{id}/posts`.
  */
 const memberPattern = (member: Collection.Any): string =>
-  collection.pattern(member).slice(0, -"/{id}".length);
+  pipe(collection.pattern(member), String.slice(0, -"/{id}".length));
 
 const CollectionGroupProto = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
   toJSON(this: CollectionGroup.Any) {
-    return { _id: "CollectionGroup", members: this.members.map(memberPattern) };
+    return { _id: "CollectionGroup", members: Array.map(this.members, memberPattern) };
   },
 };
 
@@ -36,7 +36,8 @@ const validate = (members: ReadonlyArray<Collection.Any>): void => {
   const reject = (reason: string): never => {
     throw new Error(`Invalid collection group: ${reason}`);
   };
-  if (members.length === 0) reject("it must hold at least one collection");
+  if (!Array.isReadonlyArrayNonEmpty(members))
+    return reject("it must hold at least one collection");
   const [first] = members;
   const seen = new Set<string>();
   for (const member of members) {
@@ -52,7 +53,7 @@ const validate = (members: ReadonlyArray<Collection.Any>): void => {
 };
 
 /** @internal */
-export const make = <const Members extends readonly [Collection.Any, ...Array<Collection.Any>]>(
+export const make = <const Members extends Array.NonEmptyReadonlyArray<Collection.Any>>(
   ...valid: CollectionGroup.Valid<Members>
 ): CollectionGroup.CollectionGroup<Members[number]> => {
   // The type checker has refused anything that is not one of `Members`, but
@@ -61,7 +62,7 @@ export const make = <const Members extends readonly [Collection.Any, ...Array<Co
   validate(members);
   return Object.assign(Object.create(CollectionGroupProto) as typeof CollectionGroupProto, {
     members,
-    id: members[0].segment as string,
+    id: Array.headNonEmpty(members).segment,
   }) as CollectionGroup.CollectionGroup<Members[number]>;
 };
 

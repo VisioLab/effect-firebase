@@ -1,5 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Cause, Effect, Layer, Logger, References, Tracer } from "effect";
+import {
+  Array,
+  Cause,
+  Effect,
+  Layer,
+  Logger,
+  Record as Record_,
+  References,
+  String as String_,
+  Tracer,
+  pipe,
+} from "effect";
 import { TestConsole } from "effect/testing";
 import * as CloudLogging from "../../src/logger/CloudLogging.ts";
 
@@ -10,7 +21,7 @@ const captured = <A, E>(effect: Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const value = yield* effect;
     const parse = (lines: ReadonlyArray<unknown>) =>
-      lines.map((line) => JSON.parse(String(line)) as Record<string, unknown>);
+      Array.map(lines, (line) => JSON.parse(String(line)) as Record<string, unknown>);
     return {
       value,
       log: parse(yield* TestConsole.logLines),
@@ -24,7 +35,7 @@ const withEnv =
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
-        const saved = Object.fromEntries(Object.keys(vars).map((key) => [key, process.env[key]]));
+        const saved = Record_.map(vars, (_, key) => process.env[key]);
         setEnv(vars);
         return saved;
       }),
@@ -33,7 +44,7 @@ const withEnv =
     );
 
 const setEnv = (vars: Readonly<Record<string, string | undefined>>) => {
-  for (const [key, value] of Object.entries(vars)) {
+  for (const [key, value] of Record_.toEntries(vars)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -118,7 +129,7 @@ describe("CloudLogging", () => {
 
   it.live("logs concurrent fibers each under its own trace", () =>
     Effect.gen(function* () {
-      const traceIds = ["a".repeat(32), "b".repeat(32), "c".repeat(32)];
+      const traceIds = Array.map(["a", "b", "c"], (digit) => pipe(digit, String_.repeat(32)));
       const { log } = yield* captured(
         Effect.forEach(
           traceIds,
@@ -131,7 +142,10 @@ describe("CloudLogging", () => {
             }).pipe(
               Effect.annotateLogs({ expected: traceId }),
               Effect.withSpan("request", {
-                parent: Tracer.externalSpan({ traceId, spanId: "0".repeat(15) + "1" }),
+                parent: Tracer.externalSpan({
+                  traceId,
+                  spanId: pipe("1", String_.padStart(16, "0")),
+                }),
               }),
             ),
           { concurrency: "unbounded" },
@@ -139,7 +153,13 @@ describe("CloudLogging", () => {
       );
       expect(log).toHaveLength(6);
       // Interleaved, so a trace read from shared state would show up here.
-      expect(log.slice(0, 3).map((entry) => entry["message"])).toEqual(["first", "first", "first"]);
+      expect(
+        pipe(
+          log,
+          Array.take(3),
+          Array.map((entry) => entry["message"]),
+        ),
+      ).toEqual(["first", "first", "first"]);
       for (const entry of log) {
         expect(entry["logging.googleapis.com/trace"]).toBe(
           `projects/${project}/traces/${String(entry["expected"])}`,
@@ -195,13 +215,14 @@ describe("CloudLogging", () => {
             Effect.withLogSpan("checkout"),
           ),
         );
+        const elapsed: unknown = expect.any(Number);
         expect(log).toEqual([
           {
             uid: "user-1",
             severity: "INFO",
             message: "placed",
             args: [{ id: 1 }, 2],
-            spans: { checkout: expect.any(Number) },
+            spans: { checkout: elapsed },
           },
         ]);
       }),

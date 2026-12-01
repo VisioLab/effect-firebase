@@ -116,6 +116,7 @@ const OrgPosts = Collection.make("orgs", Org).subcollection("posts", OrgPost);
 const AllPosts = CollectionGroup.make(UserPosts, OrgPosts);
 const bothRead = firestore.getDocs(AllPosts);
 declare const bothDocs: Effect.Success<typeof bothRead>["docs"];
+declare const bothDoc: (typeof bothDocs)[number];
 
 describe("getDocs", () => {
   test("reads a collection, failing with a Firestore error alone", () => {
@@ -158,7 +159,7 @@ describe("getDocs", () => {
   });
 
   test("narrows a document of a group of several to its collection's id, ancestors and data", () => {
-    const [doc] = bothDocs;
+    const doc = bothDoc;
     if (OrgPosts.contains(doc)) {
       expect(doc).type.toBe<DocumentSnapshot.Existing<typeof OrgPosts>>();
       expect(doc.id).type.toBe<Collection.Id<typeof OrgPosts>>();

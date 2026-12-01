@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Schema } from "effect";
+import { Array, Effect, Layer, Schema } from "effect";
 import { Collection, CollectionGroup, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import * as App from "../../src/app/App.ts";
 import * as ClientFirestore from "../../src/firestore/ClientFirestore.ts";
@@ -37,7 +37,7 @@ describe("getDocs of a Collection Group", () => {
       const snapshot = yield* firestore.getDocs(AllUserPosts, { source: "server" });
 
       expect(snapshot.metadata).toEqual({ fromCache: false, hasPendingWrites: false });
-      expect(snapshot.docs.map((doc) => doc.metadata)).toEqual([
+      expect(Array.map(snapshot.docs, (doc) => doc.metadata)).toEqual([
         { fromCache: false, hasPendingWrites: false },
       ]);
     }).pipe(Effect.provide(layer)),

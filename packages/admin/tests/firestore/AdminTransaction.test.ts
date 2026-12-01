@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Context, Effect, Latch, Layer, Ref, Schema } from "effect";
+import { Array, Context, Effect, Latch, Layer, Order, Ref, Schema, String, pipe } from "effect";
 import {
   FirestoreError,
   Transaction,
@@ -26,7 +26,8 @@ class Seat extends FirestoreModel.Class<Seat>("Seat")({
 const Seats = Collection.make("seats", Seat);
 const seat = (id: string) => Seats.doc(Seats.id.make(id));
 
-const byId = (a: string | undefined, b: string | undefined) => (a ?? "").localeCompare(b ?? "");
+const byId: Order.Order<string | undefined> = (a, b) =>
+  pipe(a ?? "", String.localeCompare(b ?? ""));
 
 /** A database holding a seat for each of `ids`, none of them taken. */
 const fresh = (...ids: ReadonlyArray<string>) =>
@@ -51,7 +52,7 @@ const freeSeats = Effect.gen(function* () {
   for (const doc of snapshot.docs) {
     if (!(yield* doc.data).taken) free.push(doc.id);
   }
-  return free.toSorted(byId);
+  return Array.sort(free, byId);
 });
 
 /** Takes a seat through the portable Transaction alone. */
@@ -70,11 +71,11 @@ describe("AdminTransaction.getDocs", () => {
         Effect.gen(function* () {
           const tx = yield* AdminFirestore.AdminTransaction;
           const snapshot = yield* tx.getDocs(Seats.collection());
-          return snapshot.docs.map((doc) => doc.id);
+          return Array.map(snapshot.docs, (doc) => doc.id);
         }),
       );
 
-      expect(ids.toSorted(byId)).toEqual(["a", "b"]);
+      expect(Array.sort(ids, byId)).toEqual(["a", "b"]);
     }).pipe(Effect.provide(layer)),
   );
 
@@ -101,7 +102,7 @@ describe("AdminTransaction.getDocs", () => {
         );
 
         // Each one decided from a collection no other had changed under it.
-        expect(taken.toSorted(byId)).toEqual(ids);
+        expect(Array.sort(taken, byId)).toEqual(ids);
         for (const id of ids) expect(yield* isTaken(id)).toBe(true);
       }).pipe(Effect.provide(layer)),
     // The SDK backs off between attempts, on timers of its own.
@@ -137,7 +138,7 @@ describe("AdminTransaction.getDocs", () => {
         const taken = yield* Effect.all([takeFirst, takeFirst], { concurrency: "unbounded" });
 
         // Had neither run again, both would have taken "a".
-        expect(taken.toSorted(byId)).toEqual(["a", "b"]);
+        expect(Array.sort(taken, byId)).toEqual(["a", "b"]);
         expect(yield* Ref.get(runs)).toBeGreaterThan(2);
       }).pipe(Effect.provide(layer)),
     { timeout: 20_000 },
@@ -254,7 +255,11 @@ describe("AdminTransaction.getDocs of a Collection Group", () => {
             if (!(yield* doc.data).confirmed) unconfirmed.push(doc.ref);
           }
           for (const ref of unconfirmed) yield* tx.updateDoc(ref, { confirmed: true });
-          return unconfirmed.map((ref) => ref.path).toSorted(byId);
+          return pipe(
+            unconfirmed,
+            Array.map((ref) => ref.path),
+            Array.sort(byId),
+          );
         }),
       );
 

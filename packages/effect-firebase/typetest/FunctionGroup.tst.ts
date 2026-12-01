@@ -61,14 +61,13 @@ describe("Callable.toLayer with a group", () => {
 
   test("the handler is typed by the member", () => {
     // @ts-expect-error Property 'id' does not exist
-    Callable.toLayer(Users, "create", ({ id }) => Effect.succeed(id));
+    Callable.toLayer(Users, "create", ({ id }) => Effect.succeed(String(id)));
   });
 });
 
 describe("FunctionGroup middleware", () => {
   test("a group has no middleware", () => {
-    // @ts-expect-error Property 'middleware' does not exist
-    FunctionGroup.make("signed").middleware(Caller.Authenticated);
+    expect(FunctionGroup.make("signed")).type.not.toHaveProperty("middleware");
   });
 
   test("a member is the Callable as declared, with its own middleware", () => {

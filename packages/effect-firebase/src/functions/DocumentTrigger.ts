@@ -876,7 +876,7 @@ export const serve: {
     never,
     Handler<G["identifier"], Name>
   >;
-} = ((...args: ReadonlyArray<unknown>) => internal.serve(...target(args))) as never;
+} = (...args: ReadonlyArray<unknown>) => internal.serve(...target(args));
 
 /**
  * Where a Document Trigger is deployed: the name it is exported under and
@@ -924,4 +924,4 @@ export interface Deployment {
 export const deployment: {
   (trigger: Any): Deployment;
   <G extends FunctionGroup.Any>(group: G, name: FunctionGroup.Names<G, Any>): Deployment;
-} = ((...args: ReadonlyArray<unknown>) => internal.deployment(...target(args))) as never;
+} = (...args: ReadonlyArray<unknown>) => internal.deployment(...target(args));

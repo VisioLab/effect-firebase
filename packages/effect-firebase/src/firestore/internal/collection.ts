@@ -1,4 +1,15 @@
-import { Equal, Hash, Inspectable, Option, Predicate, RegExp as RegExp_, Schema } from "effect";
+import {
+  Array,
+  Equal,
+  Hash,
+  Inspectable,
+  Option,
+  pipe,
+  Predicate,
+  RegExp as RegExp_,
+  Schema,
+  String,
+} from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as FirestoreModel from "../FirestoreModel.ts";
 import * as documentSnapshot from "./documentSnapshot.ts";
@@ -36,7 +47,7 @@ const validateSegment = (segment: string): void => {
     throw new Error(`Invalid Firestore collection id "${segment}": ${reason}`);
   };
   if (segment.length === 0) reject("it must not be empty");
-  if (segment.includes("/")) reject('it must not contain "/"');
+  if (pipe(segment, String.includes("/"))) reject('it must not contain "/"');
   if (segment === "." || segment === "..") reject('it must not be "." or ".."');
   if (/^__.*__$/.test(segment)) reject('it must not match "__.*__"');
   if (encoder.encode(segment).length > 1500) reject("it must be at most 1500 bytes");
@@ -51,14 +62,18 @@ const validateSegment = (segment: string): void => {
  * as `Schema.Top`, and the public id types are built above it.
  */
 const brandId = (path: ReadonlyArray<string>) =>
-  Schema.String.pipe(Schema.brand(path.join("/") as "~firestore/collection-path"));
+  Schema.String.pipe(Schema.brand(Array.join(path, "/") as "~firestore/collection-path"));
 
 /** Interleaves the segments with the ids addressing them: `a/1/b/2/c`. */
-const joinPath = (segments: ReadonlyArray<string>, ancestors: ReadonlyArray<string>): string => {
-  let path = segments[0];
-  for (let i = 0; i < ancestors.length; i++) path += `/${ancestors[i]}/${segments[i + 1]}`;
-  return path;
-};
+const joinPath = (
+  segments: Array.NonEmptyReadonlyArray<string>,
+  ancestors: ReadonlyArray<string>,
+): string =>
+  Array.headNonEmpty(segments) +
+  pipe(
+    Array.zipWith(ancestors, Array.tailNonEmpty(segments), (id, segment) => `/${id}/${segment}`),
+    Array.join(""),
+  );
 
 /**
  * The untyped shapes behind the exported ones.
@@ -68,14 +83,14 @@ const joinPath = (segments: ReadonlyArray<string>, ancestors: ReadonlyArray<stri
  * no work left to do beyond joining strings.
  */
 interface CollectionImpl {
-  readonly path: ReadonlyArray<string>;
+  readonly path: Array.NonEmptyReadonlyArray<string>;
   readonly segment: string;
   readonly schema: FirestoreModel.Any;
   readonly id: Schema.Top;
   contains(value: unknown): boolean;
   subcollection(segment: string, schema: FirestoreModel.Any): CollectionImpl;
   collection(...ancestors: ReadonlyArray<string>): CollectionReferenceImpl;
-  doc(...ids: ReadonlyArray<string>): DocumentReferenceImpl;
+  doc(...ids: Array.NonEmptyReadonlyArray<string>): DocumentReferenceImpl;
 }
 
 interface CollectionReferenceImpl {
@@ -98,19 +113,19 @@ const CollectionProto = {
   ...Inspectable.BaseProto,
   [CollectionTypeId]: CollectionTypeId,
   toJSON(this: CollectionImpl) {
-    return { _id: "Collection", path: this.path.join("/") };
+    return { _id: "Collection", path: Array.join(this.path, "/") };
   },
   subcollection(this: CollectionImpl, segment: string, schema: FirestoreModel.Any): CollectionImpl {
     validateSegment(segment);
-    const path = [...this.path, segment];
+    const path = Array.append(this.path, segment);
     return makeCollection(path, schema, brandId(path));
   },
   collection(this: CollectionImpl, ...ancestors: ReadonlyArray<string>): CollectionReferenceImpl {
     return makeCollectionReference(this, ancestors);
   },
-  doc(this: CollectionImpl, ...ids: ReadonlyArray<string>): DocumentReferenceImpl {
-    const parent = makeCollectionReference(this, ids.slice(0, -1));
-    return makeDocumentReference(parent, ids[ids.length - 1]);
+  doc(this: CollectionImpl, ...ids: Array.NonEmptyReadonlyArray<string>): DocumentReferenceImpl {
+    const parent = makeCollectionReference(this, Array.initNonEmpty(ids));
+    return makeDocumentReference(parent, Array.lastNonEmpty(ids));
   },
 };
 
@@ -121,7 +136,7 @@ const CollectionProto = {
  * asserting the finished shape up front would check none of the three.
  */
 const makeCollection = (
-  path: ReadonlyArray<string>,
+  path: Array.NonEmptyReadonlyArray<string>,
   schema: FirestoreModel.Any,
   id: Schema.Top,
 ): CollectionImpl => {
@@ -129,7 +144,7 @@ const makeCollection = (
     Object.create(CollectionProto) as typeof CollectionProto,
     {
       path,
-      segment: path[path.length - 1],
+      segment: Array.lastNonEmpty(path),
       schema,
       id,
       // An own closure rather than a method on the prototype, so that it can be
@@ -213,7 +228,7 @@ export const make = <const Segment extends string, S extends FirestoreModel.Any>
   schema: S,
 ): Collection.Collection<readonly [readonly [Segment, S]]> => {
   validateSegment(segment);
-  const path = [segment];
+  const path = Array.of(segment);
   return makeCollection(path, schema, brandId(path)) as unknown as Collection.Collection<
     readonly [readonly [Segment, S]]
   >;
@@ -225,10 +240,10 @@ export const fromPath = <C extends Collection.Any>(
   path: string,
 ): Option.Option<Collection.DocumentReference<C>> => {
   const self = collection as unknown as CollectionImpl;
-  const parts = path.split("/");
+  const parts = String.split(path, "/");
   if (parts.length !== self.path.length * 2) return Option.none();
   for (let i = 0; i < self.path.length; i++) {
-    if (parts[2 * i] !== self.path[i] || parts[2 * i + 1].length === 0) return Option.none();
+    if (parts[2 * i] !== self.path[i] || parts[2 * i + 1] === "") return Option.none();
   }
   return Option.some(fromPathUnchecked(collection, path));
 };
@@ -244,8 +259,19 @@ export const fromPathUnchecked = <C extends Collection.Any>(
   path: string,
 ): Collection.DocumentReference<C> => {
   const self = collection as unknown as CollectionImpl;
-  const ids = path.split("/").filter((_, i) => i % 2 === 1);
-  return self.doc(...ids) as unknown as Collection.DocumentReference<C>;
+  const parts = String.split(path, "/");
+  const parent = makeCollectionReference(
+    self,
+    pipe(
+      parts,
+      Array.initNonEmpty,
+      Array.filter((_, i) => i % 2 === 1),
+    ),
+  );
+  return makeDocumentReference(
+    parent,
+    Array.lastNonEmpty(parts),
+  ) as unknown as Collection.DocumentReference<C>;
 };
 
 /**
@@ -255,7 +281,11 @@ export const fromPathUnchecked = <C extends Collection.Any>(
  * @internal
  */
 export const pattern = (collection: Collection.Any): string =>
-  (collection as unknown as CollectionImpl).path.map((segment) => `${segment}/{id}`).join("/");
+  pipe(
+    (collection as unknown as CollectionImpl).path,
+    Array.map((segment) => `${segment}/{id}`),
+    Array.join("/"),
+  );
 
 /**
  * Matches the path of a document in `collection`, as {@link fromPath} reads
@@ -270,7 +300,11 @@ export const pattern = (collection: Collection.Any): string =>
 export const pathRegExp = (collection: Collection.Any): RegExp => {
   const segments = (collection as unknown as CollectionImpl).path;
   return new RegExp(
-    `^${segments.map((segment) => `${RegExp_.escape(segment)}/[^/]+`).join("/")}$`,
+    `^${pipe(
+      segments,
+      Array.map((segment) => `${RegExp_.escape(segment)}/[^/]+`),
+      Array.join("/"),
+    )}$`,
     "u",
   );
 };

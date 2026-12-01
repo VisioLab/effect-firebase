@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Array, Effect, String } from "effect";
 import { deleteApp, initializeApp } from "firebase/app";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 
-const [host = "127.0.0.1", port = "5001"] = (process.env["FUNCTIONS_EMULATOR_HOST"] ?? "").split(
-  ":",
-);
+const parts = String.split(process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:5001", ":");
+const host = Array.join(Array.initNonEmpty(parts), ":");
+const port = Array.lastNonEmpty(parts);
 
 const functions = Effect.acquireRelease(
   Effect.sync(() => {

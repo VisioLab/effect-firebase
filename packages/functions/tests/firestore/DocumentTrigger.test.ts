@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { randomUUID } from "node:crypto";
-import { Effect } from "effect";
+import { Array, Effect, Option, pipe } from "effect";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { triggersLog } from "@visiolab/functions-fixture/records";
@@ -22,8 +22,10 @@ interface RecordedEvent {
  */
 const firestore = () =>
   getFirestore(
-    getApps().find((app) => app.name === "triggers") ??
-      initializeApp({ projectId: "demo-effect-firebase" }, "triggers"),
+    pipe(
+      Array.findFirst(getApps(), (app) => app.name === "triggers"),
+      Option.getOrElse(() => initializeApp({ projectId: "demo-effect-firebase" }, "triggers")),
+    ),
   );
 
 describe("DocumentTrigger.created", () => {

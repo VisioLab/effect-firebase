@@ -1,5 +1,15 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { Context, Effect, Option, Schema, SchemaGetter, Stream, type Tracer } from "effect";
+import {
+  Array,
+  Context,
+  Effect,
+  Option,
+  Schema,
+  SchemaGetter,
+  Stream,
+  Tuple,
+  type Tracer,
+} from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
 import * as CollectionGroup from "../../src/firestore/CollectionGroup.ts";
 import * as DocumentSnapshot from "../../src/firestore/DocumentSnapshot.ts";
@@ -100,7 +110,7 @@ describe("getDoc", () => {
 
       const error = yield* Effect.flip(firestore.getDoc(Users.doc(alice)));
 
-      assert(error._tag === "FirestoreError");
+      expect(error._tag).toBe("FirestoreError");
       expect(error.message).toBe(
         'Failed to read the document "users/alice": Firestore holds a Vector at "name", which is not a Firestore Value',
       );
@@ -170,11 +180,12 @@ describe("getDocs", () => {
       const snapshot = yield* firestore.getDocs(UserPosts.collection(alice));
 
       expect(selectors).toEqual([{ _tag: "Collection", path: "users/alice/posts" }]);
-      expect(snapshot.docs.map((doc) => doc.ref.path)).toEqual([
+      expect(Array.map(snapshot.docs, (doc) => doc.ref.path)).toEqual([
         "users/alice/posts/hello",
         "users/alice/posts/bye",
       ]);
-      const post = yield* snapshot.docs[0]!.data;
+      assert(Tuple.isTupleOf(snapshot.docs, 2));
+      const post = yield* snapshot.docs[0].data;
       expect(post).toBeInstanceOf(Post);
       expect(post.title).toBe("Hello");
     }),
@@ -233,7 +244,7 @@ describe("getDocs", () => {
 
       const error = yield* Effect.flip(firestore.getDocs(UserPosts.collection(alice)));
 
-      assert(error._tag === "FirestoreError");
+      expect(error._tag).toBe("FirestoreError");
       expect(error.message).toContain('"users/alice/posts/hello"');
       expect(error.message).toContain('a Map at "title"');
     }),
@@ -513,12 +524,14 @@ describe("streamDocs", () => {
         streamDocs(UserPosts.collection(alice), { source: "cache" }),
       );
 
-      expect(snapshots.map((snapshot) => snapshot.docs.map((doc) => doc.ref.path))).toEqual([
-        [],
-        ["users/alice/posts/hello"],
-      ]);
-      expect(snapshots[1]).toMatchObject({ metadata: { fromCache: true } });
-      expect((yield* snapshots[1]!.docs[0]!.data).title).toBe("Hello");
+      expect(
+        Array.map(snapshots, (snapshot) => Array.map(snapshot.docs, (doc) => doc.ref.path)),
+      ).toEqual([[], ["users/alice/posts/hello"]]);
+      assert(Tuple.isTupleOf(snapshots, 2));
+      const [, cached] = snapshots;
+      expect(cached).toMatchObject({ metadata: { fromCache: true } });
+      assert(Tuple.isTupleOf(cached.docs, 1));
+      expect((yield* cached.docs[0].data).title).toBe("Hello");
       expect(received).toEqual([
         [{ _tag: "Collection", path: "users/alice/posts" }, { source: "cache" }],
       ]);
@@ -542,8 +555,8 @@ describe("streamDocs", () => {
       const error = yield* Effect.flip(
         Stream.runForEach(firestore.streamDocs(Posts), (snapshot) =>
           Effect.sync(() => {
-            assert(snapshot.docs.every((doc) => OrgPosts.contains(doc)));
-            emitted.push(snapshot.docs.map((doc) => doc.ref.path));
+            assert(Array.every(snapshot.docs, (doc) => OrgPosts.contains(doc)));
+            emitted.push(Array.map(snapshot.docs, (doc) => doc.ref.path));
           }),
         ),
       );
@@ -682,8 +695,8 @@ describe("runTransaction", () => {
         Effect.gen(function* () {
           const tx = yield* RichTransaction;
           const snapshot = yield* tx.getDocs(Posts);
-          assert(snapshot.docs.every((doc) => UserPosts.contains(doc)));
-          return snapshot.docs.map((doc) => doc.ref.path);
+          assert(Array.every(snapshot.docs, (doc) => UserPosts.contains(doc)));
+          return Array.map(snapshot.docs, (doc) => doc.ref.path);
         }),
       );
 

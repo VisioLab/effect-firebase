@@ -1,14 +1,15 @@
-import { Effect, Layer, Queue, Stream } from "effect";
+import { Array, Effect, Layer, Queue, Stream, String } from "effect";
 import { disableNetwork, enableNetwork } from "firebase/firestore";
 import * as App from "../../src/app/App.ts";
 import * as ClientFirestore from "../../src/firestore/ClientFirestore.ts";
 
 const host = process.env["FIRESTORE_EMULATOR_HOST"] ?? "127.0.0.1:8080";
+const parts = String.split(host, ":");
 
 /** The emulator the tests talk to, in the shape the layer takes it. */
 export const emulator = {
-  host: host.slice(0, host.lastIndexOf(":")),
-  port: Number(host.slice(host.lastIndexOf(":") + 1)),
+  host: Array.join(Array.initNonEmpty(parts), ":"),
+  port: Number(Array.lastNonEmpty(parts)),
 } satisfies ClientFirestore.Emulator;
 
 /**

@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { Effect, Result, Schema, Stream } from "effect";
+import { Array, Effect, Predicate, Result, Schema, Stream } from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
 import * as DocumentSnapshot from "../../src/firestore/DocumentSnapshot.ts";
 import * as Firestore from "../../src/firestore/Firestore.ts";
@@ -69,9 +69,7 @@ const brokenEntry = new Firestore.FirestoreError({ message: "A broken entry" });
 const map =
   <A>(f: (names: ReadonlyArray<string>) => A) =>
   (names: Names): Result.Result<A, Firestore.FirestoreError> =>
-    names.every((name) => typeof name === "string")
-      ? Result.succeed(f(names as ReadonlyArray<string>))
-      : Result.fail(brokenEntry);
+    Array.every(names, Predicate.isString) ? Result.succeed(f(names)) : Result.fail(brokenEntry);
 
 /**
  * A Firestore whose stream hooks both listen through `streamFromListener` to
@@ -98,7 +96,7 @@ const listeningTo = (source: ReturnType<typeof listenable>) =>
         subscribe: source.subscribe,
         onError: listenFailed,
         map: map((names) => ({
-          docs: names.map((name) => ({ path: `users/${name}`, data: { name } })),
+          docs: Array.map(names, (name) => ({ path: `users/${name}`, data: { name } })),
         })),
       }),
   });

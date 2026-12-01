@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Layer, Queue, Schema } from "effect";
+import { Array, Effect, Layer, Queue, Schema } from "effect";
 import { Collection, CollectionGroup, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import * as App from "../../src/app/App.ts";
 import * as ClientFirestore from "../../src/firestore/ClientFirestore.ts";
@@ -39,7 +39,7 @@ describe("streamDocs of a Collection Group", () => {
       yield* firestore.setDoc(UserPosts.doc(alice, hello), { title: "Hello", views: 1 });
       const written = yield* Queue.take(snapshots);
       expect(written.metadata).toEqual({ fromCache: false, hasPendingWrites: true });
-      expect(written.docs.map((doc) => doc.metadata)).toEqual([
+      expect(Array.map(written.docs, (doc) => doc.metadata)).toEqual([
         { fromCache: false, hasPendingWrites: true },
       ]);
     }).pipe(Effect.scoped, Effect.provide(layer)),
@@ -63,7 +63,9 @@ describe("streamDocs of a Collection Group", () => {
       const acknowledged = yield* Queue.take(snapshots);
       expect(pending.metadata.hasPendingWrites).toBe(true);
       expect(acknowledged.metadata.hasPendingWrites).toBe(false);
-      expect(acknowledged.docs.map((doc) => doc.ref.path)).toEqual(["users/alice/posts/hello"]);
+      expect(Array.map(acknowledged.docs, (doc) => doc.ref.path)).toEqual([
+        "users/alice/posts/hello",
+      ]);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 });

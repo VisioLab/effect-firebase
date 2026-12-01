@@ -153,8 +153,7 @@ describe("AdminTransaction", () => {
   });
 
   test("has no Collection Group read on Transaction", () => {
-    // @ts-expect-error Property 'getDocs' does not exist
-    void portableTx.getDocs(AllUserPosts);
+    expect(portableTx).type.not.toHaveProperty("getDocs");
   });
 });
 

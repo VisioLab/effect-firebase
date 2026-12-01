@@ -333,7 +333,7 @@ export const make = <
         ? Schema.Void
         : Schema.isSchema(payload)
           ? payload
-          : Schema.Struct(payload as Schema.Struct.Fields),
+          : Schema.Struct(payload),
     success: options?.success ?? Schema.Void,
   }) as never;
 };
@@ -615,7 +615,7 @@ export const serve: {
     never,
     ChainServices<FunctionGroup.Member<G, Name, Any>, Handler<G["identifier"], Name>>
   >;
-} = ((...args: ReadonlyArray<unknown>) => internal.serve(...target(args))) as never;
+} = (...args: ReadonlyArray<unknown>) => internal.serve(...target(args));
 
 /**
  * Runs a Callable's handler in process, behind its middleware chain.
@@ -782,7 +782,7 @@ export const errorSchemas: {
     group: G,
     name: FunctionGroup.Names<G, Any>,
   ): ReadonlyArray<Schema.Top>;
-} = ((...args: ReadonlyArray<unknown>) => internal.errorSchemas(target(args)[1])) as never;
+} = (...args: ReadonlyArray<unknown>) => internal.errorSchemas(target(args)[1]);
 
 /**
  * Where a Callable is served: the name it is deployed under and the
@@ -846,10 +846,10 @@ export interface Deployment {
 export const deployment: {
   (callable: Any): Deployment;
   <G extends FunctionGroup.Any>(group: G, name: FunctionGroup.Names<G, Any>): Deployment;
-} = ((...args: ReadonlyArray<unknown>) => {
+} = (...args: ReadonlyArray<unknown>) => {
   const [group, callable] = target(args);
   return {
     name: internal.deployedName(group, callable),
     attributes: internal.spanAttributes(group, callable),
   };
-}) as never;
+};

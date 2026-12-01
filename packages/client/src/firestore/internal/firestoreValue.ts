@@ -1,4 +1,4 @@
-import type { Result } from "effect";
+import { Array, type Result } from "effect";
 import * as DocumentPath from "@visiolab/effect-firebase/firestore/DocumentPath";
 import type { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
 import * as FirestoreValue from "@visiolab/effect-firebase/firestore/FirestoreValue";
@@ -16,8 +16,8 @@ const writer = (firestore: Client.Firestore): FirestoreValue.Writer => ({
   serverTimestamp: () => Client.serverTimestamp(),
   increment: (increment) => Client.increment(increment.by),
   deleteField: () => Client.deleteField(),
-  arrayUnion: (union, walk) => Client.arrayUnion(...union.elements.map(walk)),
-  arrayRemove: (remove, walk) => Client.arrayRemove(...remove.elements.map(walk)),
+  arrayUnion: (union, walk) => Client.arrayUnion(...Array.map(union.elements, walk)),
+  arrayRemove: (remove, walk) => Client.arrayRemove(...Array.map(remove.elements, walk)),
 });
 
 /** @internal */

@@ -150,11 +150,9 @@ describe("CallableClient", () => {
       // the HTTP status 0 the SDK appends to the message. This pins that, so a
       // change in the SDK fails here.
       const { cause } = reason;
-      expect(cause).toBeInstanceOf(FunctionsError);
-      expect(cause).toMatchObject({
-        code: "functions/internal",
-        message: expect.stringMatching(/ \[0\]$/),
-      });
+      assert.instanceOf(cause, FunctionsError);
+      expect(cause.code).toBe("functions/internal");
+      expect(cause.message).toMatch(/ \[0\]$/);
     }).pipe(
       // Nothing listens on port 1.
       Effect.provide(

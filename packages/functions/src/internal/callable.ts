@@ -3,7 +3,17 @@
  *
  * @internal
  */
-import { Cause, Effect, Exit, type Layer, Option } from "effect";
+import {
+  Array as Array_,
+  Cause,
+  Effect,
+  Exit,
+  type Layer,
+  Option,
+  Record,
+  String,
+  pipe,
+} from "effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Callable from "@visiolab/effect-firebase/functions/Callable";
 import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
@@ -23,11 +33,11 @@ const internalError = () => new Https.HttpsError("internal", "INTERNAL");
  */
 const toHttpServerRequest = (raw: Https.Request): HttpServerRequest.HttpServerRequest => {
   const headers: Array<[string, string]> = [];
-  for (const [name, value] of Object.entries(raw.headers)) {
+  for (const [name, value] of Record.toEntries(raw.headers)) {
     if (value === undefined) continue;
-    headers.push([name, Array.isArray(value) ? value.join(", ") : value]);
+    headers.push([name, Array_.isArray(value) ? Array_.join(value, ", ") : value]);
   }
-  const method = raw.method.toUpperCase();
+  const method = String.toUpperCase(raw.method);
   const bytes = raw.rawBody;
   const init: RequestInit =
     // A GET or HEAD request can't have a body. Callables are POSTs.
@@ -66,12 +76,15 @@ const toCallableRequest = (request: Https.CallableRequest): CallableRequest.Call
  * The answer `Callable.serve` already chose for a failed call, if `cause`
  * carries one.
  */
-const answerOf = <E>(cause: Cause.Cause<E>): CallableError.ResponseError | undefined => {
-  const failure = cause.reasons.find(Cause.isFailReason)?.error;
-  return failure instanceof CallableError.CallableError && failure.reason._tag === "ResponseError"
-    ? failure.reason
-    : undefined;
-};
+const answerOf = <E>(cause: Cause.Cause<E>): Option.Option<CallableError.ResponseError> =>
+  pipe(
+    Array_.findFirst(cause.reasons, Cause.isFailReason),
+    Option.flatMap(({ error }) =>
+      error instanceof CallableError.CallableError && error.reason._tag === "ResponseError"
+        ? Option.some(error.reason)
+        : Option.none(),
+    ),
+  );
 
 /**
  * Logs the Cause of a call that failed unexpectedly: a defect, or a failure
@@ -80,7 +93,7 @@ const answerOf = <E>(cause: Cause.Cause<E>): CallableError.ResponseError | undef
 const logUnexpected =
   (message: string) =>
   <E>(cause: Cause.Cause<E>) =>
-    answerOf(cause) !== undefined || Cause.hasInterruptsOnly(cause)
+    Option.isSome(answerOf(cause)) || Cause.hasInterruptsOnly(cause)
       ? Effect.void
       : Effect.logError(message, cause);
 
@@ -92,8 +105,8 @@ const logUnexpected =
  */
 const toHttpsError = (cause: Cause.Cause<unknown>, aborted: boolean) => {
   const answer = answerOf(cause);
-  if (answer !== undefined)
-    return new Https.HttpsError(answer.code, answer.message, answer.details);
+  if (Option.isSome(answer))
+    return new Https.HttpsError(answer.value.code, answer.value.message, answer.value.details);
   if (Cause.hasInterruptsOnly(cause)) {
     return aborted
       ? new Https.HttpsError("cancelled", "CANCELLED")

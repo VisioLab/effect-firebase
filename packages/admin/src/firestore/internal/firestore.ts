@@ -1,4 +1,4 @@
-import { Context, Effect, Result } from "effect";
+import { Array, Context, Effect, Result } from "effect";
 import * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
 import * as Admin from "firebase-admin/firestore";
 import * as App from "../../app/App.ts";
@@ -88,7 +88,7 @@ const queryReadOf = (
 ): Result.Result<Firestore.QueryRead, Firestore.FirestoreError> =>
   Result.map(
     Result.all(
-      query.docs.map((snapshot) =>
+      Array.map(query.docs, (snapshot) =>
         // A document read as one of many is always there.
         Result.map(dataOf(snapshot.ref.path, snapshot.data()), (data) => ({
           path: snapshot.ref.path,
@@ -240,8 +240,8 @@ export const fromDatabase = (
   // the Admin Transaction its `context` offers: the compiler does not check
   // transaction services on assignment, so the AdminTransaction tests do.
   const admin: AdminFirestore.AdminFirestore & Firestore.Firestore = Object.assign(service, {
-    [TypeId]: TypeId as typeof TypeId,
+    [TypeId]: TypeId,
     instance: firestore,
-  });
+  } as const);
   return admin;
 };

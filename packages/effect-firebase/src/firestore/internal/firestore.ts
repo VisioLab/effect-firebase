@@ -1,4 +1,4 @@
-import { Context, Effect, Result, Schema, Stream } from "effect";
+import { Array, Context, Effect, Result, Schema, Stream, String } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as CollectionGroup from "../CollectionGroup.ts";
 import type * as DocumentSnapshot from "../DocumentSnapshot.ts";
@@ -21,7 +21,7 @@ export const TransactionTypeId = "~@visiolab/effect-firebase/firestore/Firestore
 type Source = Collection.CollectionReference<Collection.Any> | CollectionGroup.Any;
 
 /** The last segment of a document's path: its id. */
-const idOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+const idOf = (path: string): string => Array.lastNonEmpty(String.split(path, "/"));
 
 /**
  * What a hook is handed for `source`, and how each document it read is
@@ -76,7 +76,7 @@ const querySnapshotOf = <Extra extends object>(
 > =>
   Result.map(
     Result.all(
-      read.docs.map((doc) =>
+      Array.map(read.docs, (doc) =>
         Result.flatMap(refOf(doc.path), (ref) =>
           Result.map(firestoreValueWalk.checkDocument(ref.path, doc.data), (data) =>
             documentSnapshot.existing(ref, data, doc.extra),

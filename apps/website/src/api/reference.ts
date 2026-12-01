@@ -106,7 +106,8 @@ const parseJsDoc = (raw: string): RawDoc => {
   for (const line of lines) {
     if (line.trimStart().startsWith("```")) fenced = !fenced;
     const tag = fenced ? null : /^@(\w+)\s?(.*)$/.exec(line);
-    if (tag !== null) tags.push({ tag: tag[1]!, lines: [tag[2]!] });
+    // Both groups always take part in a match, as empty strings at least.
+    if (tag !== null) tags.push({ tag: tag[1] ?? "", lines: [tag[2] ?? ""] });
     else (tags.at(-1)?.lines ?? description).push(line);
   }
   return {
@@ -402,11 +403,16 @@ const renderRich = async (source: string): Promise<Rich> => {
   const parts = source.split(/^```(\w*)\n([\s\S]*?)^```$/m);
   const blocks: Array<Rich[number]> = [];
   for (let index = 0; index < parts.length; index += 3) {
-    const html = await renderMarkdown(parts[index]!);
+    const html = await renderMarkdown(parts[index] ?? "");
     if (html !== "") blocks.push({ kind: "html", html });
+    const lang = parts[index + 1];
     const code = parts[index + 2];
     if (code !== undefined)
-      blocks.push({ kind: "code", code: code.trimEnd(), lang: parts[index + 1] || "ts" });
+      blocks.push({
+        kind: "code",
+        code: code.trimEnd(),
+        lang: lang === undefined || lang === "" ? "ts" : lang,
+      });
   }
   return blocks;
 };
@@ -458,7 +464,8 @@ type LinkResolver = (target: string) => string | undefined;
 const resolveLinks = (source: string, resolveLink: LinkResolver) =>
   source.replace(
     /\{@link(?:code|plain)?\s+([^\s|}]+)\s*(?:\|\s*)?([^}]*)\}/g,
-    (_, target, text) => {
+    // Both groups always take part in a match, as empty strings at least.
+    (_: string, target: string, text: string) => {
       const label = text.trim() === "" ? `\`${target}\`` : text.trim();
       const href = resolveLink(target);
       return href === undefined ? label : `[${label}](${href})`;
@@ -467,9 +474,12 @@ const resolveLinks = (source: string, resolveLink: LinkResolver) =>
 
 /** Whether `version` comes after `release`, comparing `major.minor.patch`. */
 const isAfter = (version: string, release: string) => {
-  const [left, right] = [version, release].map((v) => v.split(".").map(Number));
-  const index = left!.findIndex((part, i) => part !== right![i]);
-  return index !== -1 && left![index]! > right![index]!;
+  const right = release.split(".").map(Number);
+  for (const [i, part] of version.split(".").map(Number).entries()) {
+    const other = right[i];
+    if (part !== other) return other !== undefined && part > other;
+  }
+  return false;
 };
 
 const renderDoc = async (doc: RawDoc, resolveLink: LinkResolver, release: string): Promise<Doc> => {
@@ -483,7 +493,7 @@ const renderDoc = async (doc: RawDoc, resolveLink: LinkResolver, release: string
       doc.tags
         .filter(({ tag }) => !metadataTags.has(tag))
         .map(async ({ tag, text }) => ({
-          title: sectionTitles[tag] ?? tag[0]!.toUpperCase() + tag.slice(1),
+          title: sectionTitles[tag] ?? tag.charAt(0).toUpperCase() + tag.slice(1),
           body: await renderRich(resolveLinks(text, resolveLink)),
         })),
     ),
@@ -534,7 +544,9 @@ export const readApiReference = async (): Promise<ReadonlyArray<PackageReference
   // `With.getDoc` names a member of `With`, which has an anchor of its own.
   const anchorOf = (module: RawModule, name: string) => {
     const [owner, member] = splitFirst(name);
-    const found = [...anchors.get(module)!].find(([declaration]) => declaration.name === owner);
+    const found = [...(anchors.get(module) ?? [])].find(
+      ([declaration]) => declaration.name === owner,
+    );
     if (found === undefined) return undefined;
     const [declaration, anchor] = found;
     if (member === undefined) return anchor;
@@ -577,7 +589,7 @@ export const readApiReference = async (): Promise<ReadonlyArray<PackageReference
             const resolveLink = resolverFor(current, module);
             const declarations = await Promise.all(
               module.declarations.map(async (declaration) => {
-                const anchor = anchors.get(module)!.get(declaration)!;
+                const anchor = anchors.get(module)?.get(declaration) ?? declaration.name;
                 return {
                   category: tagText(declaration.doc, "category") ?? "Other",
                   declaration: {
@@ -602,7 +614,7 @@ export const readApiReference = async (): Promise<ReadonlyArray<PackageReference
             const categories = Map.groupBy(declarations, ({ category }) => category);
             return {
               path: module.path,
-              name: module.path.split("/").at(-1)!,
+              name: module.path.slice(module.path.lastIndexOf("/") + 1),
               doc:
                 module.doc === undefined
                   ? undefined

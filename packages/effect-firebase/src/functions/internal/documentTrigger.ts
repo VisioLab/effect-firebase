@@ -1,5 +1,5 @@
 /** @internal */
-import { Context, Effect, Layer, Pipeable } from "effect";
+import { Array, Context, Effect, Layer, Pipeable, pipe } from "effect";
 import type { unhandled } from "effect/Types";
 import type * as Collection from "../../firestore/Collection.ts";
 import type * as DocumentSnapshot from "../../firestore/DocumentSnapshot.ts";
@@ -34,7 +34,8 @@ const Proto = {
 };
 
 /** @internal */
-export const make = (fields: Fields): Fields => Object.assign(Object.create(Proto), fields);
+export const make = (fields: Fields): Fields =>
+  Object.assign(Object.create(Proto) as typeof Proto, fields);
 
 /** @internal */
 export const isDocumentTrigger = (u: unknown): u is Fields =>
@@ -94,7 +95,11 @@ export const serve = (group: FirebaseFunction.Group | undefined, trigger: Fields
  * @internal
  */
 export const documentPattern = (collection: Collection.Any): string =>
-  collection.path.map((segment, i) => `${segment}/{id${i}}`).join("/");
+  pipe(
+    collection.path,
+    Array.map((segment, i) => `${segment}/{id${i}}`),
+    Array.join("/"),
+  );
 
 /** @internal */
 export const deployment = (group: FirebaseFunction.Group | undefined, trigger: Fields) => ({

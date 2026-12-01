@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { DateTime, Effect, Fiber, Layer, Option, Schema } from "effect";
+import { Array, DateTime, Effect, Fiber, Layer, Option, Schema } from "effect";
 import { Firestore } from "@visiolab/effect-firebase/firestore/Firestore";
 import {
   Collection,
@@ -443,7 +443,7 @@ describe("ClientFirestore, Snapshot Metadata", () => {
       yield* firestore.setDoc(Posts.doc(hello), { title: "Hello", views: 1 });
       const online = yield* firestore.getDocs(Posts.collection());
       expect(online.metadata).toEqual({ fromCache: false, hasPendingWrites: false });
-      expect(online.docs.map((doc) => doc.metadata)).toEqual([
+      expect(Array.map(online.docs, (doc) => doc.metadata)).toEqual([
         { fromCache: false, hasPendingWrites: false },
       ]);
 
@@ -453,7 +453,7 @@ describe("ClientFirestore, Snapshot Metadata", () => {
       );
 
       expect(cached.metadata).toEqual({ fromCache: true, hasPendingWrites: false });
-      expect(cached.docs.map((doc) => [doc.id, doc.metadata])).toEqual([
+      expect(Array.map(cached.docs, (doc) => [doc.id, doc.metadata])).toEqual([
         [hello, { fromCache: true, hasPendingWrites: false }],
       ]);
       expect(empty.docs).toEqual([]);
