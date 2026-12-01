@@ -35,7 +35,7 @@ export const serve = <S, R>(
 ): Effect.Effect<S, never, R> =>
   // `Functions.make` and `Functions.group` checked that `live` provides what
   // `api` requires, so the requirements are relabelled as `R`.
-  // TODO: thread each member's requirements through `Functions.group` so this
-  // relabelling, and its suppression, can go.
+  // TODO(#294): thread each member's requirements through `Functions.group` so
+  // this relabelling, and its suppression, can go.
   // @effect-diagnostics-next-line anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off
   call(group, fn, api) as Effect.Effect<S, never, R>;
