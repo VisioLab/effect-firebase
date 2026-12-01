@@ -129,13 +129,45 @@ describe("equality", () => {
   });
 });
 
+describe("formatIso", () => {
+  it("prints the instant in UTC with all nine fractional digits", () => {
+    expect(Timestamp.formatIso(Timestamp.makeUnsafe(1_700_000_000, 123_456_789))).toBe(
+      "2023-11-14T22:13:20.123456789Z",
+    );
+  });
+
+  it("keeps the leading zeros of the nanoseconds", () => {
+    expect(Timestamp.formatIso(Timestamp.makeUnsafe(0, 5))).toBe("1970-01-01T00:00:00.000000005Z");
+  });
+
+  it("prints an instant before the epoch", () => {
+    expect(Timestamp.formatIso(Timestamp.makeUnsafe(-1, 999_999_999))).toBe(
+      "1969-12-31T23:59:59.999999999Z",
+    );
+  });
+
+  it("prints the ends of the range Firestore addresses", () => {
+    expect(Timestamp.formatIso(Timestamp.makeUnsafe(-62_135_596_800, 0))).toBe(
+      "0001-01-01T00:00:00.000000000Z",
+    );
+    expect(Timestamp.formatIso(Timestamp.makeUnsafe(253_402_300_799, 999_999_999))).toBe(
+      "9999-12-31T23:59:59.999999999Z",
+    );
+  });
+});
+
 describe("inspection", () => {
-  it("prints the fields it holds", () => {
+  it("prints the instant at full precision", () => {
+    expect(String(Timestamp.makeUnsafe(1_700_000_000, 123_456_789))).toBe(
+      "Timestamp(2023-11-14T22:13:20.123456789Z)",
+    );
+  });
+
+  it("keeps the fields it holds as JSON", () => {
     expect(Timestamp.makeUnsafe(1, 2).toJSON()).toEqual({
       _id: "Timestamp",
       seconds: 1,
       nanoseconds: 2,
     });
-    expect(Timestamp.makeUnsafe(1, 2).toString()).toContain("Timestamp");
   });
 });

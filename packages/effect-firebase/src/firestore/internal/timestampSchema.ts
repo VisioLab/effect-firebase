@@ -31,6 +31,7 @@ export const Timestamp: FirestoreSchema.Timestamp = Schema.declare<Timestamp_.Ti
   {
     representation: { id: "@visiolab/effect-firebase/firestore/Timestamp", payload: null },
     expected: "a Firestore Timestamp",
+    toFormatter: () => timestamp.formatIso,
     toEquivalence: () => Equal.equals,
     toCodecFirestore: () => undefined,
     toCodecJson: () =>

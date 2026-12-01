@@ -794,3 +794,24 @@ describe("a model as JSON", () => {
     }),
   );
 });
+
+describe("toFormatter", () => {
+  it("prints a timestamp, a geopoint and a document path readably", () => {
+    const format = Schema.toFormatter(
+      Schema.Struct({
+        at: FirestoreSchema.Timestamp,
+        where: FirestoreSchema.GeoPoint,
+        path: FirestoreSchema.DocumentPath,
+      }),
+    );
+    expect(
+      format({
+        at: Timestamp.makeUnsafe(1_700_000_000, 123_456_789),
+        where: GeoPoint.makeUnsafe(52.52, 13.405),
+        path: DocumentPath.makeUnsafe("users/alice"),
+      }),
+    ).toBe(
+      '{ "at": 2023-11-14T22:13:20.123456789Z, "where": (52.52, 13.405), "path": users/alice }',
+    );
+  });
+});
