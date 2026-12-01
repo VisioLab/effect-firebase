@@ -41,7 +41,7 @@
  * @stability unstable
  * @since 0.2.0
  */
-import type { Inspectable } from "effect";
+import type { Equal, Inspectable } from "effect";
 import * as patch from "./internal/patch.ts";
 
 const ReplaceTypeId = patch.ReplaceTypeId;
@@ -55,11 +55,13 @@ const ReplaceTypeId = patch.ReplaceTypeId;
  * only tells the update how to write the struct, and is the plain map by the
  * time the update is encoded.
  *
+ * Two `Replace`s are equal when their values are `Equal`.
+ *
  * @stability unstable
  * @category models
  * @since 0.2.0
  */
-export interface Replace<A> extends Inspectable.Inspectable {
+export interface Replace<A> extends Equal.Equal, Inspectable.Inspectable {
   readonly [ReplaceTypeId]: typeof ReplaceTypeId;
   /** What the struct holds once the update lands. */
   readonly value: A;

@@ -1,4 +1,4 @@
-import { Inspectable, Predicate } from "effect";
+import { Equal, Hash, Inspectable, Predicate } from "effect";
 import type * as Patch from "../Patch.ts";
 
 /** @internal */
@@ -9,6 +9,12 @@ const ReplaceProto: Omit<Patch.Replace<unknown>, "value"> = {
   [ReplaceTypeId]: ReplaceTypeId,
   toJSON(this: Patch.Replace<unknown>) {
     return { _id: "Replace", value: Inspectable.toJson(this.value) };
+  },
+  [Equal.symbol](this: Patch.Replace<unknown>, that: unknown): boolean {
+    return isReplace(that) && Equal.equals(this.value, that.value);
+  },
+  [Hash.symbol](this: Patch.Replace<unknown>): number {
+    return Hash.combine(Hash.string(ReplaceTypeId), Hash.hash(this.value));
   },
 };
 
