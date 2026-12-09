@@ -293,3 +293,17 @@ describe("inspection", () => {
     });
   });
 });
+
+describe("pipe", () => {
+  it("pipes the timestamp through the functions, as the standalone pipe does", () => {
+    const range = {
+      minimum: Timestamp.makeUnsafe(1_700_000_000, 0),
+      maximum: Timestamp.makeUnsafe(1_800_000_000, 0),
+    };
+    const ceiling = Timestamp.makeUnsafe(1_750_000_000, 0);
+    const timestamp = Timestamp.makeUnsafe(1_900_000_000, 0);
+    const piped = timestamp.pipe(Timestamp.clamp(range), Timestamp.min(ceiling));
+    expect(piped).toBe(pipe(timestamp, Timestamp.clamp(range), Timestamp.min(ceiling)));
+    expect(piped).toBe(ceiling);
+  });
+});

@@ -5,6 +5,7 @@ import {
   Inspectable,
   Option,
   Order as order,
+  Pipeable,
   Predicate,
 } from "effect";
 import type * as GeoPoint from "../GeoPoint.ts";
@@ -59,6 +60,9 @@ export const Order: order.Order<GeoPoint.GeoPoint> = order.make((self, that) =>
 const Proto: Omit<GeoPoint.GeoPoint, "latitude" | "longitude"> = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
+  pipe() {
+    return Pipeable.pipeArguments(this, arguments);
+  },
   toJSON(this: GeoPoint.GeoPoint) {
     return { _id: "GeoPoint", latitude: this.latitude, longitude: this.longitude };
   },

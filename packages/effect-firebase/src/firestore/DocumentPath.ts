@@ -21,6 +21,7 @@ import type {
   Inspectable,
   Option,
   Order as order,
+  Pipeable,
 } from "effect";
 import * as documentPath from "./internal/documentPath.ts";
 
@@ -50,7 +51,7 @@ const TypeId = documentPath.TypeId;
  * @category models
  * @since 0.2.0
  */
-export interface DocumentPath extends Equal.Equal, Inspectable.Inspectable {
+export interface DocumentPath extends Equal.Equal, Inspectable.Inspectable, Pipeable.Pipeable {
   readonly [TypeId]: typeof TypeId;
   /** The path of the document, from the root of the database. */
   readonly path: string;

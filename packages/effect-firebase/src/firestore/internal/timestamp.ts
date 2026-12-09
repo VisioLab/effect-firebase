@@ -7,6 +7,7 @@ import {
   Inspectable,
   Option,
   Order as order,
+  Pipeable,
   Predicate,
   String as String_,
 } from "effect";
@@ -58,6 +59,9 @@ export const Equivalence: equivalence.Equivalence<Timestamp.Timestamp> = (self, 
 const Proto: Omit<Timestamp.Timestamp, "seconds" | "nanoseconds"> = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
+  pipe() {
+    return Pipeable.pipeArguments(this, arguments);
+  },
   toJSON(this: Timestamp.Timestamp) {
     return { _id: "Timestamp", seconds: this.seconds, nanoseconds: this.nanoseconds };
   },
