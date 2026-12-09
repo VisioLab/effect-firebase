@@ -7,6 +7,7 @@ import {
   Option,
   Order as order,
   pipe,
+  Pipeable,
   Predicate,
   String,
 } from "effect";
@@ -83,6 +84,9 @@ export const Order: order.Order<DocumentPath.DocumentPath> = order.mapInput(
 const Proto: Omit<DocumentPath.DocumentPath, "path"> = {
   ...Inspectable.BaseProto,
   [TypeId]: TypeId,
+  pipe() {
+    return Pipeable.pipeArguments(this, arguments);
+  },
   toJSON(this: DocumentPath.DocumentPath) {
     return { _id: "DocumentPath", path: this.path };
   },

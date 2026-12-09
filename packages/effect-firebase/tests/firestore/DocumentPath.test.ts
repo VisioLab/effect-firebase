@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Arbitrary, Array, Equal, Hash, Option, Schema } from "effect";
+import { Arbitrary, Array, Equal, Hash, Option, Order, pipe, Schema } from "effect";
 import * as DocumentPath from "../../src/firestore/DocumentPath.ts";
 import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import { comparisonLaws } from "./laws.ts";
@@ -112,5 +112,15 @@ describe("inspection", () => {
       _id: "DocumentPath",
       path: "users/alice",
     });
+  });
+});
+
+describe("pipe", () => {
+  it("pipes the path through the functions, as the standalone pipe does", () => {
+    const path = DocumentPath.makeUnsafe("users/carol");
+    const min = Order.min(DocumentPath.Order)(DocumentPath.makeUnsafe("users/bob"));
+    const max = Order.max(DocumentPath.Order)(DocumentPath.makeUnsafe("users/alice"));
+    expect(path.pipe(min, max)).toBe(pipe(path, min, max));
+    expect(path.pipe(min, max).path).toBe("users/bob");
   });
 });

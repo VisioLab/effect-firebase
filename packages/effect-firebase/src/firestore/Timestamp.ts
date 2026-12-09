@@ -22,6 +22,7 @@ import type {
   Inspectable,
   Option,
   Order as order,
+  Pipeable,
 } from "effect";
 import * as timestamp from "./internal/timestamp.ts";
 
@@ -50,7 +51,7 @@ const TypeId = timestamp.TypeId;
  * @category models
  * @since 0.2.0
  */
-export interface Timestamp extends Equal.Equal, Inspectable.Inspectable {
+export interface Timestamp extends Equal.Equal, Inspectable.Inspectable, Pipeable.Pipeable {
   readonly [TypeId]: typeof TypeId;
   /** Seconds since the Unix epoch, negative before it. */
   readonly seconds: number;
@@ -376,14 +377,13 @@ export const Equivalence: equivalence.Equivalence<Timestamp> = timestamp.Equival
  *
  * @example Comparing two instants in one millisecond
  * ```ts
- * import { pipe } from "effect";
  * import { Timestamp } from "@visiolab/effect-firebase/firestore";
  *
  * const first = Timestamp.makeUnsafe(1_700_000_000, 1);
  * const second = Timestamp.makeUnsafe(1_700_000_000, 2);
  *
  * Timestamp.isLessThan(first, second); // true
- * pipe(second, Timestamp.isLessThan(first)); // false
+ * second.pipe(Timestamp.isLessThan(first)); // false
  * ```
  *
  * @see {@link isGreaterThan} for the opposite check
@@ -441,14 +441,13 @@ export const isLessThanOrEqualTo: {
  *
  * @example Comparing two instants in one millisecond
  * ```ts
- * import { pipe } from "effect";
  * import { Timestamp } from "@visiolab/effect-firebase/firestore";
  *
  * const first = Timestamp.makeUnsafe(1_700_000_000, 1);
  * const second = Timestamp.makeUnsafe(1_700_000_000, 2);
  *
  * Timestamp.isGreaterThan(second, first); // true
- * pipe(first, Timestamp.isGreaterThan(second)); // false
+ * first.pipe(Timestamp.isGreaterThan(second)); // false
  * ```
  *
  * @see {@link isLessThan} for the opposite check
@@ -510,7 +509,6 @@ export const isGreaterThanOrEqualTo: {
  *
  * @example Checking that an instant falls in a range
  * ```ts
- * import { pipe } from "effect";
  * import { Timestamp } from "@visiolab/effect-firebase/firestore";
  *
  * const range = {
@@ -519,7 +517,7 @@ export const isGreaterThanOrEqualTo: {
  * };
  *
  * Timestamp.between(Timestamp.makeUnsafe(1_700_000_000, 0), range); // true
- * pipe(Timestamp.makeUnsafe(1_900_000_000, 0), Timestamp.between(range)); // false
+ * Timestamp.makeUnsafe(1_900_000_000, 0).pipe(Timestamp.between(range)); // false
  * ```
  *
  * @see {@link clamp} for bounding an instant to the range
@@ -632,7 +630,8 @@ export const max: {
  *   maximum: Timestamp.makeUnsafe(1_800_000_000, 0),
  * };
  *
- * const bounded = Timestamp.clamp(Timestamp.makeUnsafe(1_900_000_000, 0), range); // range.maximum
+ * Timestamp.clamp(Timestamp.makeUnsafe(1_600_000_000, 0), range); // range.minimum
+ * Timestamp.makeUnsafe(1_900_000_000, 0).pipe(Timestamp.clamp(range)); // range.maximum
  * ```
  *
  * @see {@link between} for checking whether an instant is in the range

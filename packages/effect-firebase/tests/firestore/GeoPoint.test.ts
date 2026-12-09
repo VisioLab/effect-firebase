@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Arbitrary, Array, Equal, Hash, HashSet, Option, Schema } from "effect";
+import { Arbitrary, Array, Equal, Hash, HashSet, Option, Order, pipe, Schema } from "effect";
 import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import * as GeoPoint from "../../src/firestore/GeoPoint.ts";
 import { comparisonLaws } from "./laws.ts";
@@ -151,5 +151,17 @@ describe("inspection", () => {
       latitude: 1,
       longitude: 2,
     });
+  });
+});
+
+describe("pipe", () => {
+  it("pipes the point through the functions, as the standalone pipe does", () => {
+    const range = { minimum: GeoPoint.makeUnsafe(0, 0), maximum: GeoPoint.makeUnsafe(10, 10) };
+    const floor = GeoPoint.makeUnsafe(5, 0);
+    const point = GeoPoint.makeUnsafe(20, 0);
+    const clamp = Order.clamp(GeoPoint.Order)(range);
+    const max = Order.max(GeoPoint.Order)(floor);
+    expect(point.pipe(clamp, max)).toBe(pipe(point, clamp, max));
+    expect(point.pipe(clamp, max)).toBe(range.maximum);
   });
 });

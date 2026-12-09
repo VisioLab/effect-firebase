@@ -17,6 +17,7 @@ import type {
   Inspectable,
   Option,
   Order as order,
+  Pipeable,
 } from "effect";
 import * as geoPoint from "./internal/geoPoint.ts";
 
@@ -42,7 +43,7 @@ const TypeId = geoPoint.TypeId;
  * @category models
  * @since 0.2.0
  */
-export interface GeoPoint extends Equal.Equal, Inspectable.Inspectable {
+export interface GeoPoint extends Equal.Equal, Inspectable.Inspectable, Pipeable.Pipeable {
   readonly [TypeId]: typeof TypeId;
   /** Degrees north of the equator, between -90 and 90. */
   readonly latitude: number;
