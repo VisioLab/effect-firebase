@@ -16,7 +16,6 @@ const Users = Collection.make("users", User);
 const alice = DocumentSnapshot.existing(Users.doc(Users.id.make("alice")), { name: "Alice" });
 const bob = DocumentSnapshot.existing(Users.doc(Users.id.make("bob")), { name: "Bob" });
 
-/** What an SDK might know about each document it read. */
 interface Metadata {
   readonly fromCache: boolean;
 }

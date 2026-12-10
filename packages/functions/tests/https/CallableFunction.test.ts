@@ -16,7 +16,6 @@ const parts = String.split(process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:
 const host = pipe(parts, Array.initNonEmpty, Array.join(":"));
 const port = Array.lastNonEmpty(parts);
 
-/** The client SDK's Functions, pointed at the emulator, outside any Effect API of ours. */
 const functions = Effect.acquireRelease(
   Effect.sync(() => {
     const app = initializeApp(
@@ -105,8 +104,6 @@ describe("CallableFunction", () => {
     () =>
       Effect.gen(function* () {
         const flaky = httpsCallable(yield* functions, "flaky");
-        // A warm instance from an earlier run has built the Layer already, so
-        // the failed first build shows only in the count it answers with.
         const first = yield* Effect.result(Effect.tryPromise(() => flaky()));
         if (first._tag === "Failure") {
           expect(first.failure.cause).toMatchObject({
@@ -132,7 +129,6 @@ describe("CallableFunction", () => {
         }),
       ),
     );
-    // What firebase-tools reads from each export to discover it.
     expect(ping.__endpoint.callableTrigger).toBeDefined();
     expect(builds).toBe(0);
   });

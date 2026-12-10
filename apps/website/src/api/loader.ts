@@ -1,11 +1,3 @@
-/**
- * The content loader behind the `api` collection: an entry per package and
- * one per module, read from the packages' declarations.
- *
- * In `astro dev` it watches the packages' sources and READMEs, and reads the
- * reference again when one changes, so an edited JSDoc shows up on the page
- * without restarting the server.
- */
 import type { Loader } from "astro/loaders";
 import { resolve, sep } from "node:path";
 import { packageRoot, packages } from "./packages.ts";
@@ -47,7 +39,6 @@ export const apiReferenceLoader = (): Loader => ({
       const ids = new Set(entries.map(([id]) => id));
       for (const [id, entry] of entries) {
         const data = entry as unknown as Record<string, unknown>;
-        // An unchanged digest leaves the entry, and the page built from it, alone.
         store.set({ id, data, digest: context.generateDigest(data) });
       }
       for (const id of store.keys()) if (!ids.has(id)) store.delete(id);
@@ -59,8 +50,6 @@ export const apiReferenceLoader = (): Loader => ({
 
     const roots = packages.map(({ dir }) => packageRoot(dir));
     watcher.add(roots.flatMap((root) => [resolve(root, "src"), resolve(root, "README.md")]));
-    // Saving several files at once triggers one read, and a read never
-    // overlaps the one before it.
     let pending: ReturnType<typeof setTimeout> | undefined;
     let running = Promise.resolve();
     const onChange = (file: string) => {

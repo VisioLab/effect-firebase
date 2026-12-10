@@ -19,7 +19,6 @@ export const latitudeRange = { minimum: -90, maximum: 90 } as const;
 /** @internal */
 export const longitudeRange = { minimum: -180, maximum: 180 } as const;
 
-/** Kept apart from the guards below, which narrow a `number` to `never`. */
 const inLatitudeRange = (n: number): boolean =>
   Number.isFinite(n) && n >= latitudeRange.minimum && n <= latitudeRange.maximum;
 
@@ -37,20 +36,11 @@ export const isGeoPoint = (u: unknown): u is GeoPoint.GeoPoint =>
   inLatitudeRange(u.latitude) &&
   inLongitudeRange(u.longitude);
 
-/**
- * The same latitude and longitude. `===` counts `-0` as `0`, which
- * `Hash.number` hashes alike.
- *
- * @internal
- */
+/** @internal */
 export const Equivalence: equivalence.Equivalence<GeoPoint.GeoPoint> = (self, that) =>
   self.latitude === that.latitude && self.longitude === that.longitude;
 
-/**
- * Firestore Order: latitude, then longitude.
- *
- * @internal
- */
+/** @internal */
 export const Order: order.Order<GeoPoint.GeoPoint> = order.make((self, that) =>
   self.latitude === that.latitude
     ? order.Number(self.longitude, that.longitude)
@@ -77,11 +67,7 @@ const Proto: Omit<GeoPoint.GeoPoint, "latitude" | "longitude"> = {
   },
 };
 
-/**
- * Builds the value without checking the coordinates, for ones already checked.
- *
- * @internal
- */
+/** @internal */
 export const makeUnchecked = (latitude: number, longitude: number): GeoPoint.GeoPoint =>
   Object.assign(Object.create(Proto) as typeof Proto, { latitude, longitude });
 

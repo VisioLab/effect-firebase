@@ -54,7 +54,6 @@ import { Firestore } from "@visiolab/effect-firebase/firestore";
 import type { Firestore as SdkFirestore, FirestoreLocalCache } from "firebase/firestore";
 import type * as App from "../app/App.ts";
 import type * as ClientDocumentSnapshot from "./ClientDocumentSnapshot.ts";
-// Only {@link ClientFirestore}'s documentation links to it.
 // oxlint-disable-next-line no-unused-vars
 import type * as ClientQuerySnapshot from "./ClientQuerySnapshot.ts";
 import * as internalFirestore from "./internal/firestore.ts";
@@ -365,7 +364,6 @@ export const make: (
   return internalFirestore.fromDatabase(firestore);
 });
 
-/** The one service, under both its own tag and the portable one. */
 const both = (service: ClientFirestore & Firestore.Firestore) =>
   Context.make(ClientFirestore, service).pipe(Context.add(Firestore.Firestore, service));
 

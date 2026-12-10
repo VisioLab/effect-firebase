@@ -82,7 +82,6 @@ describe("FunctionGroup middleware", () => {
   });
 });
 
-// A Function of a kind other than Callable, standing in for a Document Trigger.
 const OnSignUp = { kind: "Other", name: "onSignUp" } as const;
 
 class Mixed extends FunctionGroup.make("mixed").add(CreateUser, OnSignUp) {}

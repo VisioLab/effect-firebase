@@ -8,9 +8,7 @@ import {
 import type { Firestore } from "@visiolab/effect-firebase/firestore";
 import * as Client from "firebase/firestore";
 
-/** How the client SDK writes each kind of Firestore Value into `firestore`. */
 const writer = (firestore: Client.Firestore): FirestoreValue.Writer => ({
-  // The client SDK refuses a raw `Uint8Array`, as a custom object.
   bytes: (bytes) => Client.Bytes.fromUint8Array(bytes),
   timestamp: (ts) => new Client.Timestamp(ts.seconds, ts.nanoseconds),
   geoPoint: (point) => new Client.GeoPoint(point.latitude, point.longitude),
@@ -28,11 +26,6 @@ export const toClient = (
   firestore: Client.Firestore,
 ): unknown => FirestoreValue.toSdk(value, writer(firestore));
 
-/**
- * How the client SDK's own values read back as Firestore Values. Its
- * sentinels are not read back: a read never hands one back, and the names it
- * keeps them by are internal to it.
- */
 const reader: FirestoreValue.Reader = (u) => {
   if (u instanceof Client.Timestamp) return Timestamp.makeUnsafe(u.seconds, u.nanoseconds);
   if (u instanceof Client.GeoPoint) return GeoPoint.makeUnsafe(u.latitude, u.longitude);
@@ -47,12 +40,7 @@ export const fromClient = (
 ): Result.Result<FirestoreValue.FirestoreValue, Firestore.FirestoreError> =>
   FirestoreValue.fromSdk(value, reader);
 
-/**
- * What the client SDK read for the document at `path`, as Firestore Values,
- * or `undefined` for a document that is not there.
- *
- * @internal
- */
+/** @internal */
 export const readDocument = (
   path: string,
   data: Client.DocumentData | undefined,

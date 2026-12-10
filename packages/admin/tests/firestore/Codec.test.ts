@@ -20,7 +20,6 @@ const layer = AdminFirestore.layer().pipe(
   Layer.provideMerge(App.layer({ projectId }, "firestore-codec")),
 );
 
-// A model of plain Effect schemas: nothing in it names how Firestore stores it.
 class Event extends FirestoreModel.Class<Event>("Event")({
   title: Schema.String,
   at: Schema.DateTimeUtc,
@@ -40,8 +39,6 @@ const event = {
   note: Option.some("on time"),
 };
 
-// Cleared before each test rather than after, so a failed test leaves its
-// documents behind to look at.
 const fresh = clear(projectId).pipe(Effect.andThen(AdminFirestore.AdminFirestore));
 
 describe("A plain model, against the emulator", () => {
@@ -78,7 +75,6 @@ describe("A plain model, against the emulator", () => {
       expect(error.message).toContain('"embedding"');
       expect(error.message).toContain("VectorValue");
 
-      // Reading the whole collection, or listening, fails the same way.
       const all = yield* Effect.flip(firestore.getDocs(Events.collection()));
       expect(all.message).toContain('"embedding"');
       const streamed = yield* Effect.flip(Stream.runHead(firestore.streamDoc(Events.doc(launch))));
@@ -91,7 +87,6 @@ class Widget {
   readonly name = "widget";
 }
 
-// `Schema.Any` is no way past the codec: what it holds must be a Firestore Value.
 class Loose extends FirestoreModel.Class<Loose>("Loose")({ extra: Schema.Any }) {}
 const Looses = Collection.make("loose", Loose);
 const looseDoc = Looses.doc(Looses.id.make("one"));
@@ -117,7 +112,6 @@ class Member extends FirestoreModel.Class<Member>("Member")({ name: Schema.Strin
 const Members = Collection.make("members", Member);
 const ada = Members.doc(Members.id.make("ada"));
 
-// The portable types Effect has no schema for, plus timestamps held either way.
 class Venue extends FirestoreModel.Class<Venue>("Venue")({
   openedAt: FirestoreSchema.Timestamp,
   where: FirestoreSchema.GeoPoint,
@@ -130,7 +124,6 @@ const Venues = Collection.make("venues", Venue);
 const hall = Venues.doc(Venues.id.make("hall"));
 
 const venue = {
-  // Firestore keeps a timestamp to the microsecond.
   openedAt: Timestamp.makeUnsafe(1_700_000_000, 123_456_000),
   where: GeoPoint.makeUnsafe(52.52, 13.405),
   owner: ada,
@@ -161,7 +154,6 @@ describe("FirestoreSchema values, against the emulator", () => {
   );
 });
 
-// Every sentinel, with plain Effect schemas for what each field reads as.
 class Tally extends FirestoreModel.Class<Tally>("Tally")({
   title: Schema.String,
   updatedAt: FirestoreModel.Timestamp(Schema.DateTimeUtc),
@@ -191,7 +183,6 @@ const tally = {
 };
 
 describe("sentinels, against the emulator", () => {
-  // That a union and a removal match by value is in the conformance suite.
   it.effect("store the elements an array union adds as the Admin SDK's own timestamps", () =>
     Effect.gen(function* () {
       const firestore = yield* fresh;

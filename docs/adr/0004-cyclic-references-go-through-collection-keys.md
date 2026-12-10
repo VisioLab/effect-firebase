@@ -4,6 +4,8 @@ A model cannot hold a `FirestoreSchema.DocumentReference` into a collection buil
 
 Acyclic fields keep `FirestoreSchema.DocumentReference(Users)` with no annotation.
 
+Resolving the key directly inside `Schema.declare<...>` in `FirestoreSchema.ts` is circular again for a cyclic model, so the resolved type goes through one more interface, `ResolvedReference`. For a collection it is identical to `DocumentReference.DocumentReference<C>`.
+
 ## Considered Options
 
 - **A type alias spelling out every level** (`Collection.Collection<readonly [readonly ["users", typeof User], readonly ["posts", typeof Post]]>`). It works today without library changes, but it copies the whole chain of paths and models by hand at every referenced collection.

@@ -16,10 +16,8 @@ const readLines = <A>(path: string): ReadonlyArray<A> =>
       )
     : [];
 
-/** A Cloud Logging entry the functions wrote, with the console method that wrote it. */
 type Entry = Record<string, unknown> & { readonly method: "log" | "error" };
 
-/** The Cloud Logging entries the functions wrote. Other console output is skipped. */
 const readEntries = () =>
   pipe(
     readLines<{ readonly method: "log" | "error"; readonly line: string }>(consoleLog),
@@ -35,15 +33,10 @@ const readEntries = () =>
     }),
   );
 
-/** The caller's address, as Google's front end forwards it. */
 const callerAddress = "203.0.113.7";
 
 const randomTraceId = () => pipe(crypto.randomUUID(), String.replaceAll("-", ""));
 
-/**
- * Calls the Callable Function `deployedName` with `data`, under the trace
- * `traceId`, the way the platform sends it, and returns the HTTP status.
- */
 const call = (deployedName: string, traceId: string, data: unknown = null) =>
   Effect.promise(async () => {
     const response = await fetch(`http://${emulatorHost}/${project}/us-central1/${deployedName}`, {
@@ -51,7 +44,6 @@ const call = (deployedName: string, traceId: string, data: unknown = null) =>
       headers: {
         "Content-Type": "application/json",
         "X-Cloud-Trace-Context": `${traceId}/1;o=1`,
-        // Google's front end sends the caller's address; the emulator doesn't.
         "X-Forwarded-For": callerAddress,
       },
       body: JSON.stringify({ data }),
@@ -131,7 +123,6 @@ describe("CallableFunction logging", () => {
           ["Audit", "INFO"],
           ["Rejected", "WARNING"],
         ]);
-        // This call's own HTTP request reaches the middleware, inside the call's span.
         expect(entries[0]?.["traceHeader"]).toBe(`${traceId}/1;o=1`);
         expect(entries[0]?.["remoteAddress"]).toBe(callerAddress);
         for (const entry of entries) {

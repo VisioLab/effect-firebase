@@ -4,8 +4,6 @@ import * as Admin from "firebase-admin/app";
 import * as App from "../../src/app/App.ts";
 import * as Auth from "../../src/auth/Auth.ts";
 
-// A named app keeps each run independent of whatever the default app is, and of
-// the apps the other suites register.
 const layer = Auth.layer.pipe(Layer.provide(App.layer({ projectId: "demo-auth" }, "auth")));
 
 describe("Auth", () => {
@@ -21,7 +19,6 @@ describe("Auth", () => {
     Effect.gen(function* () {
       const auth = yield* Auth.Auth;
 
-      // The SDK rejects an empty uid before it goes anywhere near the network.
       const error = yield* Effect.flip(auth.getUser(""));
 
       expect(error._tag).toBe("AuthError");
@@ -51,8 +48,6 @@ describe("Auth", () => {
       const deleted = Admin.initializeApp({ projectId: "demo-deleted" }, "deleted");
       yield* Effect.promise(() => Admin.deleteApp(deleted));
 
-      // Reaching for Auth on a dead app is a wiring mistake, so it stays out of
-      // the error channel that `AuthError` reserves for failed calls.
       const defect = yield* Effect.provide(
         Auth.Auth,
         Auth.layer.pipe(Layer.provide(Layer.succeed(App.App, deleted))),

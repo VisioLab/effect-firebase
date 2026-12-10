@@ -44,28 +44,13 @@ const Proto = {
 export const make = (fields: Fields): Fields =>
   Object.assign(Object.create(Proto) as typeof Proto, fields);
 
-/**
- * A handler as it sits in the context: the services it was built with are
- * already provided, so it needs only those of the call. It fails with the
- * Callable's declared errors, which the chain doesn't know the types of.
- *
- * @internal
- */
+/** @internal */
 export type HandlerService = (payload: unknown) => Effect.Effect<unknown, Types.unhandled>;
 
-/**
- * What `toLayer` takes, with the types its signature has already checked
- * erased.
- *
- * @internal
- */
+/** @internal */
 export type HandlerInput = HandlerService | Effect.Effect<HandlerService>;
 
-/**
- * The key of the handler of the Callable `name` in `group`, or in no group.
- *
- * @internal
- */
+/** @internal */
 export const handlerKey = (group: string | undefined, name: string) =>
   FirebaseFunction.handlerKey<HandlerService>(group, name);
 /** @internal */
@@ -74,7 +59,6 @@ export const toLayer = (group: string | undefined, name: string, handler: Handle
     handlerKey(group, name),
     Effect.gen(function* () {
       const run = Effect.isEffect(handler) ? yield* handler : handler;
-      // The services the Layer was built with, under those of the call.
       const built = yield* Effect.context<never>();
       return (payload: unknown) =>
         Effect.updateContext(run(payload), (call: Context.Context<never>) =>
@@ -83,32 +67,17 @@ export const toLayer = (group: string | undefined, name: string, handler: Handle
     }),
   );
 
-/**
- * Schemas with their services erased: a Callable's codecs need none that the
- * types track, and `Schema.Top` leaves them `unknown`.
- */
 const codec = (schema: Schema.Top) => Schema.toCodecJson(schema as Schema.Codec<unknown>);
 
 /** @internal */
 export const getErrorCode = (schema: Schema.Top): CallableError.ErrorCode =>
   Schema.resolveAnnotations(schema)?.callableErrorCode ?? "internal";
 
-/**
- * The name `callable` is deployed under: its own in no group, or
- * `<group>-<name>` in `group`. The server exports it under this name, and the
- * client calls it.
- *
- * @internal
- */
+/** @internal */
 export const deployedName: (group: FirebaseFunction.Group | undefined, callable: Fields) => string =
   FirebaseFunction.deployedName;
 
-/**
- * The attributes of the server's and the client's span of a call to
- * `callable` in `group`, or in no group.
- *
- * @internal
- */
+/** @internal */
 export const spanAttributes = (
   group: FirebaseFunction.Group | undefined,
   callable: Fields,
@@ -119,12 +88,7 @@ export const spanAttributes = (
   "faas.name": deployedName(group, callable),
 });
 
-/**
- * The schemas of every error a call to `callable` can be answered with: its
- * declared errors, then those of its middleware.
- *
- * @internal
- */
+/** @internal */
 export const errorSchemas = (callable: Fields): ReadonlyArray<Schema.Top> =>
   pipe(
     Array.fromIterable(callable.middlewares),
@@ -132,11 +96,6 @@ export const errorSchemas = (callable: Fields): ReadonlyArray<Schema.Top> =>
     Array.prependAll(callable.error),
   );
 
-/**
- * Turns a failure of the call into the answer that carries it: the code of
- * the error schema it matches, a readable message, and the encoded error. A
- * failure no schema matches, or one that doesn't encode, is a defect.
- */
 const encodeFailure = (schemas: ReadonlyArray<Schema.Top>, error: unknown) =>
   Effect.gen(function* () {
     for (const schema of schemas) {
@@ -155,30 +114,15 @@ const encodeFailure = (schemas: ReadonlyArray<Schema.Top>, error: unknown) =>
     return yield* Effect.die(error);
   });
 
-/**
- * The failure of a raw Payload that doesn't decode, as it leaves the chain.
- * Middleware sees it like any other failure.
- */
 class PayloadDecodeError extends Data.TaggedError("PayloadDecodeError")<{
   readonly cause: Schema.SchemaError;
 }> {}
 
-/**
- * The middleware chain of `callable` in `group`, or in no group, around the
- * Payload's decoding and the handler. `serve`, which `Functions` runs,
- * and `handler` both run this one chain.
- *
- * The middleware implementations are read from the context once. The context
- * the chain was read in sits under that of each call, and the call's request
- * on top of both.
- *
- * @internal
- */
+/** @internal */
 export const chain = (group: FirebaseFunction.Group | undefined, callable: Fields) =>
   Effect.gen(function* () {
     const handler = yield* Effect.service(handlerKey(group?.identifier, callable.name));
     const context = yield* Effect.context<never>();
-    // Innermost first: a middleware attached later wraps the ones before it.
     const implementations = pipe(
       Array.fromIterable(callable.middlewares),
       Array.map((key) => Context.getUnsafe(context, key)),
@@ -236,10 +180,6 @@ export const serve = (group: FirebaseFunction.Group | undefined, callable: Field
       );
   });
 
-/**
- * The HTTP request of a call `handler` runs with no request given: a JSON
- * `POST` of the encoded Payload to the deployed name.
- */
 const syntheticRequest = (name: string, data: unknown) =>
   HttpServerRequest.fromWeb(
     new Request(`http://localhost/${name}`, {
@@ -273,8 +213,6 @@ export const handler = (group: FirebaseFunction.Group | undefined, callable: Fie
             rawRequest: input.rawRequest ?? syntheticRequest(name, data),
           }),
         ),
-        // The Payload was encoded from its own type, so a Payload that doesn't
-        // decode back is a defect of its schema.
         Effect.catchTag("PayloadDecodeError", (error) => Effect.die(error.cause)),
       );
   });

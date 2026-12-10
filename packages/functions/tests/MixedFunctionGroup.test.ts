@@ -21,7 +21,6 @@ interface RecordedEvent {
   readonly data: unknown;
 }
 
-/** Calls the function `name` with a plain `httpsCallable`, and answers its data. */
 const call = (name: string, data?: unknown) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -40,10 +39,6 @@ const call = (name: string, data?: unknown) =>
     Effect.scoped,
   );
 
-/**
- * The Firestore of the project the Functions emulator registered the fixture's
- * triggers for. Writes to another project fire nothing.
- */
 const firestore = () =>
   getFirestore(
     pipe(
@@ -81,7 +76,6 @@ describe("Functions.group with a Callable and a Document Trigger", () => {
           (line) => line.trigger === "posts-onCreated" && line.path === path,
         );
         expect(recorded).toMatchObject({
-          // How the emulator names the function it deployed as `posts-onCreated`.
           target: "posts.onCreated",
           ancestors: [author],
           id: post,

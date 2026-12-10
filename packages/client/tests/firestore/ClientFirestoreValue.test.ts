@@ -5,7 +5,6 @@ import { initializeApp } from "firebase/app";
 import * as Client from "firebase/firestore";
 import * as ClientFirestoreValue from "../../src/firestore/ClientFirestoreValue.ts";
 
-// Building SDK values reaches no server, so the database is never connected.
 const firestore = Client.getFirestore(
   initializeApp({ projectId: "demo-client-firestore-value" }, "firestore-value"),
 );

@@ -1,8 +1,4 @@
-/**
- * The Callable kind's runtime: serves one Callable as an `onCall` export.
- *
- * @internal
- */
+/** @internal */
 import {
   Array as Array_,
   Cause,
@@ -23,12 +19,6 @@ import * as Runtime from "./runtime.ts";
 
 const internalError = () => new Https.HttpsError("internal", "INTERNAL");
 
-/**
- * Firebase's Express request as Effect's `HttpServerRequest`: the same method,
- * URL, headers and body, with the caller's address as `remoteAddress`. The
- * body streams Firebase's bytes rather than copying them, as a `Buffer` body
- * would.
- */
 const toHttpServerRequest = (raw: Https.Request): HttpServerRequest.HttpServerRequest => {
   const headers: Array<[string, string]> = [];
   for (const [name, value] of Record.toEntries(raw.headers)) {
@@ -38,7 +28,6 @@ const toHttpServerRequest = (raw: Https.Request): HttpServerRequest.HttpServerRe
   const method = String.toUpperCase(raw.method);
   const bytes = raw.rawBody;
   const init: RequestInit =
-    // A GET or HEAD request can't have a body. Callables are POSTs.
     method === "GET" || method === "HEAD"
       ? { method, headers }
       : {
@@ -50,7 +39,6 @@ const toHttpServerRequest = (raw: Https.Request): HttpServerRequest.HttpServerRe
               controller.close();
             },
           }),
-          // Required of a stream body.
           duplex: "half",
         };
   return HttpServerRequest.fromWeb(
@@ -58,10 +46,6 @@ const toHttpServerRequest = (raw: Https.Request): HttpServerRequest.HttpServerRe
   ).modify({ remoteAddress: Option.fromNullishOr(raw.ip) });
 };
 
-/**
- * The portable `CallableRequest` of a call, from what `firebase-functions`
- * hands over.
- */
 const toCallableRequest = (request: Https.CallableRequest): CallableRequest.CallableRequest => ({
   auth: request.auth,
   app: request.app,
@@ -70,10 +54,6 @@ const toCallableRequest = (request: Https.CallableRequest): CallableRequest.Call
   rawRequest: toHttpServerRequest(request.rawRequest),
 });
 
-/**
- * The answer `Callable.serve` already chose for a failed call, if `cause`
- * carries one.
- */
 const answerOf = <E>(cause: Cause.Cause<E>): Option.Option<CallableError.ResponseError> =>
   pipe(
     Array_.findFirst(cause.reasons, Cause.isFailReason),
@@ -84,10 +64,6 @@ const answerOf = <E>(cause: Cause.Cause<E>): Option.Option<CallableError.Respons
     ),
   );
 
-/**
- * Logs the Cause of a call that failed unexpectedly: a defect, or a failure
- * that isn't an answer. Answers and interrupts aren't logged.
- */
 const logUnexpected =
   (message: string) =>
   <E>(cause: Cause.Cause<E>) =>
@@ -95,12 +71,6 @@ const logUnexpected =
       ? Effect.void
       : Effect.logError(message, cause);
 
-/**
- * The `HttpsError` a failed call answers with. A failure is already the
- * answer `Callable.serve` chose. An interrupt is `cancelled` when the client
- * went away and `unavailable` otherwise. Anything else, logged in the call's
- * span by {@link logUnexpected}, is a bare `internal`.
- */
 const toHttpsError = (cause: Cause.Cause<unknown>, aborted: boolean) => {
   const answer = answerOf(cause);
   if (Option.isSome(answer))
@@ -113,25 +83,14 @@ const toHttpsError = (cause: Cause.Cause<unknown>, aborted: boolean) => {
   return internalError();
 };
 
-/** What `Callable.serve` of one Callable serves each call with. */
 type Serve = (
   request: CallableRequest.CallableRequest,
 ) => Effect.Effect<unknown, CallableError.CallableError>;
 
-/**
- * What `onCall` returns for a Callable.
- *
- * @internal
- */
+/** @internal */
 export type Export = Https.CallableFunction<unknown, Promise<unknown>>;
 
-/**
- * The Callable Function of `callable` in `group`, or in no group: an `onCall`
- * export that runs `Callable.serve` under the deployed name and span
- * attributes of `Callable.deployment`. It builds `live` on its own first call.
- *
- * @internal
- */
+/** @internal */
 export const deploy = <R, E>(
   group: FunctionGroup.Any | undefined,
   callable: Callable.Any,
@@ -151,7 +110,6 @@ export const deploy = <R, E>(
     const exit = await run(
       serve.pipe(
         Effect.flatMap((run) => run(callRequest)),
-        // Logged with the services of `live`, so a logger it provides is used.
         Effect.onError(logUnexpected("A Callable failed")),
       ),
       signal,

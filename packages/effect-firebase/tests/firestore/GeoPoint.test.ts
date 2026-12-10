@@ -4,7 +4,6 @@ import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import * as GeoPoint from "../../src/firestore/GeoPoint.ts";
 import { comparisonLaws } from "./laws.ts";
 
-/** The shape an SDK hands back, which is not one of ours. */
 const native = (latitude: number, longitude: number) => ({ latitude, longitude });
 
 describe("makeUnsafe", () => {

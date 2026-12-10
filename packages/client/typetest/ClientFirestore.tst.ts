@@ -36,10 +36,6 @@ const AllPosts = CollectionGroup.make(UserPosts, OrgPosts);
 declare const client: ClientFirestore.ClientFirestore;
 declare const portable: Firestore.Firestore;
 
-/**
- * Another backend's richer Firestore, with the same members as Client Firestore
- * and a type id of its own.
- */
 interface LookalikeFirestore extends Firestore.With<
   ClientFirestore.ReadOptions,
   ClientFirestore.ListenOptions,

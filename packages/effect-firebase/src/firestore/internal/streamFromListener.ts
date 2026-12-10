@@ -12,8 +12,6 @@ export const streamFromListener = <S, A>(
         Effect.sync(() =>
           options.subscribe(
             (snapshot) => {
-              // Runs inside the SDK's listener, so a snapshot that does not map
-              // fails the stream rather than throwing back into the SDK.
               const element = options.map(snapshot);
               if (Result.isSuccess(element)) Queue.offerUnsafe(queue, element.success);
               else Queue.failCauseUnsafe(queue, Cause.fail(element.failure));

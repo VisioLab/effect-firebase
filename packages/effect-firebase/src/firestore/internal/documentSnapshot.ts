@@ -23,13 +23,6 @@ export const isMissing = <C extends Collection.Any>(
   self: DocumentSnapshot.DocumentSnapshot<C>,
 ): self is DocumentSnapshot.Missing<C> => self._tag === "Missing";
 
-/**
- * The untyped shapes behind the exported ones.
- *
- * The schema is held as one that decodes with no services, which is what is
- * left of the collection's own once its type is erased: `Existing<C>` is what
- * puts the real ones back.
- */
 interface ExistingImpl extends WithExtra {
   readonly ref: {
     readonly path: string;
@@ -57,13 +50,6 @@ const ExistingProto = {
       ...extraToJson(this),
     };
   },
-  // A getter rather than a field, so that nothing is built until it is asked
-  // for. It suspends as well, because a schema that decodes synchronously
-  // decodes when it is called rather than when it is run, which would decode
-  // on reading `data` and replay that one result on every run.
-  // `raw` holds Firestore Values, which the SDK mapped its own values to, so it
-  // is decoded through the codec derived from the model rather than the model
-  // itself. Derivation is memoized, so this costs nothing after the first read.
   get data(): Effect.Effect<unknown, Schema.SchemaError> {
     const self = this as unknown as ExistingImpl;
     return Effect.suspend(() =>

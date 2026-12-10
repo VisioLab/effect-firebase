@@ -69,11 +69,15 @@ The API reference on the website (`apps/website`) is generated from the JSDoc of
  */
 ````
 
-- Write plainly and directly: short sentences, "Use to …", "Fails with …", "Returns …". No run-on explanations of why the types are shaped the way they are; put design rationale in an ADR or an ordinary `//` comment.
+- Write plainly and directly: short sentences, "Use to …", "Fails with …", "Returns …". No run-on explanations of why the types are shaped the way they are; put design rationale in an ADR.
 - Add **When to use** to every function, constructor, schema and service that has a sibling a reader could reach for instead. Plain models, options and internal helper types only need a summary and Details.
 - Link every similar or opposite API with `@see {@link Target} for <how it differs>`, one tag per link, in both directions. Link with `{@link Module.export}` across modules and `{@link Interface.member}` for a member.
 - Give `@example` a title after the tag and a fenced `ts` block with full imports from the packages' public entry points. Examples must type-check: try each one in a scratch file inside the package before committing.
 - Every public export keeps `@since`, `@category` and `@stability`.
+
+## Code comments
+
+The `comments/no-comments` lint rule (`tools/lint-plugin`) bans every comment except the public JSDoc above and tool directives (`@ts-expect-error`, `@effect-diagnostics`, `oxlint-disable`, `/** @internal */`). Say it in a name or a test name; put a decision in an ADR in `docs/adr/`; file a workaround that ought to go as an issue. `/delete-comments` sorts the comments `vp lint` flags.
 
 ## Arrays, records and strings
 
@@ -99,3 +103,7 @@ Default triage vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `rea
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Testing
+
+Before writing or changing a test, read `docs/testing.md`: the SDK timing, caches and emulator gaps the tests work around.

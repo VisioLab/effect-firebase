@@ -34,13 +34,10 @@ const OrgPosts = Orgs.subcollection("posts", Announcement);
 const Posts = CollectionGroup.make(UserPosts, OrgPosts);
 const alice = Users.id.make("alice");
 
-/** The span an effect runs in, which every effect in these tests runs in one. */
 const currentSpan = Effect.orDie(Effect.currentSpan);
 
-/** A hook no test scripted: reaching it is a bug in the test. */
 const unscripted = (name: string) => () => Effect.die(`The ${name} hook was not scripted`);
 
-/** Hooks that each die, as no test scripted them. */
 const scriptedHooks: Firestore.MakeOptions<unknown, unknown> = {
   getDoc: unscripted("getDoc"),
   getDocs: unscripted("getDocs"),
@@ -53,16 +50,8 @@ const scriptedHooks: Firestore.MakeOptions<unknown, unknown> = {
   runTransaction: { run: unscripted("runTransaction") },
 };
 
-/**
- * The extra a scripted read may hand back, or not: these tests check that
- * whatever a hook hands back reaches the snapshot.
- */
 type ScriptedExtra = { readonly metadata?: unknown };
 
-/**
- * Hooks that answer only what a test scripts, and die on anything else, so a
- * test says exactly which hooks it expects to be called.
- */
 const scripted = (hooks: Partial<Firestore.MakeOptions<unknown, unknown, ScriptedExtra>>) =>
   Firestore.make<unknown, unknown, ScriptedExtra>({ ...scriptedHooks, ...hooks });
 
@@ -162,35 +151,35 @@ describe("getDoc", () => {
 });
 
 describe("getDocs", () => {
-  it.effect("reads one collection, addressing each document in it", () =>
-    Effect.gen(function* () {
-      const selectors: Array<Firestore.CollectionSelector> = [];
-      const firestore = scripted({
-        getDocs: (selector) => {
-          selectors.push(selector);
-          return Effect.succeed({
-            docs: [
-              { path: "users/alice/posts/hello", data: { title: "Hello" } },
-              // A path the collection's model does not define: reading one
-              // collection addresses by id, so it can never fail to match.
-              { path: "elsewhere/bye", data: { title: "Bye" } },
-            ],
-          });
-        },
-      });
+  it.effect(
+    "reads one collection, addressing each document in it by id, whatever path the hook hands back",
+    () =>
+      Effect.gen(function* () {
+        const selectors: Array<Firestore.CollectionSelector> = [];
+        const firestore = scripted({
+          getDocs: (selector) => {
+            selectors.push(selector);
+            return Effect.succeed({
+              docs: [
+                { path: "users/alice/posts/hello", data: { title: "Hello" } },
+                { path: "elsewhere/bye", data: { title: "Bye" } },
+              ],
+            });
+          },
+        });
 
-      const snapshot = yield* firestore.getDocs(UserPosts.collection(alice));
+        const snapshot = yield* firestore.getDocs(UserPosts.collection(alice));
 
-      expect(selectors).toEqual([{ _tag: "Collection", path: "users/alice/posts" }]);
-      expect(Array.map(snapshot.docs, (doc) => doc.ref.path)).toEqual([
-        "users/alice/posts/hello",
-        "users/alice/posts/bye",
-      ]);
-      assert(Tuple.isTupleOf(snapshot.docs, 2));
-      const post = yield* snapshot.docs[0].data;
-      expect(post).toBeInstanceOf(Post);
-      expect(post.title).toBe("Hello");
-    }),
+        expect(selectors).toEqual([{ _tag: "Collection", path: "users/alice/posts" }]);
+        expect(Array.map(snapshot.docs, (doc) => doc.ref.path)).toEqual([
+          "users/alice/posts/hello",
+          "users/alice/posts/bye",
+        ]);
+        assert(Tuple.isTupleOf(snapshot.docs, 2));
+        const post = yield* snapshot.docs[0].data;
+        expect(post).toBeInstanceOf(Post);
+        expect(post.title).toBe("Hello");
+      }),
   );
 
   it.effect("matches each document of a Collection Group to the collection it lives in", () =>
@@ -304,7 +293,6 @@ describe("writes", () => {
   const corner = Shops.id.make("corner");
   const openedAt = new Date(1_700_000_000_000);
 
-  /** Hooks recording every write they were handed, keyed by hook. */
   const recording = () => {
     const writes: Array<readonly [string, string, Firestore.DocumentData]> = [];
     const record =
@@ -572,23 +560,15 @@ describe("streamDocs", () => {
 });
 
 describe("runTransaction", () => {
-  /** A richer transaction a backend offers under a tag of its own. */
   interface RichTransaction extends Firestore.Transaction {
     readonly getDocs: Firestore.Firestore["getDocs"];
   }
   const RichTransaction = Context.Service<RichTransaction>("test/RichTransaction");
 
-  /** The transaction offered under a tag of its own, whatever it can do. */
   const OwnTransaction = Context.Service<Firestore.Transaction>("test/OwnTransaction");
 
-  /** The operations every attempt has, which a test may add to or replace. */
   type BaseOperations = Omit<Firestore.TransactionOperations, "getDocs">;
 
-  /**
-   * A transaction hook that runs each body once, on a runtime of its own as an
-   * SDK's callback would, over operations that record what they were asked,
-   * and offers the transaction under the tags `context` provides.
-   */
   const transactional = <
     More extends Partial<Firestore.TransactionOperations> = {},
     TransactionServices = never,
@@ -801,14 +781,12 @@ describe("runTransaction", () => {
   );
 });
 
-/** The name of the span `span` hangs off, where it is one of ours. */
 const parentName = (span: Tracer.Span): string | undefined => {
   const parent = Option.getOrUndefined(span.parent);
   return parent?._tag === "Span" ? parent.name : undefined;
 };
 
 describe("spans", () => {
-  /** Records the span each hook runs in. */
   const spanOf = (spans: Array<string>) =>
     Effect.map(currentSpan, (span) => void spans.push(span.name));
 

@@ -261,7 +261,6 @@ describe("DocumentTrigger.updated", () => {
 const OnPostWritten = DocumentTrigger.written("onPostWritten", Posts);
 
 describe("DocumentTrigger.written", () => {
-  /** What the handler sees of one side: its decoded data, or that it is missing. */
   const side = (snapshot: DocumentSnapshot.DocumentSnapshot<typeof Posts>) =>
     DocumentSnapshot.isExisting(snapshot) ? snapshot.data : Effect.succeed("missing" as const);
 

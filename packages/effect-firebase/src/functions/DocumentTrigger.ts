@@ -51,10 +51,6 @@ import { isFunctionGroup } from "./internal/functionGroup.ts";
 
 const TypeId = internal.TypeId;
 
-/**
- * The group and the trigger that the arguments of an overload taking
- * `(trigger, ...)` or `(group, name, ...)` name.
- */
 const target = (
   args: ReadonlyArray<unknown>,
 ): readonly [internalGroup.Fields | undefined, internal.Fields] =>
@@ -794,8 +790,6 @@ export const toLayer: {
   ): Layer.Layer<Handler<G["identifier"], Name>, EB, R | RB>;
 } = ((...args: ReadonlyArray<unknown>) => {
   const [group, trigger] = target(args);
-  // The handler's requirements are checked by the signatures, and provided
-  // where the Layer is built.
   return internal.toLayer(
     group?.identifier,
     trigger.name,

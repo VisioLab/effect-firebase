@@ -21,8 +21,6 @@ const Posts = Collection.make("posts", Post);
 const hello = Posts.doc(Posts.id.make("hello"));
 
 describe("ClientFirestore.ListenOptions", () => {
-  // Live, because acknowledging a write waits on the SDK's own connection
-  // rather than on the test clock.
   it.live("with includeMetadataChanges, emits again once a write is acknowledged", () =>
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);
@@ -52,8 +50,6 @@ describe("ClientFirestore.ListenOptions", () => {
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);
       const plain = yield* listening(firestore.streamDocs(Posts.collection()));
-      // Listens to the same query, and so hears of the acknowledgement in the
-      // same pass as the plain listener would.
       const witness = yield* listening(
         firestore.streamDocs(Posts.collection(), { includeMetadataChanges: true }),
       );
@@ -67,7 +63,6 @@ describe("ClientFirestore.ListenOptions", () => {
       );
       yield* firestore.updateDoc(hello, { views: 2 });
 
-      // Had the acknowledgement been emitted, it would come between the two.
       const first = yield* Queue.take(plain);
       const second = yield* Queue.take(plain);
       expect(first.metadata.hasPendingWrites).toBe(true);
@@ -82,18 +77,14 @@ describe("ClientFirestore.ListenOptions", () => {
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);
       yield* firestore.setDoc(hello, { title: "Hello", views: 1 });
-      // Keeps the document in the memory cache, which drops what no listener
-      // holds on to.
       const held = yield* listening(firestore.streamDoc(hello));
       yield* Queue.take(held);
 
-      // Written by another client, so only the server knows of it.
       const other = Posts.doc(Posts.id.make("other"));
       yield* ClientFirestore.ClientFirestore.use((elsewhere) =>
         elsewhere.setDoc(other, { title: "Other", views: 2 }),
       ).pipe(Effect.provide(otherClient(projectId, "listen-options-other")));
 
-      // The server has it, but a listener on the cache alone never asks.
       const unseen = yield* Queue.take(
         yield* listening(firestore.streamDoc(other, { source: "cache" })),
       );

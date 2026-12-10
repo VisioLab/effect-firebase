@@ -28,20 +28,12 @@ interface Step {
 }
 const Step = Context.Service<Step>("Step");
 
-/**
- * Another backend's richer transaction, with the same methods as Admin
- * Transaction and a type id of its own.
- */
 interface LookalikeTransaction extends Firestore.TransactionBase {
   readonly "~LookalikeTransaction": "~LookalikeTransaction";
   readonly getDocs: Firestore.Firestore["getDocs"];
 }
 declare const lookalikeFirestore: Firestore.With<never, never, {}, LookalikeTransaction>;
 
-/**
- * Another backend's richer Firestore, with the same members as Admin Firestore
- * and a type id of its own.
- */
 interface LookalikeFirestore extends Firestore.With<
   never,
   never,

@@ -121,10 +121,6 @@ export type DocumentTriggerExport<T extends DocumentTrigger.Any> = CloudFunction
   Firestore.FirestoreEvent<DocumentTriggerEventData[T["event"]]>
 >;
 
-/**
- * The data of the event each `onDocument*` provider hands over, by the change
- * it runs on.
- */
 interface DocumentTriggerEventData {
   readonly created: Firestore.QueryDocumentSnapshot | undefined;
   readonly deleted: Firestore.QueryDocumentSnapshot | undefined;

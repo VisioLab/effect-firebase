@@ -12,6 +12,7 @@
     "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",
     "@effect/tsgo": "catalog:",
+    "@visiolab/lint-plugin": "workspace:^",
     "firebase-functions": "catalog:",
     "firebase-tools": "catalog:",
     "tstyche": "catalog:",

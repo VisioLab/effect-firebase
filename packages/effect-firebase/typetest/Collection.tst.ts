@@ -11,7 +11,6 @@ const Users = Collection.make("users", User);
 const Posts = Users.subcollection("posts", Post);
 const Comments = Posts.subcollection("comments", Comment);
 
-/** A second `posts`, to pin down that ids brand off the path and not the segment. */
 const Orgs = Collection.make("orgs", User);
 const OrgPosts = Orgs.subcollection("posts", Post);
 

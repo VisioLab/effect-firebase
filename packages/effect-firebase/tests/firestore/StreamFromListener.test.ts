@@ -10,14 +10,8 @@ class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {
 const Users = Collection.make("users", User);
 const alice = Users.doc(Users.id.make("alice"));
 
-/** What the scripted SDK hands its listeners: user names, or a broken entry. */
 type Names = ReadonlyArray<string | { readonly broken: true }>;
 
-/**
- * A scripted SDK listener over a list of user names, as an SDK's `onSnapshot`
- * is: each listener hears the current names as it attaches and again on every
- * change, until the unsubscribe function it got back is called.
- */
 const listenable = (initial: Names) => {
   let current = initial;
   let attaches = 0;
@@ -56,7 +50,6 @@ const listenable = (initial: Names) => {
     get attached() {
       return listeners.size;
     },
-    /** What a listener threw back into the SDK, which it never should. */
     thrown,
   };
 };
@@ -71,11 +64,6 @@ const map =
   (names: Names): Result.Result<A, Firestore.FirestoreError> =>
     Array.every(names, Predicate.isString) ? Result.succeed(f(names)) : Result.fail(brokenEntry);
 
-/**
- * A Firestore whose stream hooks both listen through `streamFromListener` to
- * one scripted listener: `streamDoc` reads the first name as Alice's, and
- * `streamDocs` reads each name as a user.
- */
 const listeningTo = (source: ReturnType<typeof listenable>) =>
   Firestore.make({
     getDoc: () => Effect.die("unscripted"),
@@ -101,7 +89,6 @@ const listeningTo = (source: ReturnType<typeof listenable>) =>
       }),
   });
 
-/** Each stream hook, read down to the user names it emits. */
 const streams = [
   {
     hook: "streamDoc",
@@ -155,8 +142,6 @@ describe.each(streams)("streamFromListener, through $hook", ({ names }) => {
         names(listeningTo(source)).pipe(
           Stream.tap((read) =>
             Effect.sync(() => {
-              // The reader is still busy with the first snapshot while the
-              // listener hears two more.
               if (read[0] === "Alice") {
                 source.set(["Bob"]);
                 source.set(["Carol"]);

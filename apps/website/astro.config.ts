@@ -5,11 +5,6 @@ import { packages, publicModules } from "./src/api/packages.ts";
 
 type SidebarLink = { label: string; link: string };
 
-/**
- * The sidebar entries for a package's modules: top-level modules as links,
- * and the modules in a directory such as `firestore/` gathered into a group
- * named after it.
- */
 const moduleItems = (dir: string) => {
   const groups = new Map<string, Array<SidebarLink>>();
   const items: Array<SidebarLink | { label: string; items: Array<SidebarLink> }> = [];

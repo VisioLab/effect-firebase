@@ -12,21 +12,12 @@ import {
 } from "effect";
 import { traceContext } from "firebase-functions/v2";
 
-/**
- * The parent of a call's server span: the trace context `firebase-functions`
- * read from the request's headers, the `X-Cloud-Trace-Context` header winning
- * over `traceparent`. Read it synchronously at the start of the call, before
- * any fiber runs: Effect's scheduler may later run under another request's
- * async store. `undefined` when the request carried none, as in the emulator.
- *
- * @internal
- */
+/** @internal */
 export const externalParent = (): Tracer.ExternalSpan | undefined => {
   const store = traceContext.getStore();
   if (store === undefined) return undefined;
   return Tracer.externalSpan({
     traceId: store.traceId,
-    // The Cloud header's decimal span id reaches us as unpadded hex.
     spanId: pipe(store.parentId, String.padStart(16, "0")),
     sampled: store.sample,
   });
@@ -34,11 +25,6 @@ export const externalParent = (): Tracer.ExternalSpan | undefined => {
 
 type SpanOptions = Parameters<Tracer.Tracer["span"]>[0];
 
-/**
- * A span opened before the Tracer of `Live` is known. It records what happens
- * to it, and replays that onto the real span once {@link DeferredTracer.attach}
- * creates it. From then on it forwards everything.
- */
 class DeferredSpan implements Tracer.Span {
   readonly _tag = "Span";
   readonly name: string;
@@ -48,7 +34,6 @@ class DeferredSpan implements Tracer.Span {
   readonly sampled: boolean;
   readonly options: SpanOptions;
   real: Tracer.Span | undefined;
-  // What happened before `real` existed, in order.
   private readonly calls: Array<(span: Tracer.Span) => void> = [];
   private readonly pendingAttributes = new Map<string, unknown>();
   private readonly pendingLinks: Array<Tracer.SpanLink>;
@@ -66,9 +51,6 @@ class DeferredSpan implements Tracer.Span {
     this.pendingStatus = { _tag: "Started", startTime: options.startTime };
   }
 
-  // Read before `attach` only by a Tracer that `Live` provides to its own
-  // Layers: such a span joins the trace, but its parent's span id is one no
-  // exporter sees.
   private get ids() {
     if (this.provisional === undefined) {
       const native = new Tracer.NativeSpan({ ...this.options, links: [] });
@@ -118,7 +100,6 @@ class DeferredSpan implements Tracer.Span {
     this.calls.push((span) => span.addLinks(links));
   }
 
-  /** Opens the real span on `tracer` and replays onto it what happened so far. */
   attach(tracer: Tracer.Tracer) {
     const parent = Option.map(this.parent, (parent) =>
       parent instanceof DeferredSpan ? (parent.real ?? parent) : parent,
@@ -133,29 +114,12 @@ class DeferredSpan implements Tracer.Span {
   }
 }
 
-/**
- * The Tracer a call starts under. A call's server span opens before `Live` is
- * built, and so before its Tracer is known, so that a first call's Layer
- * build nests under it. This Tracer defers the spans opened until then, and
- * {@link DeferredTracer.attach} hands them to the Tracer of `Live`, which
- * exports them with their original times and parents.
- *
- * @internal
- */
+/** @internal */
 export class DeferredTracer {
   private readonly deferred: Array<DeferredSpan> = [];
   private readonly held: Array<() => void> = [];
   private real: Tracer.Tracer | undefined;
 
-  /**
-   * Wraps each of `loggers` so that an entry logged before {@link attach}
-   * is held, and logged on `attach`, once the spans it was logged under have
-   * their real ids. A logger reads the trace of the current span, and a
-   * deferred span's ids before `attach` are ones no exporter sees.
-   *
-   * The tracer logger isn't held: it writes onto the span itself, which a
-   * deferred span already replays.
-   */
   holdLogs(
     loggers: ReadonlySet<Logger.Logger<unknown, any>>,
   ): ReadonlySet<Logger.Logger<unknown, any>> {
@@ -190,15 +154,6 @@ export class DeferredTracer {
     },
   });
 
-  /**
-   * Hands every span opened so far to the Tracer that `services` provide, the
-   * native one when they provide none, in the order they were opened, so that
-   * each parent exists before its children. Then logs the entries
-   * {@link holdLogs} held, in the order they were logged.
-   *
-   * Attach with no services when `Live` failed to build, so the spans and
-   * logs of the failed call still get ids of one trace.
-   */
   attach(services: Context.Context<never>) {
     if (this.real !== undefined) return;
     this.real = Context.get(services, Tracer.Tracer);
@@ -209,12 +164,6 @@ export class DeferredTracer {
   }
 }
 
-/**
- * `fiber` as it is now: what a logger reads from it later, such as the log
- * annotations and the current span, stays what it was when the entry was
- * logged. Both are derived from the fiber's context, which never changes in
- * place, only gets replaced.
- */
 const snapshot = <A, E>(fiber: Fiber.Fiber<A, E>): Fiber.Fiber<A, E> =>
   Object.create(fiber, {
     context: { value: fiber.context },

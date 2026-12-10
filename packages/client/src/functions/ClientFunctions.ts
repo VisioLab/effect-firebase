@@ -23,7 +23,6 @@
 import { Context, Effect, Layer } from "effect";
 import * as Client from "firebase/functions";
 import * as App from "../app/App.ts";
-// Only the documentation links to it.
 // oxlint-disable-next-line no-unused-vars
 import type * as CallableClient from "./CallableClient.ts";
 

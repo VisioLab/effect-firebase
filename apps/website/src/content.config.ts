@@ -9,8 +9,6 @@ export const collections = {
     loader: docsLoader(),
     schema: docsSchema({
       extend: z.object({
-        // Set by the API reference pages, so `PageTitle.astro` titles them the
-        // way Effect's API reference does.
         api: z
           .object({
             breadcrumbs: z.array(z.object({ label: z.string(), href: z.string().optional() })),
@@ -20,6 +18,5 @@ export const collections = {
       }),
     }),
   }),
-  // The loader builds every entry itself, so the schema only carries its type.
   api: defineCollection({ loader: apiReferenceLoader(), schema: z.custom<ApiEntry>() }),
 };

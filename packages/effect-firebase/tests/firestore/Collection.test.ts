@@ -12,7 +12,6 @@ const Users = Collection.make("users", User);
 const Posts = Users.subcollection("posts", Post);
 const Comments = Posts.subcollection("comments", Comment);
 
-/** A second `posts`, to pin down that ids brand off the path and not the segment. */
 const Orgs = Collection.make("orgs", User);
 const OrgPosts = Orgs.subcollection("posts", Post);
 
@@ -38,7 +37,6 @@ describe("make", () => {
   });
 });
 
-/** A separately built `users/{id}/posts`, so references into it share paths with `Posts` but not the definition. */
 const OtherPosts = Collection.make("users", User).subcollection("posts", Post);
 
 describe("contains", () => {
