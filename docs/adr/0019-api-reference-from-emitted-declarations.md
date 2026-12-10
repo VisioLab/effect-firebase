@@ -11,4 +11,4 @@ The website's API reference (`apps/website/src/api/`) is generated from the pack
 - Package paths resolve against the working directory, which is the website's own: `astro dev` and `astro build` both run from there (`packages.ts`).
 - An API is marked unreleased when its `@since` is above the package's version. Changesets bumps that version only in a release's version PR, so on `main` it is the version on the registry.
 
-The content loaders read the packages, and `astro check` runs them, which is why the repo's `check` task that runs `astro check` is not cached (ADR 0021).
+The content loaders read the packages, and `astro check` runs them, which is why the repo's `check` task that runs `astro check` is not cached (ADR 0020).

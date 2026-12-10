@@ -11,14 +11,14 @@ These are not comments for this purpose; leave them as they are:
 
 ## Categories
 
-| Category        | The comment…                                                                                                                                       | Action                                |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Tautology       | repeats what the code, its names, its types or a test's name already say. Section dividers count.                                                  | Delete.                               |
-| Stale           | refers to code, behaviour, versions or files that no longer exist or no longer hold.                                                               | Delete.                               |
-| Excuse          | justifies a cast, workaround, `TODO` or known bug that ought to be fixed ("the compiler cannot check this, so…", "Known issue: …").                | Delete and file an issue.             |
-| Decision Record | records an important, non-obvious decision: without it, a competent maintainer would plausibly "fix" the code into a bug or redo an investigation. | Delete and move the text into an ADR. |
+| Category        | The comment…                                                                                                                                                                   | Action                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| Tautology       | repeats what the code, its names, its types or a test's name already say. Section dividers count.                                                                              | Delete.                               |
+| Stale           | refers to code, behaviour, versions or files that no longer exist or no longer hold.                                                                                           | Delete.                               |
+| Excuse          | justifies a cast, workaround, `TODO` or known bug that ought to be fixed ("the compiler cannot check this, so…", "Known issue: …").                                            | Delete and file an issue.             |
+| Decision Record | records a decision that meets the bar in [`ADR-FORMAT.md`](../domain-modeling/ADR-FORMAT.md): hard to reverse, surprising without context, and the result of a real trade-off. | Delete and move the text into an ADR. |
 
-A workaround for an external limitation that is the right fix (an SDK quirk, an emulator gap) is a Decision Record, not an Excuse.
+A workaround for an external limitation that is the right fix is not an Excuse. A local fact, such as why a test waits, mocks or picks a fixture, or an SDK or emulator quirk a test works around, is not a Decision Record either: put it in a name or test name when that says it, add it to [`docs/testing.md`](../../../docs/testing.md) when it is test knowledge, and otherwise delete it. An ADR names modules and functions, never single statements, helpers or fixtures that a rename would leave stale.
 
 Two further outcomes, used sparingly:
 

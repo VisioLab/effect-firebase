@@ -1,6 +1,6 @@
 # Modules import in one direction, and packages only through public modules
 
-Each package is published unbundled, one file per module (ADR 0021), so an import cycle between two modules is a real cycle at runtime: while a bundle evaluates one of them, the other's exports are still unset. Public modules import their `internal/` implementation, so the implementation never imports its public module back except as a type. Where the two would otherwise need each other, the dependency is turned around:
+Each package is published unbundled, one file per module (ADR 0020), so an import cycle between two modules is a real cycle at runtime: while a bundle evaluates one of them, the other's exports are still unset. Public modules import their `internal/` implementation, so the implementation never imports its public module back except as a type. Where the two would otherwise need each other, the dependency is turned around:
 
 - The key a transaction body finds its transaction under (`Firestore.Transaction`, `AdminFirestore.AdminTransaction`) is handed to the implementation in `internal/firestore.ts` by the public module that defines it, so the implementation imports it only as a type.
 - The errors of the Firestore module live in `internal/firestoreError.ts`, apart from it, so the modules it builds on can raise them without importing it back.

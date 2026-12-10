@@ -7,12 +7,6 @@ Portable code must mean the same on every Firestore backend. Rather than test ea
 **Options are a last resort.** A backend tells the suite about itself only where a shared test cannot hold for every backend as written, the way Effect's `testLayer` suites take their options. There are two:
 
 - `seedRaw` stores data at a path as it is, past every model, for the tests that seed data no model would write. The emulator backends write through the raw SDK, the In-memory Firestore through `MemoryDriver.set`.
-- `abortCode` is the code a test's own error carries where the backend's SDK would read it as a conflict, to show that such an error fails the transaction as it is and is not retried (ADR 0011): `10` for the Admin SDK, `"aborted"` for the client.
+- `abortCode` is the code a test's own error carries where the backend's SDK would read it as a conflict, to show that such an error fails the transaction as it is and is not retried (ADR 0010): `10` for the Admin SDK, `"aborted"` for the client.
 
-**Writing tests that hold on every backend.**
-
-- Listener tests assert that a listener eventually emits a snapshot holding what they expect, not an exact sequence, because the client emits an extra snapshot for a write that has not reached the server yet.
-- A test of server timestamps takes its lower bound from `Clock`, which `it.effect` pins to 0 with `TestClock`, so the bound holds for the server's time and for the In-memory Firestore's alike.
-- Tests that make transactions conflict take a 20 second timeout, since the SDKs back off between attempts on timers of their own; the test that interrupting a body rolls back runs with `it.live` (ADR 0011).
-- Collections list in the order of their ids' UTF-8 bytes, so the listing test uses ids on which UTF-16 and UTF-8 disagree: UTF-16 puts an astral character first, UTF-8 a private-use one.
-- Timestamp fixtures are whole microseconds, the precision Firestore keeps.
+How to write a test that holds on every backend is in `docs/testing.md`.

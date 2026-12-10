@@ -7,7 +7,7 @@ The core package relies on parts of Effect that are not public API, because ther
 **`internal/firestoreModel.ts`** reaches into Effect directly too, for what `FirestoreModel` builds on `VariantSchema`:
 
 - `FieldTypeId`, the id `VariantSchema` tells a field by. A union carries it so that it is extracted variant by variant inside a struct, as a field is. Effect does not export it, so its value is written out.
-- `SchemaAST.replaceContext`, which Effect strips a constructor default with, though its typings leave it out. An update's patch uses it to drop defaults (ADR 0012).
+- `SchemaAST.replaceContext`, which Effect strips a constructor default with, though its typings leave it out. An update's patch uses it to drop defaults (ADR 0011).
 - `Variants.Class` defines each variant as a non-configurable property, so the patch `update` is defined on a subclass, shadowing it, rather than written over it. A class built this way is extended by the caller anyway, which is what its `Self` parameter is for.
 - A `FirestoreModel.Union` is rebuilt rather than taken from Effect's own union: Effect builds the same, reading each member as its default variant so a class stays a class, but only Effect can extract that, and its union fixes the variants for good.
 

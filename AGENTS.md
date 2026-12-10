@@ -103,3 +103,7 @@ Default triage vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `rea
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Testing
+
+Before writing or changing a test, read `docs/testing.md`: the SDK timing, caches and emulator gaps the tests work around.

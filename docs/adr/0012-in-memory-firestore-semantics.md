@@ -1,6 +1,6 @@
 # The In-memory Firestore behaves like the SDKs, through one commit
 
-The In-memory Firestore (`memory.ts`) exists so Portable code can be tested without an emulator, so it must behave the way the SDKs do wherever Portable code can tell. What "behaves like the SDKs" means is the conformance suite (ADR 0018), which it runs as the Admin and client backends do.
+The In-memory Firestore (`memory.ts`) exists so Portable code can be tested without an emulator, so it must behave the way the SDKs do wherever Portable code can tell. What "behaves like the SDKs" means is the conformance suite (ADR 0017), which it runs as the Admin and client backends do.
 
 Its documents are held in a `SubscriptionRef`, and `Firestore.make` builds the portable service from hooks over it. Every write goes through `commit`, which applies a batch of writes as one atomic change of the state: all of them, or none when one is refused. The check and the writes are a single `SubscriptionRef.modifySome`, so no other fiber commits in between, and listeners see a commit as one change, or none when it is refused. `Clock` is read once before, so every `serverTimestamp` of a commit resolves to the same time.
 

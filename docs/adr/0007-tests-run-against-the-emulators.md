@@ -2,7 +2,7 @@
 
 The SDK packages are tested against the Firebase emulators, never a real project and never a mock of the database. A mock would only check what we believe the SDKs do; the emulators show what they do. To make a real project unreachable, each package's `vite.config.ts` sets the emulator hosts in `test.env` rather than leaving them to the shell: `FIRESTORE_EMULATOR_HOST` for the Admin SDK, which reads it from the environment, and in `packages/client` and `packages/functions` also `FUNCTIONS_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST`. The client SDK takes an emulator per database or per Functions instance rather than from the environment, so the client tests read these variables and connect each instance themselves. `packages/functions` also sets `GCLOUD_PROJECT`, the project the Cloud Logging logger names in its trace field, as Cloud Functions sets it.
 
-The emulators are started and stopped outside the tests, by `vp run emulator` from the root or `firebase emulators:exec` in CI. Each package's `tests/emulator.ts` is a `globalSetup` that only asks whether the emulators it needs answer, and stops the run before it starts when one does not. Without it, every test that reaches an emulator would fail on its own, each after a timeout of its own. A known issue: when the probe fails, the reporter prints `TypeError: code.charCodeAt is not a function` in place of its message, because Vite's module runner fails to map that file's stack trace through its source map.
+The emulators are started and stopped outside the tests, by `vp run emulator` from the root or `firebase emulators:exec` in CI. Each package's `tests/emulator.ts` is a `globalSetup` that only asks whether the emulators it needs answer, and stops the run before it starts when one does not. Without it, every test that reaches an emulator would fail on its own, each after a timeout of its own.
 
 The emulator keeps each project's data apart, and that is what lets the suites run side by side. So:
 
@@ -12,4 +12,4 @@ The emulator keeps each project's data apart, and that is what lets the suites r
 ## Consequences
 
 - A test that needs a real project, or credentials, cannot be written in these packages. Tests that need no network at all still run under the same config: an empty uid that the SDK rejects before reaching the network (`Auth.test.ts`), a patch that encoding stops before it is sent (`AdminFirestore.test.ts`, where a `NaN` shows checked and unchecked updates stopping for different reasons), and `update` on a batch, which validates synchronously and sends nothing until a commit (`FirestoreModel.test.ts`). `AdminFirestoreValue.test.ts` and `ClientFirestoreValue.test.ts` only build values and references, so their database is never connected.
-- Where a test needs a failure the emulator never produces, it stands in for the SDK instead (see ADR 0008).
+- Where a test needs a failure the emulator never produces, it stands in for the SDK instead (see `docs/testing.md`).
