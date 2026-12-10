@@ -20,10 +20,10 @@ These are not comments for this purpose; leave them as they are:
 
 A workaround for an external limitation that is the right fix is not an Excuse. A local fact, such as why a test waits, mocks or picks a fixture, or an SDK or emulator quirk a test works around, is not a Decision Record either: put it in a name or test name when that says it, add it to [`docs/testing.md`](../../../docs/testing.md) when it is test knowledge, and otherwise delete it. An ADR names modules and functions, never single statements, helpers or fixtures that a rename would leave stale.
 
-Two further outcomes, used sparingly:
+Two further cases, used sparingly:
 
 - **Encode**: a small, local, behaviour-preserving change makes the code say it: rename a test, variable or helper. Still record the category.
-- **Keep**: you cannot classify it with confidence. Leave it; the baseline holds it. Say why in the report.
+- **Ask**: you cannot classify it with confidence. Quote it to the user with your best guess and act on their answer.
 
 ## Recording
 

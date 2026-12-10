@@ -13,7 +13,6 @@
     "check": "vp check"
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
     "effect": "catalog:",
     "vite-plus": "catalog:"
   },

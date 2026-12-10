@@ -77,7 +77,7 @@ The API reference on the website (`apps/website`) is generated from the JSDoc of
 
 ## Code comments
 
-The `comments/no-comments` lint rule (`tools/lint-plugin`) bans every comment except the public JSDoc above and tool directives (`@ts-expect-error`, `@effect-diagnostics`, `oxlint-disable`, `/** @internal */`). Say it in a name or a test name; put a decision in an ADR in `docs/adr/`; file a workaround that ought to go as an issue. `comments-baseline.json` holds the comments that predate the rule and only shrinks: after deleting baselined comments, run `vp run comments-baseline`. `/delete-comments` works the baseline down.
+The `comments/no-comments` lint rule (`tools/lint-plugin`) bans every comment except the public JSDoc above and tool directives (`@ts-expect-error`, `@effect-diagnostics`, `oxlint-disable`, `/** @internal */`). Say it in a name or a test name; put a decision in an ADR in `docs/adr/`; file a workaround that ought to go as an issue. `/delete-comments` sorts the comments `vp lint` flags.
 
 ## Arrays, records and strings
 
