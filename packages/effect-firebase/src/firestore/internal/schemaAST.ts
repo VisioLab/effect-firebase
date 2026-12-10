@@ -20,6 +20,7 @@ interface Internals {
     link: SchemaAST.Link,
     f: (ast: SchemaAST.AST) => SchemaAST.AST,
   ) => SchemaAST.Link;
+  readonly replaceContext: <A extends SchemaAST.AST>(ast: A, context: SchemaAST.Context) => A;
   readonly replaceContextLastLink: <A extends SchemaAST.AST>(
     ast: A,
     context: SchemaAST.Context,
@@ -37,6 +38,12 @@ export const replaceEncoding = internals.replaceEncoding;
 
 /** Maps the target of `link`, leaving `link` alone when the target is unchanged. */
 export const mapLink = internals.mapLink;
+
+/**
+ * Replaces the context of `ast` itself: whether it is an optional key, and the
+ * default it is constructed with. Effect strips a default with it too.
+ */
+export const replaceContext = internals.replaceContext;
 
 /** Replaces the context of the last link's target. */
 export const replaceContextLastLink = internals.replaceContextLastLink;
