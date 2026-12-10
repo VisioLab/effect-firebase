@@ -29,7 +29,7 @@
  * ```
  *
  * @see {@link Collection} for defining collections and building references
- * @see {@link DocumentReference} for comparing references to documents
+ * @see {@link DocumentReference} for typed references to documents
  *
  * @stability unstable
  * @since 0.4.0

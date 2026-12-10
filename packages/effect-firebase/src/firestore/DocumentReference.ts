@@ -28,7 +28,7 @@
  * ```
  *
  * @see {@link Collection} for defining collections and building references
- * @see {@link CollectionReference} for comparing references to collections
+ * @see {@link CollectionReference} for typed references to collections
  * @see {@link DocumentPath} for an untyped reference to a document
  *
  * @stability unstable
@@ -60,6 +60,7 @@ const TypeId = documentReference.TypeId;
  * from different definitions apart. {@link Equivalence} compares the path
  * alone.
  *
+ * @see {@link Collection.Collection} for the definition it is built from
  * @see {@link CollectionReference.CollectionReference} for a reference to a collection
  * @see {@link CollectionGroup.DocumentReference} for a reference into any collection of a group
  * @see {@link DocumentPath.DocumentPath} for the untyped path a reference is stored as in a field
@@ -252,6 +253,7 @@ export const Order: order.Order<DocumentReference<Collection.Any>> = documentRef
  * ```
  *
  * @see {@link Collection.doc} for a reference built from typed ids
+ * @see {@link CollectionReference.CollectionReference.doc} for a reference from a collection reference and the document's own id
  *
  * @stability unstable
  * @category constructors

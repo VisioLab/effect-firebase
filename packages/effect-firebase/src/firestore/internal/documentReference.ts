@@ -70,33 +70,21 @@ export const make = (parent: CollectionReferenceImpl, id: string): DocumentRefer
   });
 
 /**
- * The same path, whichever definition built either reference. Collection
- * references compare the same way.
+ * The same path, whichever definition built either reference.
  *
  * @internal
  */
-export const pathEquivalence = equivalence.mapInput(
-  documentPath.pathEquivalence,
-  (ref: { readonly path: string }) => ref.path,
-);
-
-/**
- * By path, in Firestore Order. Collection references sort the same way.
- *
- * @internal
- */
-export const pathOrder = order.mapInput(
-  documentPath.pathOrder,
-  (ref: { readonly path: string }) => ref.path,
-);
-
-/** @internal */
 export const Equivalence: equivalence.Equivalence<
   DocumentReference.DocumentReference<Collection.Any>
-> = pathEquivalence;
+> = equivalence.mapInput(documentPath.pathEquivalence, (ref) => ref.path);
 
-/** @internal */
-export const Order: order.Order<DocumentReference.DocumentReference<Collection.Any>> = pathOrder;
+/**
+ * By path, in Firestore Order.
+ *
+ * @internal
+ */
+export const Order: order.Order<DocumentReference.DocumentReference<Collection.Any>> =
+  order.mapInput(documentPath.pathOrder, (ref) => ref.path);
 
 /** @internal */
 export const fromPath = <C extends Collection.Any>(

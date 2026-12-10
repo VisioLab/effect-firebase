@@ -1,16 +1,17 @@
 import {
   Array,
   Equal,
-  type Equivalence as equivalence,
+  Equivalence as equivalence,
   Hash,
   Inspectable,
-  type Order as order,
+  Order as order,
   pipe,
   Predicate,
 } from "effect";
 import type * as Collection from "../Collection.ts";
 import type * as CollectionReference from "../CollectionReference.ts";
 import type { CollectionImpl } from "./collection.ts";
+import * as documentPath from "./documentPath.ts";
 import * as documentReference from "./documentReference.ts";
 
 /** @internal */
@@ -78,11 +79,19 @@ export const make = (
     path: joinPath(collection.path, ancestors),
   });
 
-/** @internal */
+/**
+ * The same path, whichever definition built either reference.
+ *
+ * @internal
+ */
 export const Equivalence: equivalence.Equivalence<
   CollectionReference.CollectionReference<Collection.Any>
-> = documentReference.pathEquivalence;
+> = equivalence.mapInput(documentPath.pathEquivalence, (ref) => ref.path);
 
-/** @internal */
+/**
+ * By path, in Firestore Order.
+ *
+ * @internal
+ */
 export const Order: order.Order<CollectionReference.CollectionReference<Collection.Any>> =
-  documentReference.pathOrder;
+  order.mapInput(documentPath.pathOrder, (ref) => ref.path);
