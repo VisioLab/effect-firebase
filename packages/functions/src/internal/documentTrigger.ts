@@ -6,7 +6,11 @@
  */
 import { Cause, Effect, Exit, type Layer, Option } from "effect";
 import { AdminFirestoreValue } from "@visiolab/effect-firebase-admin/firestore";
-import { Collection, DocumentSnapshot } from "@visiolab/effect-firebase/firestore";
+import {
+  Collection,
+  DocumentReference,
+  DocumentSnapshot,
+} from "@visiolab/effect-firebase/firestore";
 import { DocumentTrigger } from "@visiolab/effect-firebase/functions";
 import type { FunctionGroup } from "@visiolab/effect-firebase/functions";
 import * as Firestore from "firebase-functions/v2/firestore";
@@ -19,7 +23,7 @@ import * as Runtime from "./runtime.ts";
  * collection can't come from its own path pattern, so it is a defect.
  */
 const refOf = (trigger: DocumentTrigger.Any, path: string) =>
-  Option.match(Collection.fromPath(trigger.collection, path), {
+  Option.match(DocumentReference.fromPath(trigger.collection, path), {
     onNone: () =>
       Effect.die(
         new Error(
@@ -35,7 +39,7 @@ const refOf = (trigger: DocumentTrigger.Any, path: string) =>
  * Value, such as a vector, is a defect.
  */
 const existingOf = (
-  ref: Collection.DocumentReference<Collection.Any>,
+  ref: DocumentReference.DocumentReference<Collection.Any>,
   snapshot: Firestore.DocumentSnapshot | undefined,
 ): Effect.Effect<DocumentSnapshot.Existing<Collection.Any>> =>
   snapshot === undefined
@@ -50,7 +54,7 @@ const existingOf = (
  * Snapshot: the created one, or the deleted one as it was just before.
  */
 const snapshotOf = (
-  ref: Collection.DocumentReference<Collection.Any>,
+  ref: DocumentReference.DocumentReference<Collection.Any>,
   snapshot: Firestore.QueryDocumentSnapshot | undefined,
 ) => Effect.map(existingOf(ref, snapshot), (snapshot) => ({ snapshot }));
 
@@ -59,7 +63,7 @@ const snapshotOf = (
  * that doesn't exist, as the Admin SDK marks it with `exists`.
  */
 const sideOf = (
-  ref: Collection.DocumentReference<Collection.Any>,
+  ref: DocumentReference.DocumentReference<Collection.Any>,
   snapshot: Firestore.DocumentSnapshot,
 ): Effect.Effect<DocumentSnapshot.DocumentSnapshot<Collection.Any>> =>
   snapshot.exists ? existingOf(ref, snapshot) : Effect.succeed(DocumentSnapshot.missing(ref));
@@ -70,9 +74,15 @@ const sideOf = (
  */
 const changeOf =
   <S, A>(
-    side: (ref: Collection.DocumentReference<Collection.Any>, snapshot: S) => Effect.Effect<A>,
+    side: (
+      ref: DocumentReference.DocumentReference<Collection.Any>,
+      snapshot: S,
+    ) => Effect.Effect<A>,
   ) =>
-  (ref: Collection.DocumentReference<Collection.Any>, change: Firestore.Change<S> | undefined) =>
+  (
+    ref: DocumentReference.DocumentReference<Collection.Any>,
+    change: Firestore.Change<S> | undefined,
+  ) =>
     change === undefined
       ? Effect.die(new Error(`The event of "${ref.path}" carries no change`))
       : Effect.all({ before: side(ref, change.before), after: side(ref, change.after) });
@@ -85,7 +95,10 @@ const changeOf =
  */
 const conversion =
   <Data, Fields>(
-    read: (ref: Collection.DocumentReference<Collection.Any>, data: Data) => Effect.Effect<Fields>,
+    read: (
+      ref: DocumentReference.DocumentReference<Collection.Any>,
+      data: Data,
+    ) => Effect.Effect<Fields>,
     make: (input: Fields & { readonly id: string; readonly time: string }) => unknown,
   ) =>
   (trigger: DocumentTrigger.Any, event: Firestore.FirestoreEvent<Data>) =>

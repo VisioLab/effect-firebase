@@ -7,7 +7,7 @@
  * written and read as.
  *
  * A `DocumentPath` does not know which collection it points into, or what the
- * document holds. A {@link Collection.DocumentReference} does.
+ * document holds. A {@link DocumentReference.DocumentReference} does.
  *
  * @see {@link FirestoreSchema.DocumentPath} for storing an untyped reference in a document
  * @see {@link FirestoreSchema.DocumentReference} for storing a typed reference in a document
@@ -34,7 +34,7 @@ const TypeId = documentPath.TypeId;
  * **When to use**
  *
  * Use for a reference whose target collection the model does not know, or
- * does not care about. Prefer {@link Collection.DocumentReference}, through
+ * does not care about. Prefer {@link DocumentReference.DocumentReference}, through
  * {@link FirestoreSchema.DocumentReference}, when the field always points into
  * a known collection: it keeps the target's ids and model typed.
  *
@@ -44,7 +44,7 @@ const TypeId = documentPath.TypeId;
  * `toString` prints `DocumentPath(users/alice)`; `toJSON` keeps the path as a
  * field.
  *
- * @see {@link Collection.DocumentReference} for a reference that knows its collection and model
+ * @see {@link DocumentReference.DocumentReference} for a reference that knows its collection and model
  * @see {@link FirestoreSchema.DocumentPath} for the schema of this value
  *
  * @stability unstable

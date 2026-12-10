@@ -25,20 +25,22 @@
  * UserPosts.doc(alice, hello).path; // "users/alice/posts/hello"
  * ```
  *
+ * @see {@link DocumentReference} for the references to documents it builds
+ * @see {@link CollectionReference} for the references to collections it builds
  * @see {@link CollectionGroup} for reading every collection with one collection id at once
  * @see {@link DocumentPath} for a reference to a document as Firestore stores it in a field
  *
  * @stability unstable
  * @since 0.1.0
  */
-import type { Array, Brand, Equal, Inspectable, Option, Schema } from "effect";
+import type { Array, Brand, Inspectable, Schema } from "effect";
+import type * as CollectionReference from "./CollectionReference.ts";
+import type * as DocumentReference from "./DocumentReference.ts";
 import type * as DocumentSnapshot from "./DocumentSnapshot.ts";
 import type * as FirestoreModel from "./FirestoreModel.ts";
 import * as collection from "./internal/collection.ts";
 
 const CollectionTypeId = collection.CollectionTypeId;
-const CollectionReferenceTypeId = collection.CollectionReferenceTypeId;
-const DocumentReferenceTypeId = collection.DocumentReferenceTypeId;
 
 /**
  * One link of a collection's path: a segment and the model of the documents
@@ -112,8 +114,8 @@ type AncestorsOf<L extends Levels> = L extends readonly [...infer I, Level]
  * compiler see the result is assignable to `V`, as a type predicate must be.
  */
 type Contained<V, C extends Any> =
-  V extends DocumentReference<Any>
-    ? NarrowTo<V, DocumentReference<C>>
+  V extends DocumentReference.DocumentReference<Any>
+    ? NarrowTo<V, DocumentReference.DocumentReference<C>>
     : V extends DocumentSnapshot.Existing<Any>
       ? NarrowTo<V, DocumentSnapshot.Existing<C>>
       : V extends DocumentSnapshot.Missing<Any>
@@ -129,9 +131,9 @@ type NarrowTo<V, T> = Levels extends LevelsOf<V> ? V & T : V extends T ? V : nev
 
 /** The chain of the collection a reference or snapshot is in. */
 type LevelsOf<V> =
-  V extends DocumentReference<Collection<infer L>>
+  V extends DocumentReference.DocumentReference<Collection<infer L>>
     ? L
-    : V extends { readonly ref: DocumentReference<Collection<infer L>> }
+    : V extends { readonly ref: DocumentReference.DocumentReference<Collection<infer L>> }
       ? L
       : never;
 
@@ -170,7 +172,8 @@ export interface IdSchema<T extends string> extends Schema.Codec<T, string> {
  * reference once you have the ids that address it. Build one with
  * {@link make}, and nest one with {@link Collection.subcollection}.
  *
- * @see {@link CollectionReference} for a reference to one collection, with its ancestor ids filled in
+ * @see {@link CollectionReference.CollectionReference} for a reference to one collection, with its ancestor ids filled in
+ * @see {@link DocumentReference.DocumentReference} for a reference to one document in it
  * @see {@link CollectionGroup.CollectionGroup} for every collection with one collection id, read together
  *
  * @stability unstable
@@ -219,7 +222,9 @@ export interface Collection<L extends Levels> extends Inspectable.Inspectable {
    *
    * @see {@link DocumentReference.isDocumentReference} for checking that a value is a reference to any collection
    */
-  readonly contains: <V extends DocumentReference<Any> | DocumentSnapshot.DocumentSnapshot<Any>>(
+  readonly contains: <
+    V extends DocumentReference.DocumentReference<Any> | DocumentSnapshot.DocumentSnapshot<Any>,
+  >(
     value: V,
   ) => value is Contained<V, Collection<L>>;
 
@@ -255,7 +260,7 @@ export interface Collection<L extends Levels> extends Inspectable.Inspectable {
    *
    * @see {@link Collection.doc} for referencing one document in it
    */
-  collection(...ids: AncestorsOf<L>): CollectionReference<Collection<L>>;
+  collection(...ids: AncestorsOf<L>): CollectionReference.CollectionReference<Collection<L>>;
 
   /**
    * References a document in this collection, given one id per ancestor
@@ -267,9 +272,9 @@ export interface Collection<L extends Levels> extends Inspectable.Inspectable {
    * {@link Firestore.With.setDoc} and {@link Firestore.With.updateDoc} take it.
    *
    * @see {@link Collection.collection} for referencing the collection itself
-   * @see {@link fromPath} for a reference from a path string
+   * @see {@link DocumentReference.fromPath} for a reference from a path string
    */
-  doc(...ids: [...AncestorsOf<L>, IdOf<L>]): DocumentReference<Collection<L>>;
+  doc(...ids: [...AncestorsOf<L>, IdOf<L>]): DocumentReference.DocumentReference<Collection<L>>;
 }
 
 /**
@@ -301,7 +306,7 @@ export type Any = Collection<Levels>;
  * collection in a member, which TypeScript reads once the reference is used,
  * so the key can be named inside the model. A
  * {@link FirestoreSchema.DocumentReference} typed by the key reads back as
- * the same {@link DocumentReference} the collection gives.
+ * the same {@link DocumentReference.DocumentReference} the collection gives.
  *
  * A model that backs several collections, such as `users` and
  * `archivedUsers`, needs one key per collection, and references through them
@@ -370,82 +375,6 @@ export type Ancestors<C extends Any> = AncestorsOf<C["~levels"]>;
 export type DocumentSchema<C extends Any> = Leaf<C["~levels"]>[1];
 
 /**
- * A reference to one collection, with the ids of its ancestors filled in.
- *
- * **Details**
- *
- * Build one with {@link Collection.collection}. Two references are
- * `Equal` when they have the same path and come from the same definition, so
- * a `HashSet` or `HashMap` keeps references from different definitions apart.
- * {@link CollectionReference.Equivalence} compares the path alone.
- *
- * @see {@link Collection} for the definition it is built from
- * @see {@link DocumentReference} for a reference to one document
- * @see {@link CollectionReference.Equivalence} for comparing references by path alone
- * @see {@link CollectionReference.Order} for sorting references by path
- * @see {@link CollectionReference.isCollectionReference} for checking that a value is one
- *
- * @stability unstable
- * @category models
- * @since 0.1.0
- */
-export interface CollectionReference<C extends Any> extends Inspectable.Inspectable, Equal.Equal {
-  readonly [CollectionReferenceTypeId]: typeof CollectionReferenceTypeId;
-  /** The definition this reference was built from. */
-  readonly collection: C;
-  /** The ids that address it, from the root down. */
-  readonly ancestors: Readonly<Ancestors<C>>;
-  /** The collection id Firestore knows it by: the last segment of its path. */
-  readonly id: Leaf<C["~levels"]>[0];
-  /** The full path, such as `users/alice/posts`. */
-  readonly path: string;
-
-  /**
-   * References a document in this collection, by its own id.
-   *
-   * @see {@link Collection.doc} for referencing it from the definition with every id
-   */
-  doc(id: Id<C>): DocumentReference<C>;
-}
-
-/**
- * A typed reference to one document in a collection.
- *
- * **Details**
- *
- * It knows the {@link Collection} it was built from, so reads through it
- * decode with that collection's model and writes encode with it. Build one
- * with {@link Collection.doc}, {@link CollectionReference.doc} or
- * {@link fromPath}. Two references are `Equal` when they have the same path and
- * come from the same definition, so a `HashSet` or `HashMap` keeps references
- * from different definitions apart. {@link DocumentReference.Equivalence}
- * compares the path alone.
- *
- * @see {@link CollectionGroup.DocumentReference} for a reference into any collection of a group
- * @see {@link DocumentPath.DocumentPath} for the untyped path a reference is stored as in a field
- * @see {@link DocumentReference.Equivalence} for comparing references by path alone
- * @see {@link DocumentReference.Order} for sorting references by path
- * @see {@link DocumentReference.isDocumentReference} for checking that a value is one
- *
- * @stability unstable
- * @category models
- * @since 0.1.0
- */
-export interface DocumentReference<C extends Any> extends Inspectable.Inspectable, Equal.Equal {
-  readonly [DocumentReferenceTypeId]: typeof DocumentReferenceTypeId;
-  /** The definition of the collection holding it. */
-  readonly collection: C;
-  /** The ids that address its collection, from the root down. */
-  readonly ancestors: Readonly<Ancestors<C>>;
-  /** The document's own id. */
-  readonly id: Id<C>;
-  /** The full path, such as `users/alice/posts/hello`. */
-  readonly path: string;
-  /** A reference to the collection holding it. */
-  readonly parent: CollectionReference<C>;
-}
-
-/**
  * Checks whether a value is a collection definition.
  *
  * @see {@link CollectionReference.isCollectionReference} for a reference to a collection
@@ -498,7 +427,7 @@ export const isCollection: (u: unknown) => u is Any = collection.isCollection;
  * });
  * ```
  *
- * @see {@link fromPath} for a reference to a document of an existing collection from a path string
+ * @see {@link DocumentReference.fromPath} for a reference to a document of an existing collection from a path string
  * @see {@link CollectionGroup.make} for reading several collections with one collection id together
  *
  * @stability unstable
@@ -509,46 +438,3 @@ export const make: <const Segment extends string, S extends FirestoreModel.Any>(
   segment: Segment,
   schema: S,
 ) => Collection<readonly [readonly [Segment, S]]> = collection.make;
-
-/**
- * References the document of `collection` at a path string, such as
- * `users/alice/posts/hello`, or returns `None` when the path is not in that
- * collection.
- *
- * **When to use**
- *
- * Use when a path arrives as a string, such as from a URL, a message or a
- * stored {@link DocumentPath.DocumentPath}, and you know which collection it
- * should be in.
- *
- * **Details**
- *
- * The path is checked against every segment the collection was defined with,
- * so a path into another collection returns `None`, even one with the same
- * last segment. Every id in the path must be non-empty.
- *
- * @example Parsing a path
- * ```ts
- * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
- * import { Option, Schema } from "effect";
- *
- * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
- * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
- *
- * const Users = Collection.make("users", User);
- * const UserPosts = Users.subcollection("posts", Post);
- *
- * Option.isSome(Collection.fromPath(UserPosts, "users/alice/posts/hello")); // true
- * Option.isSome(Collection.fromPath(UserPosts, "orgs/acme/posts/hello")); // false
- * ```
- *
- * @see {@link Collection.doc} for a reference built from typed ids
- *
- * @stability unstable
- * @category constructors
- * @since 0.2.0
- */
-export const fromPath: <C extends Any>(
-  collection: C,
-  path: string,
-) => Option.Option<DocumentReference<C>> = collection.fromPath;

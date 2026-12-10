@@ -7,6 +7,7 @@ import {
   Patch,
   Timestamp,
 } from "@visiolab/effect-firebase/firestore";
+import type { DocumentReference } from "@visiolab/effect-firebase/firestore";
 import { Context, Effect, Schema, SchemaGetter } from "effect";
 import type { VariantSchema } from "effect/schema";
 import { describe, expect, test } from "tstyche";
@@ -516,7 +517,7 @@ describe("a field holding a Document Reference", () => {
   const post = Schema.decodeSync(FirestoreValue.toCodecFirestore(Post))({});
 
   test("decodes the paths a snapshot holds, typed by collection", () => {
-    expect(post.author).type.toBe<Collection.DocumentReference<typeof Users>>();
+    expect(post.author).type.toBe<DocumentReference.DocumentReference<typeof Users>>();
   });
 });
 

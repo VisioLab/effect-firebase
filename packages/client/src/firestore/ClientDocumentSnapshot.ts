@@ -34,7 +34,7 @@
  * @since 0.1.0
  */
 import { DocumentSnapshot } from "@visiolab/effect-firebase/firestore";
-import type { Collection } from "@visiolab/effect-firebase/firestore";
+import type { Collection, DocumentReference } from "@visiolab/effect-firebase/firestore";
 import * as snapshotMetadata from "./internal/snapshotMetadata.ts";
 
 /**
@@ -119,7 +119,7 @@ export type ClientDocumentSnapshot<C extends Collection.Any> = Existing<C> | Mis
  * @since 0.1.0
  */
 export const make = <C extends Collection.Any>(
-  ref: Collection.DocumentReference<C>,
+  ref: DocumentReference.DocumentReference<C>,
   data: unknown,
   metadata: SnapshotMetadata,
 ): ClientDocumentSnapshot<C> =>
@@ -136,7 +136,7 @@ export const make = <C extends Collection.Any>(
  * @since 0.1.0
  */
 export const existing = <C extends Collection.Any>(
-  ref: Collection.DocumentReference<C>,
+  ref: DocumentReference.DocumentReference<C>,
   data: unknown,
   metadata: SnapshotMetadata,
 ): Existing<C> => DocumentSnapshot.existing(ref, data, snapshotMetadata.extraOf(metadata));
@@ -151,6 +151,6 @@ export const existing = <C extends Collection.Any>(
  * @since 0.1.0
  */
 export const missing = <C extends Collection.Any>(
-  ref: Collection.DocumentReference<C>,
+  ref: DocumentReference.DocumentReference<C>,
   metadata: SnapshotMetadata,
 ): Missing<C> => DocumentSnapshot.missing(ref, snapshotMetadata.extraOf(metadata));

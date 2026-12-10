@@ -1,4 +1,5 @@
 import { Collection, DocumentSnapshot, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+import type { DocumentReference } from "@visiolab/effect-firebase/firestore";
 import { Callable, DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
 import { Context, Effect, type Layer, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
@@ -31,7 +32,7 @@ describe("DocumentTrigger.created", () => {
     >();
     type Event = DocumentTrigger.Event<typeof OnPostCreated>;
     expect<Event["snapshot"]>().type.toBe<DocumentSnapshot.Existing<typeof Posts>>();
-    expect<Event["ref"]>().type.toBe<Collection.DocumentReference<typeof Posts>>();
+    expect<Event["ref"]>().type.toBe<DocumentReference.DocumentReference<typeof Posts>>();
     expect<Event["id"]>().type.toBe<string>();
     expect<Event["time"]>().type.toBe<string>();
     expect<Event>().type.not.toHaveProperty("params");
@@ -67,7 +68,7 @@ describe("DocumentTrigger.deleted", () => {
     type Event = DocumentTrigger.Event<typeof OnPostDeleted>;
     expect<Event>().type.toBe<DocumentTrigger.Deleted<typeof Posts>>();
     expect<Event["snapshot"]>().type.toBe<DocumentSnapshot.Existing<typeof Posts>>();
-    expect<Event["ref"]>().type.toBe<Collection.DocumentReference<typeof Posts>>();
+    expect<Event["ref"]>().type.toBe<DocumentReference.DocumentReference<typeof Posts>>();
     expect<Event["id"]>().type.toBe<string>();
     expect<Event["time"]>().type.toBe<string>();
   });
@@ -85,7 +86,7 @@ describe("DocumentTrigger.updated", () => {
     expect<Event>().type.toBe<DocumentTrigger.Updated<typeof Posts>>();
     expect<Event["before"]>().type.toBe<DocumentSnapshot.Existing<typeof Posts>>();
     expect<Event["after"]>().type.toBe<DocumentSnapshot.Existing<typeof Posts>>();
-    expect<Event["ref"]>().type.toBe<Collection.DocumentReference<typeof Posts>>();
+    expect<Event["ref"]>().type.toBe<DocumentReference.DocumentReference<typeof Posts>>();
     expect<Event["id"]>().type.toBe<string>();
     expect<Event["time"]>().type.toBe<string>();
     expect<Event>().type.not.toHaveProperty("snapshot");
@@ -104,7 +105,7 @@ describe("DocumentTrigger.written", () => {
     expect<Event>().type.toBe<DocumentTrigger.Written<typeof Posts>>();
     expect<Event["before"]>().type.toBe<DocumentSnapshot.DocumentSnapshot<typeof Posts>>();
     expect<Event["after"]>().type.toBe<DocumentSnapshot.DocumentSnapshot<typeof Posts>>();
-    expect<Event["ref"]>().type.toBe<Collection.DocumentReference<typeof Posts>>();
+    expect<Event["ref"]>().type.toBe<DocumentReference.DocumentReference<typeof Posts>>();
     expect<Event["id"]>().type.toBe<string>();
     expect<Event["time"]>().type.toBe<string>();
   });

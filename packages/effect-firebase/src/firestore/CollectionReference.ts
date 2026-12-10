@@ -1,11 +1,11 @@
 /**
- * Comparing and recognising typed references to collections.
+ * Typed references to collections.
  *
- * A {@link Collection.CollectionReference} is built from a collection
- * definition with {@link Collection.collection}. This module holds what works
- * on any such reference, whichever definition built it: a guard, an
- * `Equivalence` and an `Order`, as `DateTime` holds `DateTime.Equivalence` and
- * `DateTime.Order`.
+ * A {@link CollectionReference} is built from a collection definition with
+ * {@link Collection.collection}. This module holds the type and what works on
+ * any such reference, whichever definition built it: a guard, an
+ * `Equivalence` and an `Order`, as `DateTime` holds `DateTime.DateTime` with
+ * `DateTime.Equivalence` and `DateTime.Order`.
  *
  * @example Sorting references to collections
  * ```ts
@@ -29,17 +29,60 @@
  * ```
  *
  * @see {@link Collection} for defining collections and building references
- * @see {@link DocumentReference} for comparing references to documents
+ * @see {@link DocumentReference} for typed references to documents
  *
  * @stability unstable
  * @since 0.4.0
  */
-import type { Equivalence as equivalence, Order as order } from "effect";
+import type { Equal, Equivalence as equivalence, Inspectable, Order as order } from "effect";
 import type * as Collection from "./Collection.ts";
-import * as collection from "./internal/collection.ts";
+import type * as DocumentReference from "./DocumentReference.ts";
+import * as collectionReference from "./internal/collectionReference.ts";
+
+const TypeId = collectionReference.TypeId;
 
 /**
- * Checks whether a value is a {@link Collection.CollectionReference}.
+ * A reference to one collection, with the ids of its ancestors filled in.
+ *
+ * **Details**
+ *
+ * Build one with {@link Collection.collection}. Two references are `Equal`
+ * when they have the same path and come from the same definition, so a
+ * `HashSet` or `HashMap` keeps references from different definitions apart.
+ * {@link Equivalence} compares the path alone.
+ *
+ * @see {@link Collection.Collection} for the definition it is built from
+ * @see {@link DocumentReference.DocumentReference} for a reference to one document
+ * @see {@link Equivalence} for comparing references by path alone
+ * @see {@link Order} for sorting references by path
+ * @see {@link isCollectionReference} for checking that a value is one
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.1.0
+ */
+export interface CollectionReference<C extends Collection.Any>
+  extends Inspectable.Inspectable, Equal.Equal {
+  readonly [TypeId]: typeof TypeId;
+  /** The definition this reference was built from. */
+  readonly collection: C;
+  /** The ids that address it, from the root down. */
+  readonly ancestors: Readonly<Collection.Ancestors<C>>;
+  /** The collection id Firestore knows it by: the last segment of its path. */
+  readonly id: C["segment"];
+  /** The full path, such as `users/alice/posts`. */
+  readonly path: string;
+
+  /**
+   * References a document in this collection, by its own id.
+   *
+   * @see {@link Collection.doc} for referencing it from the definition with every id
+   */
+  doc(id: Collection.Id<C>): DocumentReference.DocumentReference<C>;
+}
+
+/**
+ * Checks whether a value is a {@link CollectionReference}.
  *
  * **When to use**
  *
@@ -71,9 +114,8 @@ import * as collection from "./internal/collection.ts";
  * @category guards
  * @since 0.1.0
  */
-export const isCollectionReference: (
-  u: unknown,
-) => u is Collection.CollectionReference<Collection.Any> = collection.isCollectionReference;
+export const isCollectionReference: (u: unknown) => u is CollectionReference<Collection.Any> =
+  collectionReference.isCollectionReference;
 
 /**
  * Checks whether two collection references have the same path, whichever
@@ -123,8 +165,8 @@ export const isCollectionReference: (
  * @category instances
  * @since 0.4.0
  */
-export const Equivalence: equivalence.Equivalence<Collection.CollectionReference<Collection.Any>> =
-  collection.CollectionReferenceEquivalence;
+export const Equivalence: equivalence.Equivalence<CollectionReference<Collection.Any>> =
+  collectionReference.Equivalence;
 
 /**
  * Orders collection references by path, segment by segment and each segment
@@ -173,5 +215,4 @@ export const Equivalence: equivalence.Equivalence<Collection.CollectionReference
  * @category ordering
  * @since 0.4.0
  */
-export const Order: order.Order<Collection.CollectionReference<Collection.Any>> =
-  collection.CollectionReferenceOrder;
+export const Order: order.Order<CollectionReference<Collection.Any>> = collectionReference.Order;

@@ -50,7 +50,7 @@ declare module "effect/Schema" {
  * `Uint8Array`, a {@link FieldValue} sentinel, or an array or plain-object map
  * of Firestore Values.
  *
- * A typed {@link Collection.DocumentReference} is not one: Firestore stores
+ * A typed {@link DocumentReference.DocumentReference} is not one: Firestore stores
  * only its path, as a {@link DocumentPath.DocumentPath}.
  *
  * @stability unstable

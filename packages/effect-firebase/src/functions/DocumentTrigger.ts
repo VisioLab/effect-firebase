@@ -41,6 +41,7 @@
  */
 import type { Effect, Layer, Pipeable } from "effect";
 import type * as Collection from "../firestore/Collection.ts";
+import type * as DocumentReference from "../firestore/DocumentReference.ts";
 import type * as DocumentSnapshot from "../firestore/DocumentSnapshot.ts";
 import type * as FirebaseFunction from "./FirebaseFunction.ts";
 import type * as FunctionGroup from "./FunctionGroup.ts";
@@ -144,7 +145,7 @@ export interface BaseEvent<C extends Collection.Any> {
   /** When the change happened, as the CloudEvent's RFC 3339 `time`. */
   readonly time: string;
   /** The reference of the document that changed. */
-  readonly ref: Collection.DocumentReference<C>;
+  readonly ref: DocumentReference.DocumentReference<C>;
 }
 
 /**

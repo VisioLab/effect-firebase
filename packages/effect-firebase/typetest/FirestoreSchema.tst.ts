@@ -1,5 +1,6 @@
 import { Collection, FirestoreModel, FirestoreSchema } from "@visiolab/effect-firebase/firestore";
 import type {
+  DocumentReference,
   DocumentSnapshot,
   FieldValue,
   Firestore,
@@ -64,7 +65,7 @@ const PostReference = FirestoreSchema.DocumentReference(Posts);
 describe("DocumentReference", () => {
   test("is typed by the collection it points into", () => {
     expect<(typeof PostReference)["Type"]>().type.toBe<
-      Collection.DocumentReference<typeof Posts>
+      DocumentReference.DocumentReference<typeof Posts>
     >();
   });
 
@@ -160,7 +161,9 @@ declare const profile: Profile;
 describe("DocumentReference through a Collection Key", () => {
   describe("into the model's own collection", () => {
     test("reads back as a reference typed by the collection", () => {
-      expect(friend.bestFriend).type.toBe<Collection.DocumentReference<typeof Friends> | null>();
+      expect(friend.bestFriend).type.toBe<DocumentReference.DocumentReference<
+        typeof Friends
+      > | null>();
     });
 
     test("reads the document through the collection's model", () => {
@@ -184,7 +187,7 @@ describe("DocumentReference through a Collection Key", () => {
 
   describe("into a subcollection of the model's own collection", () => {
     test("reads back as a reference typed by the subcollection", () => {
-      expect(author.pinned).type.toBe<Collection.DocumentReference<typeof Notes> | null>();
+      expect(author.pinned).type.toBe<DocumentReference.DocumentReference<typeof Notes> | null>();
     });
 
     test("reads the document through the subcollection's model", () => {
@@ -208,8 +211,10 @@ describe("DocumentReference through a Collection Key", () => {
 
   describe("between two models that reference each other", () => {
     test("reads back as references typed by each other's collection", () => {
-      expect(writer.featured).type.toBe<Collection.DocumentReference<typeof Essays> | null>();
-      expect(essay.writer).type.toBe<Collection.DocumentReference<typeof Writers>>();
+      expect(writer.featured).type.toBe<DocumentReference.DocumentReference<
+        typeof Essays
+      > | null>();
+      expect(essay.writer).type.toBe<DocumentReference.DocumentReference<typeof Writers>>();
     });
 
     test("reads each document through its collection's model", () => {
@@ -241,17 +246,19 @@ describe("DocumentReference through a Collection Key", () => {
 
   describe("into one of two collections backed by the same model", () => {
     test("reads back as a reference typed by the collection its key names", () => {
-      expect(profile.successor).type.toBe<Collection.DocumentReference<typeof Profiles> | null>();
-      expect(profile.predecessor).type.toBe<Collection.DocumentReference<
+      expect(profile.successor).type.toBe<DocumentReference.DocumentReference<
+        typeof Profiles
+      > | null>();
+      expect(profile.predecessor).type.toBe<DocumentReference.DocumentReference<
         typeof ArchivedProfiles
       > | null>();
     });
 
     test("is not a reference into the other collection", () => {
-      expect(profile.predecessor).type.not.toBeAssignableTo<Collection.DocumentReference<
+      expect(profile.predecessor).type.not.toBeAssignableTo<DocumentReference.DocumentReference<
         typeof Profiles
       > | null>();
-      expect(profile.successor).type.not.toBeAssignableTo<Collection.DocumentReference<
+      expect(profile.successor).type.not.toBeAssignableTo<DocumentReference.DocumentReference<
         typeof ArchivedProfiles
       > | null>();
     });
@@ -289,7 +296,7 @@ describe("DocumentReference through a Collection Key", () => {
 
   test("is typed exactly as a reference into the collection when given one", () => {
     expect<FirestoreSchema.DocumentReference<typeof Friends>["Type"]>().type.toBe<
-      Collection.DocumentReference<typeof Friends>
+      DocumentReference.DocumentReference<typeof Friends>
     >();
   });
 });

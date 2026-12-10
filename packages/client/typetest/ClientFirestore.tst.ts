@@ -10,7 +10,7 @@ import {
   Firestore,
   FirestoreModel,
 } from "@visiolab/effect-firebase/firestore";
-import type { DocumentSnapshot } from "@visiolab/effect-firebase/firestore";
+import type { DocumentReference, DocumentSnapshot } from "@visiolab/effect-firebase/firestore";
 import { Effect, Layer, Schema, type Stream } from "effect";
 import type * as ClientSdk from "firebase/firestore";
 import { describe, expect, test } from "tstyche";
@@ -188,7 +188,7 @@ describe("ClientFirestore", () => {
 
   test("leaves Firestore reading a document without read options", () => {
     expect<Parameters<Firestore.Firestore["getDoc"]>>().type.toBe<
-      [ref: Collection.DocumentReference<Collection.Any>]
+      [ref: DocumentReference.DocumentReference<Collection.Any>]
     >();
   });
 
