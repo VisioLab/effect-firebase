@@ -22,11 +22,6 @@ import * as timestampSchema from "./timestampSchema.ts";
 /** @internal */
 export const isFirestoreValue = firestoreValueWalk.isFirestoreValue;
 
-/**
- * Accepts only Firestore Values. A declaration with no link to any canonical
- * format falls back to this, so a value Firestore cannot store fails at its own
- * path instead of being stored as a map.
- */
 const FirestoreValueSchema = Schema.declare<FirestoreValue.FirestoreValue>(isFirestoreValue, {
   expected: "a Firestore value",
   toCodecFirestore: () => undefined,
@@ -70,10 +65,6 @@ const representationId = (ast: SchemaAST.Declaration): unknown => {
   return Predicate.hasProperty(representation, "id") ? representation.id : undefined;
 };
 
-/**
- * Firestore's own types come first, so these win over the declaration's
- * `toCodecJson`, which would write a string.
- */
 const nativeLink = (ast: SchemaAST.Declaration): SchemaAST.Link | null | undefined => {
   switch (representationId(ast)) {
     case "effect/schema/Date":
@@ -111,17 +102,12 @@ const declarationStep = (
     Schema.make(SchemaAST.toEncoded(tp)),
   );
   const link = (getLink.value as GetLink)(typeParameters);
-  // `undefined` means the declaration is already canonical, and so is
-  // everything it holds: in Firestore form, or in JSON form, and every JSON
-  // value is a Firestore Value.
   return link === undefined
     ? ast
     : schemaAST.replaceEncoding(ast, [schemaAST.mapLink(link, recur)]);
 };
 
 const reorderUnion = (types: ReadonlyArray<SchemaAST.AST>): ReadonlyArray<SchemaAST.AST> => {
-  // Members written as strings go first, so a string member doesn't swallow
-  // them when reading back, as `toCodecJson` does.
   const priority = (ast: SchemaAST.AST): number => {
     const encoded = SchemaAST.toEncoded(ast);
     return SchemaAST.isBigInt(encoded) ||
@@ -143,8 +129,6 @@ const step = (ast: SchemaAST.AST, recur: (ast: SchemaAST.AST) => SchemaAST.AST):
   switch (ast._tag) {
     case "Declaration":
       return declarationStep(ast, recur);
-    // Unlike `Schema.toCodecJson`, `Schema.Any` is no escape hatch: the SDK
-    // mappings take Firestore Values only, so nothing else may get past here.
     case "Any":
     case "Unknown":
     case "ObjectKeyword":
@@ -158,9 +142,6 @@ const step = (ast: SchemaAST.AST, recur: (ast: SchemaAST.AST) => SchemaAST.AST):
     case "BigInt":
       return schemaAST.keywordToCodecStringTree(ast);
     case "Objects":
-      // A map's keys are strings, so a struct keyed by a symbol has no
-      // Firestore form. Derivation never fails: the struct takes Firestore
-      // Values only, and encoding one fails with a schema issue at its path.
       if (Array.some(ast.propertySignatures, (ps) => typeof ps.name !== "string")) {
         return schemaAST.replaceEncoding(ast, [unknownToFirestore]);
       }
@@ -184,9 +165,6 @@ const step = (ast: SchemaAST.AST, recur: (ast: SchemaAST.AST) => SchemaAST.AST):
     case "Arrays":
     case "Suspend":
       return schemaAST.recur(ast, recur);
-    // `null`, `boolean`, `number` and `string` are already Firestore Values,
-    // and so are the members of an enum and a template literal. `never` holds
-    // no value to convert.
     case "Null":
     case "Boolean":
     case "Number":

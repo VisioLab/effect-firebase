@@ -15,10 +15,6 @@ const Comments = Posts.subcollection("comments", Comment);
 
 const alice = Users.id.make("alice");
 
-/**
- * Ids that share prefixes, and the characters around U+FFFF, so that two paths
- * often tie on a segment and differ on the next.
- */
 const Ids = Schema.Literals(["a", "a-b", "\u{1F600}", "\uFFFF"]);
 const hello = Posts.id.make("hello");
 
@@ -35,7 +31,6 @@ describe("CollectionReference", () => {
   });
 });
 
-/** A separately built `users/{id}/posts`, so references into it share paths with `Posts` but not the definition. */
 const OtherPosts = Collection.make("users", User).subcollection("posts", Post);
 
 describe("CollectionReference.Equivalence", () => {
@@ -85,7 +80,6 @@ const isComments = (
   ref: PostsOrComments,
 ): ref is CollectionReference.CollectionReference<typeof Comments> => ref.collection === Comments;
 
-/** Collection references at two depths, so that orders compare paths of different lengths. */
 const collectionReferences = <A extends string>(ids: Schema.Codec<A, unknown>) =>
   Arbitrary.map(
     Arbitrary.schema(Schema.Tuple([ids, Schema.Option(ids)])),

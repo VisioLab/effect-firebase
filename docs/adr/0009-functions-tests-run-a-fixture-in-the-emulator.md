@@ -1,0 +1,18 @@
+# Functions tests run a fixture in the Functions emulator
+
+`packages/functions` and the `CallableClient` tests of `packages/client` test deployed Functions, not handlers called in process. They call Callables and write the documents Document Triggers watch through the Functions emulator, which serves `tools/functions-fixture`. The root `firebase.json` points its `functions` source at that package, and `vp run emulator` bundles it into `dist` before starting the emulators, all under the project `demo-effect-firebase`. The `firestore()` helpers of the Document Trigger tests (`DocumentTrigger.test.ts`, `DocumentTriggerFailures.test.ts`, `MixedFunctionGroup.test.ts`) write to that project, because writes to another one fire nothing.
+
+**The fixture's shape.** `tools/functions-fixture/src/contract.ts` holds the Callables and Document Triggers the fixture serves, shared with the tests that call them or write what they watch. It imports only `effect` and the portable core, as an app's shared contract would. Its `Audited` middleware puts `Audit` outside `Authenticated`, so `Audit` logs the rejection of a signed-out call. The fixture's `vite.config.ts` bundles everything except the Firebase SDKs: firebase-tools must load the real `firebase-functions` to discover each export's `__endpoint`. Node resolves the SDKs from the fixture's own `node_modules`, so they are its only `dependencies`; what the bundle inlines, such as the workspace packages, whose exports resolve to TypeScript source, is in `devDependencies`.
+
+**Records.** What a test cannot read from a response, such as the events a trigger received, the fixture appends as JSON lines to files at its package root (`tools/functions-fixture/src/records.ts`), never truncating them. Each path resolves the same from the source the tests import and from the bundle the emulator loads, as both sit one folder below the package root. The emulator does not reload on changes to `.log` files, and `firebase.json` ignores them. `packages/functions/tests/records.ts` reads them back: `waitForLine` waits for the first matching line and fails after 20 seconds by default, because the first event of a trigger also starts its worker.
+
+**What the emulator does differently from production**, and how the tests allow for it:
+
+- The emulator never delivers an event again, even with `retry`, so in `DocumentTriggerFailures.test.ts` any second attempt would be the library's own, which is what the "adds no retry of its own" test checks.
+- It kills the worker of a function that failed, and can hand the next event to that dying worker, which drops the event for good. `runTask` creates another task when no span comes for the first.
+- It replaces a worker whose function threw, so every event after a failure meets a Layer not built yet. The test that a failed Layer build is logged and built again on the next event therefore runs in process.
+- A warm instance from an earlier run may have built a Layer already, so `CallableFunction.test.ts` (`flaky`) and `CallableFunctionSpan.test.ts` accept that the failed or first build shows only in what the call answers with.
+- Google's front end sends the caller's address and the emulator does not, so `CallableFunctionLogging.test.ts` sends `X-Forwarded-For` itself.
+- The emulator names the function deployed as `posts-onCreated` `posts.onCreated` (`MixedFunctionGroup.test.ts`).
+
+**Deployment metadata.** Tests assert on an export's `__endpoint` because that is what firebase-tools reads from each export to discover and deploy it: its trigger, its database and its retry setting (`DocumentTriggerFailures.test.ts`, `CallableFunction.test.ts`).

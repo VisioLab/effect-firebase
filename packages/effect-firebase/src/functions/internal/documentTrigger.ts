@@ -10,11 +10,7 @@ export const TypeId = "~@visiolab/effect-firebase/functions/DocumentTrigger";
 /** @internal */
 export const kind = "DocumentTrigger";
 
-/**
- * The changes to a document a trigger can listen to.
- *
- * @internal
- */
+/** @internal */
 export type EventKind = "created" | "deleted" | "updated" | "written";
 
 /** @internal */
@@ -40,29 +36,13 @@ export const make = (fields: Fields): Fields =>
 export const isDocumentTrigger = (u: unknown): u is Fields =>
   typeof u === "object" && u !== null && TypeId in u;
 
-/**
- * A handler as it sits in the context: the services it was built with are
- * already provided, so it needs only those of the event. A trigger declares
- * no errors, so what it fails with has no known type.
- *
- * @internal
- */
+/** @internal */
 export type HandlerService = (event: unknown) => Effect.Effect<void, Types.unhandled>;
 
-/**
- * What `toLayer` takes, with the types its signature has already checked
- * erased.
- *
- * @internal
- */
+/** @internal */
 export type HandlerInput = HandlerService | Effect.Effect<HandlerService>;
 
-/**
- * The key of the handler of the Document Trigger `name` in `group`, or in no
- * group.
- *
- * @internal
- */
+/** @internal */
 export const handlerKey = (group: string | undefined, name: string) =>
   FirebaseFunction.handlerKey<HandlerService>(group, name);
 
@@ -72,7 +52,6 @@ export const toLayer = (group: string | undefined, name: string, handler: Handle
     handlerKey(group, name),
     Effect.gen(function* () {
       const run = Effect.isEffect(handler) ? yield* handler : handler;
-      // The services the Layer was built with, under those of the event.
       const built = yield* Effect.context<never>();
       return (event: unknown) =>
         Effect.updateContext(run(event), (call: Context.Context<never>) =>
@@ -85,14 +64,7 @@ export const toLayer = (group: string | undefined, name: string, handler: Handle
 export const serve = (group: FirebaseFunction.Group | undefined, trigger: Fields) =>
   Effect.service(handlerKey(group?.identifier, trigger.name));
 
-/**
- * The path pattern of the documents of `collection`, with a wildcard of its
- * own for each ancestor id and for the document id:
- * `users/{id0}/posts/{id1}`. The wildcards are only ever read back through
- * the event's document path, so their names are free.
- *
- * @internal
- */
+/** @internal */
 export const documentPattern = (collection: Collection.Any): string =>
   pipe(
     collection.path,
@@ -118,20 +90,10 @@ export const createdEvent = <C extends Collection.Any>(input: {
   snapshot: input.snapshot,
 });
 
-/**
- * A `deleted` event has the shape of a `created` one, with the document as it
- * was just before it was deleted.
- *
- * @internal
- */
+/** @internal */
 export const deletedEvent = createdEvent;
 
-/**
- * The event of a change with a document on each side. Both sides are at the
- * same reference; `ref` is taken from `after`.
- *
- * @internal
- */
+/** @internal */
 export const changeEvent = <
   C extends Collection.Any,
   S extends DocumentSnapshot.DocumentSnapshot<C>,

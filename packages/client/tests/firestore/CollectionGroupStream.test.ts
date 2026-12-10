@@ -5,9 +5,6 @@ import * as App from "../../src/app/App.ts";
 import * as ClientFirestore from "../../src/firestore/ClientFirestore.ts";
 import { emulator, fresh, listening } from "./emulator.ts";
 
-// How a Collection Group listener follows changes is in the conformance suite;
-// these tests cover the Snapshot Metadata only the client has.
-
 const projectId = "demo-client-collection-group-stream";
 
 const layer = ClientFirestore.layer({ emulator }).pipe(
@@ -45,8 +42,6 @@ describe("streamDocs of a Collection Group", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
-  // Live, because acknowledging a write waits on the SDK's own connection
-  // rather than on the test clock.
   it.live("with includeMetadataChanges, emits again once a write is acknowledged", () =>
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);

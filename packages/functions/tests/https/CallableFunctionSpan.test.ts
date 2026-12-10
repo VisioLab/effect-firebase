@@ -31,10 +31,6 @@ const readSpans = (): ReadonlyArray<RecordedSpan> =>
       )
     : [];
 
-/**
- * Calls the Callable Function `deployedName` with a fresh call id, sending
- * `headers` as they are, the way any HTTP client would.
- */
 const call = (deployedName: string, headers: Record<string, string> = {}) =>
   Effect.promise(async () => {
     const callId = crypto.randomUUID();
@@ -50,7 +46,6 @@ const call = (deployedName: string, headers: Record<string, string> = {}) =>
     return callId;
   });
 
-/** The server span of the call `callId`: the parent of the span its handler opened. */
 const serverSpanOf = (callId: string) => {
   const spans = readSpans();
   const handler = Array.findFirst(
@@ -109,7 +104,6 @@ describe("CallableFunction spans", () => {
             },
           });
         }
-        // On a warm emulator an earlier run's first call built the Layer.
         if (!builtBefore) {
           const build = Array.findFirst(childrenOf(first), (span) => span.name === "fixture.build");
           assert(Option.isSome(build));

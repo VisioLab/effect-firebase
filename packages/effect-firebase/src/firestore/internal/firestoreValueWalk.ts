@@ -1,9 +1,3 @@
-/**
- * The one walk over Firestore Values that the guard and both SDK mappings
- * share: the path to each value, the scalars, arrays and maps, and how a
- * value outside the union is reported. What differs per SDK is only how each
- * kind of value in {@link kinds} becomes the SDK's own, and back.
- */
 import { Array as Array_, Data, Equal, Option, pipe, Record as Record_, Result } from "effect";
 import { FirestoreError } from "./firestoreError.ts";
 import type * as FirestoreValue from "../FirestoreValue.ts";
@@ -25,11 +19,6 @@ export const formatFieldPath = (path: FieldPath): string =>
         Array_.join(""),
       )}"`;
 
-/**
- * The kinds of Firestore Value other than scalars, arrays and maps, each with
- * the guard that recognises it. Adding a kind here makes every SDK's
- * {@link Writer} name it too.
- */
 const kinds = {
   bytes: (u: unknown): u is Uint8Array => u instanceof Uint8Array,
   timestamp: timestamp.isTimestamp,
@@ -44,11 +33,7 @@ const kinds = {
 
 type Guarded<F> = F extends ((u: unknown) => u is infer A) ? A : never;
 
-/**
- * Each kind of Firestore Value that is not a scalar, array or map, by name.
- *
- * @internal
- */
+/** @internal */
 export type Kinds = { readonly [K in keyof typeof kinds]: Guarded<(typeof kinds)[K]> };
 
 const kindNames = Record_.keys(kinds);
@@ -60,31 +45,15 @@ const kindOf = (u: object): keyof Kinds | undefined =>
     Option.getOrUndefined,
   );
 
-/**
- * Walks the value a kind holds, such as an array union's elements: `key` is
- * where `child` sits within it.
- *
- * @internal
- */
+/** @internal */
 export type Walk = (child: unknown, key: string | number) => unknown;
 
-/**
- * How one SDK writes each kind of Firestore Value that is not a scalar, array
- * or map.
- *
- * @internal
- */
+/** @internal */
 export type Writer = {
   readonly [K in keyof Kinds]: (value: Kinds[K], walk: Walk) => unknown;
 };
 
-/**
- * How one SDK's values read back as Firestore Values. It hands back
- * `undefined` for a value it leaves to the walk - a scalar, array or map -
- * and calls `fail` for one of its own it cannot read.
- *
- * @internal
- */
+/** @internal */
 export type Reader = (
   value: object,
   context: {
@@ -93,11 +62,7 @@ export type Reader = (
   },
 ) => FirestoreValue.FirestoreValue | undefined;
 
-/**
- * A map: a plain object whose keys are all strings.
- *
- * @internal
- */
+/** @internal */
 export const isMap = (u: unknown): u is Record<string, unknown> => {
   if (typeof u !== "object" || u === null) return false;
   const proto: unknown = Object.getPrototypeOf(u);
@@ -111,7 +76,6 @@ const describe = (u: object): string => {
   return name === undefined ? "an object with no prototype" : `a ${name}`;
 };
 
-/** A value outside the Firestore Value union, at `path`. */
 class Outside extends Data.Error<{
   readonly kind: string;
   readonly value: unknown;
@@ -120,11 +84,6 @@ class Outside extends Data.Error<{
 
 const unhandled: unique symbol = Symbol("unhandled");
 
-/**
- * Walks `value`, handing every object to `visit` first and then walking
- * arrays and maps itself. Throws {@link Outside} at the first value that is
- * none of these, or that contains itself.
- */
 const walk = (
   value: unknown,
   visit: (
@@ -192,7 +151,6 @@ const write = (value: unknown, writer: Writer): unknown =>
 
 const keep = <A>(value: A): A => value;
 
-/** Builds nothing: walking with it only checks a value is a Firestore Value. */
 const checker: Writer = {
   bytes: keep,
   timestamp: keep,
@@ -216,13 +174,7 @@ export const isFirestoreValue = (u: unknown): u is FirestoreValue.FirestoreValue
   }
 };
 
-/**
- * Whether two Firestore Values are the same, as Firestore would store them:
- * scalars by value, arrays and maps element by element and key by key, bytes
- * byte by byte, and every other kind as that kind tells its values apart.
- *
- * @internal
- */
+/** @internal */
 export const equals = (self: unknown, that: unknown): boolean => {
   if (Object.is(self, that)) {
     return true;
@@ -271,13 +223,7 @@ export const equals = (self: unknown, that: unknown): boolean => {
   }
 };
 
-/**
- * Turns a Firestore Value into an SDK's own value through `writer`. A value
- * outside the union is a defect, since `toCodecFirestore` only ever encodes
- * Firestore Values.
- *
- * @internal
- */
+/** @internal */
 export const toSdk = (value: FirestoreValue.FirestoreValue, writer: Writer): unknown => {
   try {
     return write(value, writer);
@@ -290,13 +236,7 @@ export const toSdk = (value: FirestoreValue.FirestoreValue, writer: Writer): unk
   }
 };
 
-/**
- * Turns what an SDK read into a Firestore Value through `reader`, failing on
- * a value outside the union, such as a vector, and naming the field that
- * holds it.
- *
- * @internal
- */
+/** @internal */
 export const fromSdk = (
   value: unknown,
   reader: Reader,
@@ -323,13 +263,7 @@ export const fromSdk = (
   }
 };
 
-/**
- * Reads what an SDK holds for the document at `path` as Firestore Values
- * through `reader`, keeping `undefined` - a document that is not there - as
- * it is.
- *
- * @internal
- */
+/** @internal */
 export const readDocument = (
   path: string,
   data: unknown,
@@ -347,10 +281,6 @@ export const readDocument = (
           }),
       );
 
-/**
- * Reads Firestore Values as they are, walking into the values a kind holds,
- * so that only a value outside the union fails.
- */
 const asIs: Reader = (u, { walk }) => {
   const kind = kindOf(u);
   if (kind === "arrayUnion" || kind === "arrayRemove") {
@@ -359,13 +289,6 @@ const asIs: Reader = (u, { walk }) => {
   return kind === undefined ? undefined : (u as FirestoreValue.FirestoreValue);
 };
 
-/**
- * Checks that what a backend read for the document at `path` is made of
- * Firestore Values, failing as {@link readDocument} does on one that is not.
- * It hands back `data` itself, so `undefined` - a document that is not there -
- * stays as it is.
- *
- * @internal
- */
+/** @internal */
 export const checkDocument = <A>(path: string, data: A): Result.Result<A, FirestoreError> =>
   Result.map(readDocument(path, data, asIs), () => data);

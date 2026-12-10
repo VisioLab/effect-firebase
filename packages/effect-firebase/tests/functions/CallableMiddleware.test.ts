@@ -37,7 +37,6 @@ describe("Callable.handler", () => {
   it.effect("runs the handler with a stub middleware that provides a fake Caller", () =>
     Effect.gen(function* () {
       const whoAmI = yield* Callable.handler(WhoAmI);
-      // Signed out, yet the stub lets the call through as Grace.
       expect(yield* whoAmI({ greeting: "Hi" }, {})).toBe("Hi, grace!");
     }).pipe(
       Effect.provide(
@@ -202,8 +201,6 @@ describe("Callable.handler", () => {
   it.effect("wraps earlier middleware in later middleware, so an outer one provides", () =>
     Effect.gen(function* () {
       const order: Array<string> = [];
-      // `Admin` requires the Caller, which `Authenticated`, attached after it
-      // and so outside it, provides.
       const Purge = Callable.make("purge", { success: Schema.String })
         .middleware(Admin)
         .middleware(Caller.Authenticated);
@@ -236,10 +233,8 @@ describe("Callable.handler", () => {
   );
 });
 
-/** A middleware that provides and requires nothing. */
 class Recorder extends CallableMiddleware.Service<Recorder>()("test/Recorder") {}
 
-/** A middleware that requires the Caller from a middleware outside it. */
 class Admin extends CallableMiddleware.Service<Admin, { requires: Caller.Caller }>()("test/Admin", {
   error: CallableError.PermissionDenied,
 }) {}

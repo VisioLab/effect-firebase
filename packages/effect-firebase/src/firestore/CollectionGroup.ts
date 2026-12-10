@@ -108,21 +108,15 @@ export type DocumentReference<G extends Any> =
       : never
     : never;
 
-/** Whether `A` and `B` are the same type, rather than one fitting the other. */
 type Same<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
-/**
- * Whether `A` and `B` are the same path. A path with a segment only known as
- * `string` could be any path, so it is never taken for another here.
- */
 type SamePath<A extends ReadonlyArray<string>, B extends ReadonlyArray<string>> = string extends
   | A[number]
   | B[number]
   ? false
   : Same<A, B>;
 
-/** Whether a member of `Members` other than the one at `K` sits at `C`'s path. */
 type PathTakenElsewhere<
   Members extends ReadonlyArray<Collection.Any>,
   K,
@@ -229,10 +223,6 @@ export const isCollectionGroup: (u: unknown) => u is Any = collectionGroup.isCol
 export const make: <const Members extends Array.NonEmptyReadonlyArray<Collection.Any>>(
   ...members: Valid<Members>
 ) => CollectionGroup<Members[number]> = collectionGroup.make;
-
-// How the SDK packages match each document a group read finds to its
-// collection. Not API: they reach it here because a package can only import
-// another's public modules.
 
 /**
  * References the document at `path` in whichever collection of `group` sits

@@ -26,7 +26,6 @@
  */
 import { Context, Effect, Layer, Schema } from "effect";
 import type * as Admin from "firebase-admin/app";
-// Only the module's documentation links to these.
 // oxlint-disable-next-line no-unused-vars
 import type * as Auth from "../auth/Auth.ts";
 // oxlint-disable-next-line no-unused-vars

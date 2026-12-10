@@ -9,7 +9,6 @@ class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {
 const Users = Collection.make("users", User);
 const alice = Users.id.make("alice");
 
-/** What the scripted SDK throws for a conflict, and retries. */
 class SdkError extends Error {
   readonly code: string;
   constructor(code: string) {
@@ -18,16 +17,10 @@ class SdkError extends Error {
   }
 }
 
-/** The transaction object the scripted SDK hands its callback. */
 interface SdkTransaction {
   readonly attempt: number;
 }
 
-/**
- * A runner that behaves like an SDK's `runTransaction`: it runs the callback
- * and retries it, up to `maxAttempts` (5 where unset), while what it threw has
- * the code `aborted`, and otherwise rejects with what the callback threw.
- */
 const scriptedRunner = () => {
   const thrown: Array<unknown> = [];
   const options: Array<Firestore.TransactionHookOptions> = [];
@@ -59,13 +52,8 @@ const scriptedRunner = () => {
   };
 };
 
-/** A hook no test scripted: reaching it is a bug in the test. */
 const unscripted = (name: string) => () => Effect.die(`The ${name} hook was not scripted`);
 
-/**
- * A Firestore whose transactions run through `transactionFromCallback` over
- * `run`, with `operations` answering each attempt's reads and writes.
- */
 const firestoreOver = (
   run: Firestore.TransactionFromCallbackOptions<SdkTransaction>["run"],
   operations: (
@@ -100,21 +88,22 @@ const firestoreOver = (
   });
 
 describe("transactionFromCallback", () => {
-  it.effect("does not retry a body's own failure, and fails with it unwrapped", () =>
-    Effect.gen(function* () {
-      const runner = scriptedRunner();
-      const firestore = firestoreOver(runner.run);
-      // An error of the body's own that happens to carry a code the SDK retries.
-      const own = new SdkError("aborted");
+  it.effect(
+    "does not retry a body's own failure, even one with a code the SDK retries, and fails with it unwrapped",
+    () =>
+      Effect.gen(function* () {
+        const runner = scriptedRunner();
+        const firestore = firestoreOver(runner.run);
+        const own = new SdkError("aborted");
 
-      const error = yield* Effect.flip(firestore.runTransaction(Effect.fail(own)));
+        const error = yield* Effect.flip(firestore.runTransaction(Effect.fail(own)));
 
-      expect(error).toBe(own);
-      expect(runner.attempts).toBe(1);
-      assert(runner.thrown.length === 1);
-      expect(runner.thrown[0]).not.toBe(own);
-      expect((runner.thrown[0] as { code?: unknown }).code).toBeUndefined();
-    }),
+        expect(error).toBe(own);
+        expect(runner.attempts).toBe(1);
+        assert(runner.thrown.length === 1);
+        expect(runner.thrown[0]).not.toBe(own);
+        expect((runner.thrown[0] as { code?: unknown }).code).toBeUndefined();
+      }),
   );
 
   it.effect("hands a read answered as ABORTED to the SDK as its own error, which retries it", () =>
@@ -176,8 +165,6 @@ describe("transactionFromCallback", () => {
     Effect.gen(function* () {
       const started = yield* Deferred.make<void>();
       const events: Array<string> = [];
-      // Rolls back a while after the callback rejects, as an SDK talking to
-      // Firestore would.
       const run = async <A>(callback: (transaction: SdkTransaction) => Promise<A>) => {
         try {
           return await callback({ attempt: 1 });

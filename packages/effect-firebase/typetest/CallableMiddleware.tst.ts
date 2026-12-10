@@ -1,5 +1,3 @@
-// The tests run Effects with requirements left on purpose, to check they are
-// type errors; the language service would flag each of them a second time.
 // @effect-diagnostics missingEffectContext:off
 import {
   Callable,
@@ -13,7 +11,6 @@ import { describe, expect, test } from "tstyche";
 
 class Config extends Context.Service<Config, { readonly greeting: string }>()("test/Config") {}
 
-/** Requires the Caller from a middleware outside it. */
 class Admin extends CallableMiddleware.Service<Admin, { requires: Caller.Caller }>()("test/Admin", {
   error: CallableError.PermissionDenied,
 }) {}

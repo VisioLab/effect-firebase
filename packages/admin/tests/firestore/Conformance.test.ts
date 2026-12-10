@@ -9,8 +9,6 @@ import { clear } from "./emulator.ts";
 
 const projectId = "demo-admin-conformance";
 
-// Clears the project each time the layer is built, which is before each test,
-// so a failed test leaves its documents behind to look at.
 const layer = AdminFirestore.layer().pipe(
   Layer.provide(App.layer({ projectId }, "conformance")),
   Layer.provide(Layer.effectDiscard(clear(projectId))),
@@ -18,7 +16,6 @@ const layer = AdminFirestore.layer().pipe(
 
 describe("AdminFirestore, against the emulator, conformance", () => {
   testFirestore(layer, {
-    // The very number the Admin SDK reads as ABORTED.
     abortCode: 10,
     seedRaw: (path, data) =>
       Effect.flatMap(AdminFirestore.AdminFirestore, ({ instance }) =>

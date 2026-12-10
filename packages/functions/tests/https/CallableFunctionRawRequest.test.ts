@@ -4,7 +4,6 @@ import { Callable, CallableRequest } from "@visiolab/effect-firebase/functions";
 import type * as Https from "firebase-functions/v2/https";
 import * as Functions from "../../src/Functions.ts";
 
-/** What `echo` saw of its `rawRequest`. */
 const Seen = Schema.Struct({
   method: Schema.String,
   url: Schema.String,
@@ -15,7 +14,6 @@ const Seen = Schema.Struct({
 
 const Echo = Callable.make("echo", { success: Seen });
 
-/** An Express request as `firebase-functions` hands one over, with only what the conversion reads. */
 const expressRequest = (rawBody: Buffer) =>
   ({
     method: "post",
@@ -27,7 +25,6 @@ const expressRequest = (rawBody: Buffer) =>
     get: (name: string) => (name === "host" ? "127.0.0.1:5001" : undefined),
   }) as unknown as Https.Request;
 
-/** Runs `echo` in process, as `firebase-functions` would on a call, with `onRead` run before the body is read. */
 const call = (rawBody: Buffer, onRead: () => void) => {
   const { echo } = Functions.make(
     Echo,

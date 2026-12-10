@@ -11,9 +11,6 @@ import * as App from "../../src/app/App.ts";
 import * as AdminFirestore from "../../src/firestore/AdminFirestore.ts";
 import { clear } from "./emulator.ts";
 
-// How a listener follows changes is in the conformance suite; these tests stand
-// in for the SDK's listener to see it detached and failing.
-
 const projectId = "demo-streams";
 
 const layer = AdminFirestore.layer().pipe(Layer.provide(App.layer({ projectId }, "streams")));
@@ -53,8 +50,6 @@ describe("Firestore.streamDoc", () => {
     Effect.gen(function* () {
       const firestore = yield* fresh;
 
-      // The Admin SDK skips security rules, so the emulator never refuses it a
-      // listener; the SDK reporting a failure is stood in for instead.
       const cause = new Error("dropped");
       const spy = vi
         .spyOn(DocumentReference.prototype, "onSnapshot")

@@ -26,7 +26,6 @@ import * as timestampSchema from "./timestampSchema.ts";
 /** @internal */
 export const Timestamp: FirestoreSchema.Timestamp = timestampSchema.Timestamp;
 
-/** A geopoint's JSON form, checked as `GeoPoint.make` checks its coordinates. */
 const GeoPointJson = Schema.Struct({
   latitude: Schema.Finite.check(
     Schema.isBetween(geoPoint.latitudeRange, {
@@ -62,7 +61,6 @@ export const GeoPoint: FirestoreSchema.GeoPoint = Schema.declare<GeoPoint_.GeoPo
   },
 );
 
-/** A document path's JSON form, checked as `DocumentPath.make` checks it. */
 const DocumentPathJson = Schema.String.check(
   Schema.isPattern(documentPath.documentPathPattern, {
     message: "Expected a path to a document: an even number of non-empty segments",
@@ -89,8 +87,6 @@ export const DocumentReference = <C extends Collection.Any>(
   collection: C,
 ): FirestoreSchema.DocumentReference<C> => {
   const pattern = collection_.pattern(collection);
-  // The public type resolves a Collection Key to its collection, which the
-  // compiler cannot follow for a generic `C`; for a collection it is the same.
   const schema = Schema.declare<DocumentReference_.DocumentReference<C>>(
     (u): u is DocumentReference_.DocumentReference<C> =>
       documentReference.isDocumentReference(u) && u.collection === collection,
@@ -101,8 +97,6 @@ export const DocumentReference = <C extends Collection.Any>(
       },
       expected: `a reference to a document in ${pattern}`,
       toEquivalence: () => documentReference.Equivalence,
-      // Firestore stores the path alone, so reading one back checks it against
-      // `collection`'s segments and builds `collection`'s own reference.
       toCodecFirestore: () =>
         Schema.link<DocumentReference_.DocumentReference<C>>()(
           DocumentPath.annotate({ expected: `a reference to a document in ${pattern}` }),
@@ -124,8 +118,6 @@ export const DocumentReference = <C extends Collection.Any>(
             ),
           },
         ),
-      // JSON is checked by a pattern instead, so the JSON Schema states the
-      // rule and decoding only builds the reference.
       toCodecJson: () =>
         Schema.link<DocumentReference_.DocumentReference<C>>()(
           Schema.String.check(
@@ -202,15 +194,6 @@ export const DeleteField: FirestoreSchema.DeleteField = Schema.declare<FieldValu
 export const DeleteFieldOr = <S extends Schema.Top>(schema: S): FirestoreSchema.DeleteFieldOr<S> =>
   Schema.Union([DeleteField, schema]);
 
-/**
- * Declares a sentinel that carries elements, each of them run through `item` -
- * decoded on the way in and encoded on the way out, as `Schema.Option` does
- * with what it holds.
- *
- * Its Firestore form is the same sentinel, holding the elements in their own
- * Firestore form: `toCodecFirestore` links it to a sentinel of `item`'s derived
- * codec, so a `DateTimeUtc` among them is stored as a timestamp.
- */
 const elementsSentinel = <Sentinel extends { readonly elements: ReadonlyArray<unknown> }>(
   name: string,
   is: (u: unknown) => u is Sentinel,
@@ -250,7 +233,6 @@ const elementsSentinel = <Sentinel extends { readonly elements: ReadonlyArray<un
   return <S extends Schema.Top>(item: S) =>
     declareSentinel(item, ([encoded]) =>
       Schema.link<Sentinel>()(
-        // Already in Firestore form, elements and all, so derivation leaves it.
         declareSentinel(firestoreValue.toCodecFirestore(encoded), () => undefined),
         SchemaTransformation.passthrough(),
       ),

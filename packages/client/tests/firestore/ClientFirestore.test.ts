@@ -35,8 +35,6 @@ import { clear, emulator, fresh, holding, offline } from "./emulator.ts";
 
 const projectId = "demo-client-firestore";
 
-// A named app keeps each run independent of whatever the default app is, and of
-// the apps the other suites register.
 const layer = ClientFirestore.layer({ emulator }).pipe(
   Layer.provideMerge(App.layer({ projectId }, "firestore")),
 );
@@ -90,9 +88,6 @@ describe("ClientFirestore", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  // The SDK memoizes a database on the app and refuses to reopen one under
-  // settings that disagree, which is what makes it observable from here whether
-  // the options reached it at all.
   const opened = (name: string, options: ClientFirestore.Options) =>
     Effect.fn(function* (app: App.App) {
       return yield* Effect.provide(
@@ -118,11 +113,9 @@ describe("ClientFirestore", () => {
       const app = Client.initializeApp({ projectId: "demo-fs-database" }, "fs-database");
       initializeFirestore(app, { localCache: memoryLocalCache() }, "other");
 
-      // The default database was never opened, so settings of its own are fine.
       const byDefault = yield* opened("default", { localCache: persistentLocalCache() })(app);
       expect(byDefault).not.toBeInstanceOf(Error);
 
-      // The named one was, under settings that disagree with these.
       const named = yield* opened("named", {
         localCache: persistentLocalCache(),
         databaseId: "other",
@@ -153,8 +146,6 @@ describe("ClientFirestore", () => {
     Effect.gen(function* () {
       const firestore = yield* Firestore.Firestore;
 
-      // `NaN` is not a number Firestore stores, so this never reaches the
-      // database: encoding happens first and is where it stops.
       const write = firestore.setDoc(Posts.doc(hello), { title: "Hello", views: Number.NaN });
 
       const error = yield* Effect.flip(write);
@@ -194,8 +185,6 @@ describe("ClientFirestore", () => {
 });
 
 describe("ClientFirestore, against the emulator", () => {
-  // Cleared before each test rather than after, so a failed test leaves its
-  // documents behind to look at.
   const freshFirestore = clear(projectId).pipe(Effect.andThen(Firestore.Firestore));
 
   const read = <C extends Collection.Any>(snapshot: DocumentSnapshot.DocumentSnapshot<C>) =>
@@ -211,10 +200,6 @@ describe("ClientFirestore, against the emulator", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  // Live, because the write waits on the SDK's own connection rather than on
-  // the test clock.
-  // The network is toggled through `instance`, the SDK's own object, since this
-  // library does not wrap that.
   it.live("waits offline for the server, and reads a pending server timestamp as an estimate", () =>
     Effect.gen(function* () {
       const firestore = yield* freshFirestore;
@@ -225,11 +210,8 @@ describe("ClientFirestore, against the emulator", () => {
       const write = yield* Effect.forkChild(
         firestore.setDoc(note, { body: "offline", createdAt: FieldValue.serverTimestamp }),
       );
-      // Lets the write reach the SDK, which queues it ahead of the read.
       yield* Effect.yieldNow;
 
-      // Offline, the read falls back to the local cache, where the write is
-      // already applied but its timestamp not yet settled.
       const pending = yield* read(yield* firestore.getDoc(note));
       expect(Timestamp.isTimestamp(pending.createdAt)).toBe(true);
       expect(write.pollUnsafe()).toBeUndefined();
@@ -303,7 +285,6 @@ describe("ClientFirestore, Firestore Values", () => {
       class Widget {
         readonly name = "widget";
       }
-      // `Schema.Any` is no way past the codec.
       class Loose extends FirestoreModel.Class<Loose>("Loose")({ extra: Schema.Any }) {}
       const Looses = Collection.make("loose", Loose);
       const firestore = yield* freshFirestore;
@@ -327,7 +308,6 @@ class Member extends FirestoreModel.Class<Member>("Member")({ name: Schema.Strin
 const Members = Collection.make("members", Member);
 const ada = Members.doc(Members.id.make("ada"));
 
-// The portable types Effect has no schema for, plus timestamps held either way.
 class Venue extends FirestoreModel.Class<Venue>("Venue")({
   openedAt: FirestoreSchema.Timestamp,
   where: FirestoreSchema.GeoPoint,
@@ -343,7 +323,6 @@ describe("ClientFirestore, FirestoreSchema values", () => {
   const hall = Venues.doc(Venues.id.make("hall"));
 
   const venue = {
-    // Firestore keeps a timestamp to the microsecond.
     openedAt: Timestamp.makeUnsafe(1_700_000_000, 123_456_000),
     where: GeoPoint.makeUnsafe(52.52, 13.405),
     owner: ada,
@@ -386,8 +365,6 @@ describe("ClientFirestore, Snapshot Metadata", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  // Live, because the write waits on the SDK's own connection rather than on
-  // the test clock. The network is toggled through `instance`.
   it.live("reads a write the server has not acknowledged as pending, from the cache", () =>
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);
@@ -410,8 +387,6 @@ describe("ClientFirestore, Snapshot Metadata", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  // A default read never hands back a missing document from the cache: offline,
-  // the SDK fails it as unavailable rather than say it is gone.
   it.effect("reads a missing document with the metadata of the read", () =>
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);
@@ -462,7 +437,6 @@ describe("ClientFirestore, Snapshot Metadata", () => {
   );
 });
 
-// Every sentinel, with plain Effect schemas for what each field reads as.
 class Tally extends FirestoreModel.Class<Tally>("Tally")({
   title: Schema.String,
   updatedAt: FirestoreModel.Timestamp(Schema.DateTimeUtc),
@@ -493,7 +467,6 @@ describe("ClientFirestore, sentinels", () => {
 
   const seeded = fresh(projectId).pipe(Effect.tap((firestore) => firestore.setDoc(poll, tally)));
 
-  // That a union and a removal match by value is in the conformance suite.
   it.effect("store the elements an array union adds as the client SDK's own timestamps", () =>
     Effect.gen(function* () {
       const firestore = yield* seeded;

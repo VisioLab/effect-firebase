@@ -1,10 +1,4 @@
-/**
- * Where `Functions.make` and `Functions.group` dispatch on a Function's kind.
- * A new kind adds its runtime's `deploy` here, and its types to the
- * kind-dispatched types of `Functions.ts` (`Export`, `Options`, `Services`).
- *
- * @internal
- */
+/** @internal */
 import type { Layer } from "effect";
 import type {
   Callable,
@@ -15,12 +9,7 @@ import type {
 import * as callable from "./callable.ts";
 import * as documentTrigger from "./documentTrigger.ts";
 
-/**
- * The export of `fn` in `group`, or in no group, from its kind's runtime.
- * `options` are the member's own, typed by kind in the public signatures.
- *
- * @internal
- */
+/** @internal */
 export const deploy = <R, E>(
   group: FunctionGroup.Any | undefined,
   fn: FirebaseFunction.Any,

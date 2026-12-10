@@ -1,12 +1,3 @@
-/**
- * The conformance suite every Firestore backend in the workspace runs.
- *
- * Passing it is what "behaves like the SDKs" means: the Admin backend, the
- * client backend and the In-memory Firestore each run it against a layer of
- * their own.
- *
- * @packageDocumentation
- */
 import { assert, describe, expect, it } from "@effect/vitest";
 import {
   Array,
@@ -44,62 +35,11 @@ import {
   Timestamp,
 } from "@visiolab/effect-firebase/firestore";
 
-/**
- * What a backend tells the suite about itself, where a shared test can't hold
- * for every backend as written.
- *
- * **Details**
- *
- * Add an option only when a shared test genuinely can't hold for one backend,
- * the way Effect's `testLayer` suites take their options.
- */
 export interface Options<R> {
-  /**
-   * Stores `data` at `path` as it is, past every model, for the tests that
-   * seed data no model would write.
-   *
-   * The emulator backends write through the raw SDK; the In-memory Firestore
-   * through `MemoryDriver.set`. It may need any service `layer` provides.
-   */
   readonly seedRaw: (path: string, data: Firestore.DocumentData) => Effect.Effect<void, never, R>;
-  /**
-   * The code a test's own error carries where the backend's SDK would read it
-   * as a conflict, to show that such an error fails the transaction as it is
-   * and isn't retried.
-   *
-   * The Admin SDK reads the number `10` as ABORTED; the client SDK reads the
-   * string `"aborted"`.
-   */
   readonly abortCode: number | string;
 }
 
-/**
- * Registers the conformance tests against `layer`, inside the caller's
- * `describe`.
- *
- * **Details**
- *
- * `layer` is built for each test, and must start with an empty database each
- * time it is. The emulator backends clear their project as they build it; an
- * in-memory one is empty by construction. Besides `Firestore`, it provides
- * whatever `options.seedRaw` needs.
- *
- * @example Running the suite against a backend
- * ```ts
- * import { describe } from "@effect/vitest";
- * import { Effect } from "effect";
- * import { Firestore } from "@visiolab/effect-firebase/firestore";
- * import { testFirestore } from "@visiolab/firestore-conformance";
- *
- * const layer = Firestore.layerMemory;
- * const seedRaw = (path: string, data: Firestore.DocumentData) =>
- *   Effect.flatMap(Firestore.MemoryDriver, (driver) => driver.set(path, data));
- *
- * describe("MyFirestore, conformance", () => {
- *   testFirestore(layer, { seedRaw, abortCode: "aborted" });
- * });
- * ```
- */
 export const testFirestore = <E, R = never>(
   layer: Layer.Layer<Firestore.Firestore | R, E>,
   options: Options<R>,
@@ -173,7 +113,6 @@ export const testFirestore = <E, R = never>(
       ),
     );
 
-    // Only that it fails: the Admin backend gives no string `code` yet (#243).
     it.effect("refuses to update a document that is not there", () =>
       run(
         Effect.gen(function* () {
@@ -215,7 +154,6 @@ export const testFirestore = <E, R = never>(
       run(
         Effect.gen(function* () {
           const firestore = yield* Firestore.Firestore;
-          // UTF-16 puts the astral character first, UTF-8 the private-use one.
           const astral = Posts.id.make("\u{10000}");
           const privateUse = Posts.id.make("");
 
@@ -304,11 +242,7 @@ export const testFirestore = <E, R = never>(
             state: { status: "pending" },
             priority: 1,
           });
-          const checked = yield* Effect.flip(
-            // The types refuse this patch, as a first-version task holds no
-            // `priority`; cast past them to see the schema refuse it too.
-            firestore.updateDoc(task, { priority: 2 } as never),
-          );
+          const checked = yield* Effect.flip(firestore.updateDoc(task, { priority: 2 } as never));
           expect(checked._tag).toBe("SchemaError");
           yield* firestore.updateDoc(task, { priority: 2 }, { mode: "unchecked" });
 
@@ -335,7 +269,6 @@ export const testFirestore = <E, R = never>(
             uri: "gs://x",
           });
 
-          // Only a done state holds a `uri`, which the caller vouches for.
           yield* firestore.updateDoc(task, { state: { uri: "gs://y" } }, { mode: "unchecked" });
           expect(yield* read(yield* firestore.getDoc(task))).toMatchObject({
             version: 1,
@@ -543,9 +476,6 @@ export const testFirestore = <E, R = never>(
     );
   });
 
-  // Each test asserts that a listener eventually emits a snapshot holding what
-  // it expects, not an exact sequence: the client emits an extra snapshot for
-  // a write that hasn't reached the server yet.
   describe("listeners", () => {
     it.effect("streamDoc starts with the document as it is, and follows each change to it", () =>
       run(
@@ -709,8 +639,6 @@ export const testFirestore = <E, R = never>(
       ),
     );
 
-    // `before` comes from `Clock`, which `it.effect` pins to 0 with `TestClock`,
-    // so the bound holds for the server's time and for the In-memory one alike.
     it.effect("takes a server timestamp on create, read back as the schema holds it", () =>
       run(
         Effect.gen(function* () {
@@ -852,7 +780,6 @@ export const testFirestore = <E, R = never>(
           yield* firestore.updateDoc(poll, { seenAt: FieldValue.arrayUnion(later) });
           expect((yield* read(yield* firestore.getDoc(poll))).seenAt).toHaveLength(2);
 
-          // A removal matches what a union wrote, since both encode the same way.
           yield* firestore.updateDoc(poll, {
             seenAt: FieldValue.arrayRemove(at("2024-01-01T00:00:00.001Z")),
           });
@@ -866,7 +793,6 @@ export const testFirestore = <E, R = never>(
   });
 
   describe("transactions", () => {
-    /** The error a test's body fails with, carrying the backend's abort code. */
     const refused = () => new Refused({ code: options.abortCode });
 
     it.effect("commits what the body writes, and hands back what it returns", () =>
@@ -899,14 +825,11 @@ export const testFirestore = <E, R = never>(
               { concurrency: "unbounded" },
             );
 
-            // Every one of them counted from what the one before it wrote,
-            // which only holds where the ones that read too early ran again.
             expect(Array.sort(results, Order.Number)).toEqual([1, 2, 3, 4]);
             expect(yield* valueOf(counter)).toBe(4);
             expect(yield* Ref.get(runs)).toBeGreaterThan(4);
           }),
         ),
-      // The SDKs back off between attempts, on timers of their own.
       { timeout: 20_000 },
     );
 
@@ -931,7 +854,6 @@ export const testFirestore = <E, R = never>(
                 { _tag: "Fail", error: anyFirestoreError },
               ]);
             }
-            // What did commit, counted.
             expect(yield* valueOf(counter)).toBe(exits.length - failures.length);
           }),
         ),
@@ -944,8 +866,6 @@ export const testFirestore = <E, R = never>(
           const firestore = yield* fresh(1);
           const runs = yield* Ref.make(0);
 
-          // It carries the code the SDK would take for a conflict if it
-          // reached it as it is.
           const error = yield* Effect.flip(
             firestore.runTransaction(
               Effect.gen(function* () {
@@ -1077,7 +997,6 @@ export const testFirestore = <E, R = never>(
             ),
           );
 
-          // Not one wrapped around it on the way out.
           expect(error).toBeInstanceOf(Firestore.FirestoreError);
           expect(error.message).toBe('Failed to read the document "counters/counter"');
           expect(yield* valueOf(other)).toBeUndefined();
@@ -1085,8 +1004,6 @@ export const testFirestore = <E, R = never>(
       ),
     );
 
-    // Live, because the body runs on the caller's clock, and a test clock
-    // would never let it finish cleaning up.
     it.live("rolls back when interrupted, and waits for the body to stop", () =>
       run(
         Effect.gen(function* () {
@@ -1136,7 +1053,6 @@ export const testFirestore = <E, R = never>(
             ),
           );
 
-          // The outer one rolled back, and the inner one stayed.
           expect(yield* valueOf(counter)).toBe(1);
           expect(yield* valueOf(other)).toBe(1);
         }),
@@ -1168,23 +1084,14 @@ export const testFirestore = <E, R = never>(
   });
 };
 
-/**
- * Runs `stream` into a queue for the rest of the scope, so no snapshot is
- * dropped for arriving while the test was busy writing.
- */
 const listening = <A, E>(stream: Stream.Stream<A, E>) =>
   Stream.toQueue(stream, { capacity: "unbounded" });
 
-/**
- * Takes snapshots off `snapshots` until one `holds`, and returns it. Fails
- * when the stream does.
- */
 const eventually = <A, E, E2>(
   snapshots: Queue.Dequeue<A, E>,
   holds: (snapshot: A) => Effect.Effect<boolean, E2>,
 ): Effect.Effect<A, E | E2> => Effect.repeat(Queue.take(snapshots), { until: holds });
 
-/** Whether a document snapshot holds a post with the `expected` fields. */
 const holdsPost =
   (expected: { readonly title: string; readonly views: number }) =>
   (snapshot: DocumentSnapshot.DocumentSnapshot<typeof Posts>) =>
@@ -1199,12 +1106,10 @@ interface Listed {
   readonly docs: ReadonlyArray<{ readonly ref: { readonly path: string } }>;
 }
 
-/** The path of a document in a query snapshot. */
 const pathOf = (doc: Listed["docs"][number]): string => doc.ref.path;
 
 const samePaths = Equivalence.Array(Equivalence.String);
 
-/** Whether a query snapshot holds exactly the documents at `paths`, in any order. */
 const holdsPaths = (paths: ReadonlyArray<string>) => (snapshot: Listed) =>
   Effect.succeed(
     samePaths(
@@ -1213,7 +1118,6 @@ const holdsPaths = (paths: ReadonlyArray<string>) => (snapshot: Listed) =>
     ),
   );
 
-/** The views of each post in a query snapshot, in the order of their paths. */
 const viewsByPath = <E>(snapshot: {
   readonly docs: ReadonlyArray<{
     readonly ref: { readonly path: string };
@@ -1224,7 +1128,6 @@ const viewsByPath = <E>(snapshot: {
     Effect.map(doc.data, (post) => post.views),
   );
 
-/** The data of a document snapshot, decoded, dying when the document is missing. */
 const read = <C extends Collection.Any>(snapshot: DocumentSnapshot.DocumentSnapshot<C>) =>
   DocumentSnapshot.isExisting(snapshot) ? snapshot.data : Effect.die("missing");
 
@@ -1253,8 +1156,6 @@ class TaskV2 extends FirestoreModel.Class<TaskV2>("TaskV2")({
 }) {}
 
 const Tasks = Collection.make("tasks", FirestoreModel.Union([TaskV1, TaskV2]));
-// The same collection under another model, to put a document there that
-// matches no member.
 const Strays = Collection.make("tasks", Post);
 const task = Tasks.doc(Tasks.id.make("task"));
 
@@ -1271,8 +1172,6 @@ const UserPosts = Users.subcollection("posts", Post);
 const OrgPosts = Orgs.subcollection("posts", OrgPost);
 const AllUserPosts = CollectionGroup.make(UserPosts);
 const AllPosts = CollectionGroup.make(UserPosts, OrgPosts);
-// A `posts` under `teams`, which no Collection Group here defines. `Posts`, at
-// the root, is another.
 const Teams = Collection.make("teams", Org);
 const TeamPosts = Teams.subcollection("posts", Post);
 
@@ -1284,7 +1183,6 @@ const again = UserPosts.id.make("again");
 const intro = UserPosts.id.make("intro");
 const launch = OrgPosts.id.make("launch");
 
-// A model of plain Effect schemas: nothing in it names how Firestore stores it.
 class Event extends FirestoreModel.Class<Event>("Event")({
   title: Schema.String,
   at: Schema.DateTimeUtc,
@@ -1308,7 +1206,6 @@ class Member extends FirestoreModel.Class<Member>("Member")({ name: Schema.Strin
 const Members = Collection.make("members", Member);
 const ada = Members.doc(Members.id.make("ada"));
 
-// The portable types Effect has no schema for, plus timestamps held either way.
 class Venue extends FirestoreModel.Class<Venue>("Venue")({
   openedAt: FirestoreSchema.Timestamp,
   where: FirestoreSchema.GeoPoint,
@@ -1321,7 +1218,6 @@ const Venues = Collection.make("venues", Venue);
 const hall = Venues.doc(Venues.id.make("hall"));
 
 const venue = {
-  // Firestore keeps a timestamp to the microsecond.
   openedAt: Timestamp.makeUnsafe(1_700_000_000, 123_456_000),
   where: GeoPoint.makeUnsafe(52.52, 13.405),
   owner: ada,
@@ -1329,7 +1225,6 @@ const venue = {
   checkedAt: new Date("2001-02-03T04:05:06.789Z"),
 };
 
-// Every sentinel, with plain Effect schemas for what each field reads as.
 class Tally extends FirestoreModel.Class<Tally>("Tally")({
   title: Schema.String,
   updatedAt: FirestoreModel.Timestamp(Schema.DateTimeUtc),
@@ -1358,8 +1253,6 @@ const tally = {
   address: { city: "Berlin", note: "by the river" },
 };
 
-// A counter the tests seed through `seedRaw` with fields no model would write,
-// to see what a sentinel makes of them.
 class Counter extends FirestoreModel.Class<Counter>("Counter")({
   count: FirestoreModel.Number(Schema.Finite),
   tags: FirestoreModel.Array(Schema.String),
@@ -1369,7 +1262,6 @@ const Counters = Collection.make("counters", Counter);
 const missing = Counters.doc(Counters.id.make("missing"));
 const text = Counters.doc(Counters.id.make("text"));
 
-// The one counter of the transaction tests, under a model of its own.
 class Count extends FirestoreModel.Class<Count>("Count")({
   n: Schema.Finite,
 }) {}
@@ -1378,7 +1270,6 @@ const Counts = Collection.make("counters", Count);
 const counter = Counts.doc(Counts.id.make("counter"));
 const other = Counts.doc(Counts.id.make("other"));
 
-/** Stores the one counter at `n`, and hands back `Firestore`. */
 const fresh = (n: number) =>
   Effect.gen(function* () {
     const firestore = yield* Firestore.Firestore;
@@ -1392,7 +1283,6 @@ const valueOf = Effect.fn(function* (ref: DocumentReference.DocumentReference<ty
   return DocumentSnapshot.isExisting(snapshot) ? (yield* snapshot.data).n : undefined;
 });
 
-/** Reads the counter and writes it back one higher, as part of a transaction. */
 const increment = Effect.gen(function* () {
   const tx = yield* Firestore.Transaction;
   const snapshot = yield* tx.getDoc(counter);
@@ -1401,7 +1291,6 @@ const increment = Effect.gen(function* () {
   return n + 1;
 });
 
-/** A transaction body's own error, carrying a code its backend's SDK reads. */
 class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()("Refused", {
   code: Schema.Union([Schema.Finite, Schema.String]),
 }) {}

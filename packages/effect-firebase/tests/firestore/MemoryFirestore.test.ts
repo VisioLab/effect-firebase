@@ -22,10 +22,6 @@ import * as FirestoreModel from "../../src/firestore/FirestoreModel.ts";
 import type * as QuerySnapshot from "../../src/firestore/QuerySnapshot.ts";
 import * as Timestamp from "../../src/firestore/Timestamp.ts";
 
-// The conformance suite runs against `Firestore.layerMemory` from
-// `tools/firestore-conformance`, since core never depends on that package.
-// These are the tests only the In-memory Firestore needs.
-
 const listening = <A, E>(stream: Stream.Stream<A, E>) =>
   Stream.toQueue(stream, { capacity: "unbounded" });
 
@@ -60,14 +56,8 @@ const Contacts = Users.subcollection("contacts", User);
 
 const berlin = { name: "Alice", address: { city: "Berlin", street: "Main" } };
 
-/**
- * Lets every other fiber run, so a snapshot a commit emitted reaches its
- * queue before the next commit could take its place in the listener's
- * buffer of one.
- */
 const settle = Effect.repeat(Effect.yieldNow, { times: 10 });
 
-/** The next city `doc` emits, and the next cities `docs` emits. */
 const readAll = <E1, E2>(
   doc: Queue.Dequeue<DocumentSnapshot.DocumentSnapshot<typeof Users>, E1>,
   docs: Queue.Dequeue<QuerySnapshot.QuerySnapshot<typeof Users>, E2>,
@@ -171,7 +161,6 @@ describe("Firestore.layerMemory", () => {
         const driver = yield* Firestore.MemoryDriver;
 
         const exit = yield* Effect.exit(
-          // A Date is not a Firestore Value; Timestamp is.
           driver.set("users/alice", { name: "Alice", seenAt: new Date() as never }),
         );
 
@@ -210,8 +199,6 @@ describe("Firestore.layerMemory", () => {
         const firestore = yield* Firestore.Firestore;
         const driver = yield* Firestore.MemoryDriver;
 
-        // Comparing the path strings would read users/a-b first, since `-`
-        // sorts before `/`, and U+1F600 before U+FFFF, by UTF-16 code unit.
         yield* Effect.forEach(
           [
             "users/a-b/contacts/x",
@@ -280,7 +267,6 @@ describe("Firestore.layerMemory", () => {
           yield* settle;
           yield* firestore.deleteDoc(Users.doc(Users.id.make("bob")));
           yield* settle;
-          // In a subcollection, so outside the collection the listener covers.
           yield* firestore.setDoc(Contacts.doc(Users.id.make("alice"), Contacts.id.make("carol")), {
             name: "Carol",
             address: { city: "Rome", street: "Via" },
@@ -453,7 +439,6 @@ describe("Firestore.layerMemory", () => {
     memory(
       Effect.gen(function* () {
         const firestore = yield* Firestore.Firestore;
-        // Each seeded run starts the same sequence, so both draw the same id.
         const first = yield* firestore
           .addDoc(Users.collection(), berlin)
           .pipe(Random.withSeed("same"));
@@ -472,7 +457,6 @@ describe("Firestore.layerMemory", () => {
 
   it.effect.each([
     ["a Uint8Array", (bytes: ReadonlyArray<number>) => new Uint8Array(bytes)],
-    // A Buffer is a Uint8Array whose slice is a view of the same memory.
     ["a Buffer", (bytes: ReadonlyArray<number>) => Buffer.from(bytes)],
   ] as const)("keeps stored bytes apart from %s written and read", ([, make]) =>
     memory(

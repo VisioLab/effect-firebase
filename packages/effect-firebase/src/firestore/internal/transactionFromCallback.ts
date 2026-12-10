@@ -55,15 +55,8 @@ const runOver = <T, Operations extends Firestore.TransactionOperations, A, E>(
   hookOptions: Firestore.TransactionHookOptions,
 ): Effect.Effect<A, E | FirestoreError> =>
   Effect.callback<A, E | FirestoreError>((resume, signal) => {
-    // The last thing the body failed with, and what was thrown for it, so
-    // that a failure the SDK hands back without retrying it comes back as
-    // the body's own rather than wrapped.
     let failure: { readonly thrown: unknown; readonly cause: Cause.Cause<unknown> } | undefined;
     const callback = async (transaction: unknown): Promise<A> => {
-      // The body has everything it needs provided, so it runs on a runtime
-      // of its own here, inside the SDK's callback. `run` hands this the
-      // SDK's transaction, which `operations` is typed by: `run`'s callback
-      // is not, so that `T` is inferred from `operations` alone.
       const operations = options.operations(transaction as T);
       const exit = await Effect.runPromiseExit(body(operations), { signal });
       if (Exit.isSuccess(exit)) return exit.value;
@@ -86,8 +79,5 @@ const runOver = <T, Operations extends Firestore.TransactionOperations, A, E>(
             : Effect.fail(options.onError(cause)),
         ),
     );
-    // Interrupting the fiber aborts `signal`, which interrupts the body and
-    // makes the callback reject, and so makes the SDK roll back - which is
-    // waited for, so that nothing of the transaction is left running.
     return Effect.promise(() => running.then(Function.constVoid, Function.constVoid));
   });

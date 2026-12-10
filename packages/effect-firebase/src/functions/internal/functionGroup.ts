@@ -34,12 +34,7 @@ const Proto = {
   },
 };
 
-/**
- * A function, so that a group can be the base of a class. Its `name` is the
- * function's own, so the group's name is its `identifier`.
- *
- * @internal
- */
+/** @internal */
 export const make = (fields: Fields) => {
   function FunctionGroup() {}
   Object.setPrototypeOf(FunctionGroup, Proto);

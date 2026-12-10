@@ -21,12 +21,10 @@ class Place extends FirestoreModel.Class<Place>("Place")({
   billing: FirestoreModel.Optional(Address),
 }) {}
 
-// `update` on a batch validates synchronously and sends nothing until a commit.
 const firestore = new Firestore({ projectId: "demo" });
 const doc = firestore.doc("places/a");
 const applies = (data: unknown) => () => firestore.batch().update(doc, data as any);
 
-/** Encodes an update the way the service does, with no layer. */
 const encode = (patch: (typeof Place.update)["Type"]) =>
   Schema.encodeEffect(FirestoreValue.toCodecFirestore(Place.update))(patch).pipe(
     Effect.map((encoded) => toAdmin(encoded, firestore)),

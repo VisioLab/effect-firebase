@@ -38,7 +38,6 @@ describe("FunctionGroup", () => {
   });
 
   it("throws when a name is taken by a member of another kind", () => {
-    // A Function of a kind other than Callable, standing in for a Document Trigger.
     const OnGet = { kind: "Other", name: "get" } as const;
     expect(() => Users.add(OnGet)).toThrow(
       'The Function Group "users" already has a Function named "get"',

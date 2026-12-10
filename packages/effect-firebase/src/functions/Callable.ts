@@ -41,10 +41,6 @@ import type * as internalMiddleware from "./internal/callableMiddleware.ts";
 
 const TypeId = internal.TypeId;
 
-/**
- * The group and the Callable that the arguments of an overload taking
- * `(callable, ...)` or `(group, name, ...)` name.
- */
 const target = (
   args: ReadonlyArray<unknown>,
 ): readonly [internalGroup.Fields | undefined, internal.Fields] =>
@@ -533,8 +529,6 @@ export const toLayer: {
   >;
 } = ((...args: ReadonlyArray<unknown>) => {
   const [group, callable] = target(args);
-  // The handler's requirements are checked by the signatures, and provided
-  // where the Layer is built.
   return internal.toLayer(
     group?.identifier,
     callable.name,

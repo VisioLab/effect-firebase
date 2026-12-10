@@ -209,9 +209,6 @@ export interface DocumentReference<
   readonly Rebuild: DocumentReference<C>;
 }
 
-// Resolving the key directly in `Schema.declare<...>` is circular for a
-// cyclic model, so it goes through one more interface. For a collection it is
-// identical to `DocumentReference.DocumentReference<C>`.
 interface ResolvedReference<C> extends DocumentReference_.DocumentReference<CollectionOf<C>> {}
 
 type CollectionOf<C> = C extends { readonly "~collection": infer K extends Collection.Any }

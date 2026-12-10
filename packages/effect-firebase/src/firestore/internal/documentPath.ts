@@ -16,12 +16,7 @@ import type * as DocumentPath from "../DocumentPath.ts";
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/firestore/DocumentPath";
 
-/**
- * A collection id, then a document id, and so on: an even number of non-empty
- * segments. The `u` flag lets `Schema.isPattern` export it to JSON Schema.
- *
- * @internal
- */
+/** @internal */
 export const documentPathPattern = /^[^/]+\/[^/]+(?:\/[^/]+\/[^/]+)*$/u;
 
 const addressesDocument = (path: string): boolean => documentPathPattern.test(path);
@@ -33,15 +28,7 @@ export const isDocumentPath = (u: unknown): u is DocumentPath.DocumentPath =>
   Predicate.hasProperty(u, "path") &&
   Predicate.isString(u.path);
 
-/**
- * Orders slash-separated paths, of documents or of collections, in Firestore
- * Order: segment by segment, each by code point, which is the order of UTF-8
- * bytes, where comparing strings goes by UTF-16 code units and puts characters
- * beyond U+FFFF too early. Comparing whole path strings would also put `a-b/x`
- * before `a/x`, since `-` sorts before `/`.
- *
- * @internal
- */
+/** @internal */
 export const pathOrder: order.Order<string> = order.mapInput(
   order.Array(
     order.mapInput(order.Array(order.Number), (segment: string) =>
@@ -61,12 +48,7 @@ export const pathOrder: order.Order<string> = order.mapInput(
   String.split("/"),
 );
 
-/**
- * The same path string. Two paths that compare as 0 under {@link pathOrder}
- * hold the same code points in each segment, so are the same string.
- *
- * @internal
- */
+/** @internal */
 export const pathEquivalence: equivalence.Equivalence<string> = equivalence.String;
 
 /** @internal */
@@ -101,12 +83,7 @@ const Proto: Omit<DocumentPath.DocumentPath, "path"> = {
   },
 };
 
-/**
- * Builds the value without checking `path`, for one that already addresses a
- * document, such as a reference's own.
- *
- * @internal
- */
+/** @internal */
 export const makeUnchecked = (path: string): DocumentPath.DocumentPath =>
   Object.assign(Object.create(Proto) as typeof Proto, { path });
 

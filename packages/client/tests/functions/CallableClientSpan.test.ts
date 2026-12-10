@@ -10,7 +10,6 @@ const FunctionsLive = ClientFunctions.layer({ emulator }).pipe(
   Layer.provide(App.layer({ projectId: "demo-effect-firebase" }, "callable-client-span")),
 );
 
-/** A Tracer that keeps every span it opens, for the test to read. */
 const recording = () => {
   const spans: Array<Tracer.NativeSpan> = [];
   const tracer = Tracer.make({

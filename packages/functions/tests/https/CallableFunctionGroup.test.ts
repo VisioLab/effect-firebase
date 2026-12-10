@@ -10,10 +10,6 @@ const parts = String.split(process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:
 const host = pipe(parts, Array.initNonEmpty, Array.join(":"));
 const port = Array.lastNonEmpty(parts);
 
-/**
- * The client SDK's Functions in `region`, pointed at the emulator, outside any
- * Effect API of ours.
- */
 const functionsIn = (region?: string) =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -28,7 +24,6 @@ const functionsIn = (region?: string) =>
     (functions) => Effect.promise(() => deleteApp(functions.app)),
   );
 
-/** Calls the function `name` with a plain `httpsCallable`, and answers its data. */
 const call = (name: string, data?: unknown, region?: string) =>
   Effect.gen(function* () {
     const callable = httpsCallable(yield* functionsIn(region), name);

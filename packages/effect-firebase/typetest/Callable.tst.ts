@@ -1,6 +1,3 @@
-// The tests pass handlers that fail with undeclared errors on purpose, to check
-// they are type errors; the language service would flag each of them a second
-// time.
 // @effect-diagnostics missingEffectError:off
 import { Callable, CallableError } from "@visiolab/effect-firebase/functions";
 import { Context, Effect, type Layer, Schema } from "effect";

@@ -11,25 +11,17 @@ import * as App from "../../src/app/App.ts";
 import * as ClientFirestore from "../../src/firestore/ClientFirestore.ts";
 import { clear, emulator, listening } from "./emulator.ts";
 
-/**
- * What the wrapped `onSnapshot` below does besides attaching the listener: it
- * counts the listeners detached, and reports `failWith` to the listener instead
- * of attaching it, where there is one.
- */
 const listeners = vi.hoisted(() => ({
   detached: 0,
   failWith: undefined as Error | undefined,
 }));
 
-// The client SDK exports `onSnapshot` as a function of its own rather than as
-// a method, so it is wrapped where it is imported from.
 vi.mock("firebase/firestore", async (importOriginal) => {
   const actual = await importOriginal<typeof import("firebase/firestore")>();
   return {
     ...actual,
     onSnapshot: (...args: ReadonlyArray<unknown>) => {
       if (listeners.failWith !== undefined) {
-        // The error callback is the second one, wherever listen options put it.
         const [, onError] = Array.filter(args, Predicate.isFunction);
         (onError as (error: Error) => void)(listeners.failWith);
         return () => {};
@@ -66,9 +58,6 @@ const fresh = Effect.gen(function* () {
   return yield* Firestore.Firestore;
 });
 
-// How a listener follows changes is in the conformance suite, which runs in a
-// file of its own: this one wraps `onSnapshot` for every test in it.
-
 describe("ClientFirestore.streamDoc", () => {
   it.effect("detaches its listener once the stream stops", () =>
     Effect.gen(function* () {
@@ -85,8 +74,6 @@ describe("ClientFirestore.streamDoc", () => {
     Effect.gen(function* () {
       const firestore = yield* fresh;
 
-      // The emulator runs without security rules, so it never refuses a
-      // listener; the SDK reporting a failure is stood in for instead.
       const cause = new Error("dropped");
       listeners.failWith = cause;
 
@@ -100,8 +87,6 @@ describe("ClientFirestore.streamDoc", () => {
 });
 
 describe("ClientFirestore streams, Snapshot Metadata", () => {
-  // A listener hears of this client's own write before the server has
-  // acknowledged it, which is what its metadata says.
   it.effect("streamDoc emits each snapshot with the metadata it arrived with", () =>
     Effect.gen(function* () {
       yield* fresh;

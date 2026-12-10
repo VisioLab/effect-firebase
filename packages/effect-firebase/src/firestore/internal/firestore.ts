@@ -19,17 +19,10 @@ export const TypeId = "~@visiolab/effect-firebase/firestore/Firestore";
 /** @internal */
 export const TransactionTypeId = "~@visiolab/effect-firebase/firestore/Firestore/Transaction";
 
-/** What `getDocs` and `streamDocs` read from: a collection, or a group. */
 type Source = CollectionReference.CollectionReference<Collection.Any> | CollectionGroup.Any;
 
-/** The last segment of a document's path: its id. */
 const idOf = (path: string): string => pipe(path, String.split("/"), Array.lastNonEmpty);
 
-/**
- * What a hook is handed for `source`, and how each document it read is
- * addressed: in the collection read, by its id, or, for a group, matched by
- * its path to the collection of the group it lives in.
- */
 const resolve = (
   source: Source,
 ): {
@@ -51,10 +44,6 @@ const resolve = (
         refOf: (path) => Result.succeed(source.doc(source.collection.id.make(idOf(path)))),
       };
 
-// The snapshot constructors put each field of the `extra` they are handed on
-// the snapshot, but are typed without it, so the two below say it is there.
-
-/** A snapshot of the document at `ref`, as a hook read it, with its extra. */
 const documentSnapshotOf = <C extends Collection.Any, Extra extends object>(
   ref: DocumentReference.DocumentReference<C>,
   read: Firestore.DocumentRead<Extra>,
@@ -65,10 +54,6 @@ const documentSnapshotOf = <C extends Collection.Any, Extra extends object>(
       documentSnapshot.make(ref, data, read.extra) as DocumentSnapshot.DocumentSnapshot<C> & Extra,
   );
 
-/**
- * A snapshot of the documents a hook read, each addressed by `refOf`, with the
- * extra of each and of the read as a whole.
- */
 const querySnapshotOf = <Extra extends object>(
   refOf: ReturnType<typeof resolve>["refOf"],
   read: Firestore.QueryRead<Extra>,
@@ -91,21 +76,11 @@ const querySnapshotOf = <Extra extends object>(
         Extra,
   );
 
-/**
- * Turns what is written, in the shape `schema` takes, into Firestore Values,
- * through the codec derived from `schema`. Whatever services the schema
- * encodes through are left for the caller to provide.
- */
 const encode = <S extends Schema.Top>(schema: S, data: S["Type"]) =>
   Schema.encodeEffect(firestoreValue.toCodecFirestore(schema))(data);
 
-/** A document, in its model's `create` shape. */
 const encodeCreate = <C extends Collection.Any>(collection: C, data: Firestore.Create<C>) => {
-  // Named so that the codec is derived from the schema `C` was defined with
-  // rather than from `Schema.Top`, which keeps the services it encodes through
-  // in the type instead of erasing them to `unknown`.
   const schema: Collection.DocumentSchema<C>["create"] = collection.schema.create;
-  // A model is a struct, so it encodes to a map.
   return encode(schema, data) as Effect.Effect<
     Firestore.DocumentData,
     Schema.SchemaError,
@@ -113,10 +88,6 @@ const encodeCreate = <C extends Collection.Any>(collection: C, data: Firestore.C
   >;
 };
 
-/**
- * A patch, in its model's update shape for `mode`, which encodes to a map from
- * the field paths it writes at to what it writes there.
- */
 const encodeUpdate = <C extends Collection.Any, Mode extends FirestoreModel.UpdateMode>(
   collection: C,
   data: Firestore.Update<C, Mode>,
@@ -125,8 +96,6 @@ const encodeUpdate = <C extends Collection.Any, Mode extends FirestoreModel.Upda
   const schema = (
     mode === "unchecked" ? collection.schema.updateUnchecked : collection.schema.update
   ) as Firestore.UpdateSchema<C, Mode>;
-  // Both modes encode the same fields at the same paths, so they ask for the
-  // same services.
   return encode(schema, data) as Effect.Effect<
     Firestore.DocumentData,
     Schema.SchemaError,
@@ -134,12 +103,6 @@ const encodeUpdate = <C extends Collection.Any, Mode extends FirestoreModel.Upda
   >;
 };
 
-/**
- * Where reads and writes go: straight to the database, or into one attempt at
- * a transaction, through the hooks of {@link Firestore.MakeOptions}, with
- * `getDocs` only where the backend can read many documents there. `name`
- * prefixes the span of each.
- */
 interface Target<ReadOptions, Extra extends object>
   extends
     Pick<
@@ -150,11 +113,6 @@ interface Target<ReadOptions, Extra extends object>
   readonly name: string;
 }
 
-/**
- * The reads and writes a {@link Firestore.Firestore} and a transaction share,
- * made against `target`. Each runs in a span named after it, so traces read
- * the same whichever backend answered.
- */
 const operations = <ReadOptions, Extra extends object>(target: Target<ReadOptions, Extra>) => {
   const span = (name: string) => Effect.withSpan(`${target.name}.${name}`);
 
@@ -201,10 +159,6 @@ const operations = <ReadOptions, Extra extends object>(target: Target<ReadOption
   };
 };
 
-/**
- * The transaction a body reads and writes through, over the operations of one
- * attempt.
- */
 const transactionOf = <Operations extends Firestore.TransactionOperations>(
   transaction: Operations,
 ): Firestore.BuiltTransaction<Operations> => {
@@ -217,9 +171,6 @@ const transactionOf = <Operations extends Firestore.TransactionOperations>(
     updateDoc: transaction.updateDoc,
     deleteDoc: transaction.deleteDoc,
   });
-  // `getDocs` is there exactly where `Operations` has one, which is what
-  // `BuiltTransaction` says, though the compiler cannot follow it into the
-  // conditional type.
   const portable = {
     [TransactionTypeId]: TransactionTypeId,
     getDoc,
@@ -232,13 +183,7 @@ const transactionOf = <Operations extends Firestore.TransactionOperations>(
   ) as Firestore.BuiltTransaction<Operations>;
 };
 
-/**
- * The key a transaction body finds its {@link Firestore.Transaction} under is
- * handed in by the public module that defines it, so that this one only
- * imports it as a type and the two do not import each other.
- *
- * @internal
- */
+/** @internal */
 export const make = <
   ReadOptions,
   ListenOptions,
@@ -272,8 +217,6 @@ export const make = <
       Effect.map(options.addDoc(ref.path, encoded), (id) => ref.doc(ref.collection.id.make(id))),
     ).pipe(Effect.withSpan("Firestore.addDoc"));
 
-  // Each read is decoded as it is pulled, so a reader that falls behind only
-  // decodes the latest one the hook kept.
   const streamDoc = <C extends Collection.Any>(
     ref: DocumentReference.DocumentReference<C>,
     listenOptions?: ListenOptions,
@@ -293,9 +236,6 @@ export const make = <
     effect: Effect.Effect<A, E, R>,
     transactionOptions?: Firestore.TransactionOptions,
   ) {
-    // Captured inside the span, so the body's own spans hang off it, and
-    // handed to the body whole, so it needs nothing from wherever the hook
-    // runs it.
     const context =
       yield* Effect.context<Exclude<R, Firestore.Transaction | TransactionServices>>();
     const offer = options.runTransaction.context;
@@ -303,8 +243,6 @@ export const make = <
 
     return yield* options.runTransaction.run(
       (operations) => {
-        // One transaction, under every tag, so that helpers asking for any of
-        // them read and write through it alike.
         const transaction = transactionOf(operations);
         const withTransaction = Context.add(context, Transaction, transaction);
         return Effect.provideContext(
@@ -314,8 +252,6 @@ export const make = <
             : Context.merge(withTransaction, offer(transaction))) as Context.Context<R>,
         );
       },
-      // Left out rather than `undefined` where it is not set, since some
-      // backends read `undefined` as no retries at all.
       maxAttempts === undefined ? {} : { maxAttempts },
     );
   });
@@ -331,9 +267,5 @@ export const make = <
     streamDocs: streamDocs as Firestore.With<never, ListenOptions, Extra>["streamDocs"],
     runTransaction,
   };
-  // Every backend's service is a portable Firestore too: its reads and listens
-  // only add optional options, its snapshots only add fields, and its
-  // transaction bodies need no more than a portable one's. The compiler cannot
-  // check that for unknown type parameters.
   return { [TypeId]: TypeId, ...service } as typeof service & Firestore.Firestore;
 };

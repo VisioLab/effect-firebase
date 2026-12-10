@@ -6,12 +6,14 @@
     "ready": "vp run check && vp run -r test && vp run test-types && vp run -r build",
     "test-types": "TSTYCHE_TYPESCRIPT_MODULE=typescript6 tstyche",
     "version-packages": "changeset version && vp fmt",
-    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
+    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs",
+    "comments-baseline": "vpx ./tools/lint-plugin/src/updateBaseline.ts"
   },
   "devDependencies": {
     "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",
     "@effect/tsgo": "catalog:",
+    "@visiolab/lint-plugin": "workspace:^",
     "firebase-functions": "catalog:",
     "firebase-tools": "catalog:",
     "tstyche": "catalog:",

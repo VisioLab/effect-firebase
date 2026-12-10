@@ -13,14 +13,6 @@ export const TypeId = "~@visiolab/effect-firebase-admin/firestore/AdminFirestore
 export const TransactionTypeId =
   "~@visiolab/effect-firebase-admin/firestore/AdminFirestore/AdminTransaction";
 
-/**
- * Opens the database the options name.
- *
- * Settings can only be handed over through `initializeFirestore`, which refuses
- * a database already opened with different ones, so they are only passed along
- * when there are some: asking for the default database twice keeps working, and
- * asking for it twice with settings that disagree is the mistake it reports.
- */
 const open = (app: App.App, options: AdminFirestore.Options | undefined): Admin.Firestore => {
   const databaseId = options?.databaseId;
   if (options?.preferRest === undefined) {
@@ -35,39 +27,19 @@ const open = (app: App.App, options: AdminFirestore.Options | undefined): Admin.
 const firestoreError = (message: string) => (cause: unknown) =>
   new Firestore.FirestoreError({
     message,
-    // Firestore answers over gRPC, whose statuses are numbered rather than
-    // named, so a code only comes back for the failures the Admin SDK raises
-    // itself.
     code: firebaseError.codeOf(cause),
     cause,
   });
 
-/**
- * Opens the database the options name on the {@link App.App} in context.
- *
- * The SDK memoizes a database on the app itself, so there is nothing to release
- * here.
- *
- * @internal
- */
+/** @internal */
 export const openDatabase = Effect.fnUntraced(function* (options?: AdminFirestore.Options) {
   const app = yield* App.App;
   return open(app, options);
 });
 
-/**
- * Calls the Admin SDK, failing with `message` for whatever it throws or
- * rejects with. Writes into a transaction are queued rather than sent, so they
- * answer straight away - or throw, where the transaction refuses them.
- */
 const call = <A>(message: string, f: () => PromiseLike<A> | A) =>
   Effect.tryPromise({ try: () => Promise.resolve(f()), catch: firestoreError(message) });
 
-/**
- * A document's data as Firestore Values, or `undefined` for one that is not
- * there. A document holding a value outside the Firestore Value union, such as
- * a vector, fails to read.
- */
 const dataOf = (
   path: string,
   data: Admin.DocumentData | undefined,
@@ -89,7 +61,6 @@ const queryReadOf = (
   Result.map(
     Result.all(
       Array.map(query.docs, (snapshot) =>
-        // A document read as one of many is always there.
         Result.map(dataOf(snapshot.ref.path, snapshot.data()), (data) => ({
           path: snapshot.ref.path,
           data: data as Firestore.DocumentData,
@@ -99,7 +70,6 @@ const queryReadOf = (
     (docs) => ({ docs }),
   );
 
-/** The Admin SDK query `selector` names, and what it is called in a failure. */
 const queryOf = (firestore: Admin.Firestore, selector: Firestore.CollectionSelector) =>
   selector._tag === "CollectionGroup"
     ? {
@@ -111,7 +81,6 @@ const queryOf = (firestore: Admin.Firestore, selector: Firestore.CollectionSelec
         name: `the collection "${selector.path}"`,
       };
 
-/** Reads many documents, through the database or a transaction. */
 const getDocs =
   (firestore: Admin.Firestore, get: (query: Admin.Query) => Promise<Admin.QuerySnapshot>) =>
   (selector: Firestore.CollectionSelector) => {
@@ -122,10 +91,6 @@ const getDocs =
     );
   };
 
-/**
- * The reads and writes of one attempt at a transaction, which, unlike the
- * client's, can read many documents.
- */
 const transactionOperations = (
   firestore: Admin.Firestore,
   tx: Admin.Transaction,
@@ -153,16 +118,7 @@ const transactionOperations = (
     }),
 });
 
-/**
- * The service over a database already opened.
- *
- * The key a transaction body finds its
- * {@link AdminFirestore.AdminTransaction} under is handed in by the public
- * module that defines it, so that this one only imports it as a type and the
- * two do not import each other.
- *
- * @internal
- */
+/** @internal */
 export const fromDatabase = (
   firestore: Admin.Firestore,
   AdminTransaction: typeof AdminFirestore.AdminTransaction,
@@ -225,9 +181,6 @@ export const fromDatabase = (
       run: (callback, options) => firestore.runTransaction(callback, options),
       operations: (tx: Admin.Transaction) => transactionOperations(firestore, tx),
       onError: firestoreError("Failed to run a transaction"),
-      // The operations read many documents, so the transaction core builds
-      // has a `getDocs`. Branding it in place, rather than a copy, keeps one
-      // object under both keys.
       context: (transaction) =>
         Context.make(
           AdminTransaction,
@@ -236,9 +189,6 @@ export const fromDatabase = (
     }),
   });
 
-  // The Admin interface is checked against what `make` built here, except for
-  // the Admin Transaction its `context` offers: the compiler does not check
-  // transaction services on assignment, so the AdminTransaction tests do.
   const admin: AdminFirestore.AdminFirestore & Firestore.Firestore = Object.assign(service, {
     [TypeId]: TypeId,
     instance: firestore,

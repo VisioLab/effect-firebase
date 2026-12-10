@@ -258,7 +258,6 @@ const UnionTypeId = firestoreModel.UnionTypeId;
  */
 export type Value = VariantSchema.Field<any> | VariantSchema.Struct<any> | Schema.Top;
 
-/** The schema a field is written through in `V`, or `never` where it is not. */
 type VariantSchemaOf<F, V extends "create" | "update"> =
   F extends VariantSchema.Field<infer S>
     ? V extends keyof S
@@ -270,28 +269,23 @@ type VariantSchemaOf<F, V extends "create" | "update"> =
       ? F
       : never;
 
-/** The schema a field is updated through, or `never` where it cannot be. */
 type UpdateSchema<F> = VariantSchemaOf<F, "update">;
 
-/** The schema `S` is made from, where it is made an optional key. */
 type WithoutOptionalKey<S extends Schema.Top> =
   S extends Schema.optionalKey<infer X extends Schema.Top> ? X : S;
 
-/** The keys out of `K` that are known up front, which a Record holds every one of. */
 type KnownKeys<K> = K extends PropertyKey
   ? {} extends { readonly [_ in K]: unknown }
     ? never
     : K
   : never;
 
-/** Whether a Record keyed by `K` holds keys only the data names. */
 type IsOpen<K extends Schema.Record.Key> = [Exclude<K["Type"], KnownKeys<K["Type"]>>] extends [
   never,
 ]
   ? false
   : true;
 
-/** The schema `V` is declared as in `Variant`, or `never` where it has none. */
 type ValueSchema<V, Variant extends "read" | "create"> =
   V extends VariantSchema.Struct<any>
     ? VariantSchema.Extract<Variant, V>
@@ -305,25 +299,19 @@ type ValueSchema<V, Variant extends "read" | "create"> =
         ? V
         : never;
 
-/** A Record of `S` keyed by `K`, as a document holds it. */
 type RecordSchema<K extends Schema.Record.Key, S extends Schema.Top> = Schema.$Record<
   K,
   IsOpen<K> extends true ? WithoutOptionalKey<S> : S
 >;
 
-/** Any field made {@link Optional}, whatever it holds. */
 type AnyOptional = { readonly "~optionality": "optional"; readonly field: Value };
 
-/** Whether a field was made {@link Optional}. */
 type IsOptional<F> = F extends AnyOptional ? true : false;
 
-/** What a field was made {@link Optional} of, or the field itself where it was not. */
 type Unwrap<F> = F extends AnyOptional ? F["field"] : F;
 
-/** The key and the value of a Record a field is, or `never` where it is none. */
 type RecordOf<F> = RecordParts<Unwrap<F>>;
 
-/** The key and the value a Record field carries, or `never` where it is none. */
 type RecordParts<F> = F extends {
   readonly [RecordTypeId]: {
     readonly key: infer K extends Schema.Record.Key;
@@ -333,7 +321,6 @@ type RecordParts<F> = F extends {
   ? { readonly key: K; readonly value: V }
   : never;
 
-/** Whether `V` is something an update reaches into: a struct or a Record. */
 type IsNode<V> =
   Unwrap<V> extends
     | VariantSchema.Struct<any>
@@ -342,7 +329,6 @@ type IsNode<V> =
     ? true
     : false;
 
-/** Whether an update writes anything into a Record of `V`, at any depth. */
 type IsWritable<V extends Value> = [RecordOf<V>] extends [never]
   ? [UnionOf<V>] extends [never]
     ? IsNode<V> extends true
@@ -353,15 +339,10 @@ type IsWritable<V extends Value> = [RecordOf<V>] extends [never]
     : IsUnionWritable<UnionOf<V>, IsOptional<V>>
   : IsWritable<RecordOf<V>["value"]>;
 
-/**
- * The fields of a Record at the keys out of `Keys` known up front, as a struct
- * holds them: decoded for its patch, encoded for its paths.
- */
 type KnownFields<Keys, V extends Value> = {
   readonly [_ in KnownKeys<Keys> & string]: V;
 };
 
-/** What a key of a Record only the data names takes, which may be missing. */
 type EntryUpdate<V extends Value, Mode extends UpdateMode> =
   Unwrap<V> extends VariantSchema.Struct<infer G>
     ? StructTakes<G, true, Mode>
@@ -369,22 +350,15 @@ type EntryUpdate<V extends Value, Mode extends UpdateMode> =
       ? EntryValueUpdate<V, Mode>
       : UnionTakes<UnionOf<V>, true, Mode>;
 
-/** What a key of a Record only the data names takes, where it is no struct or union. */
 type EntryValueUpdate<V extends Value, Mode extends UpdateMode> = [RecordOf<V>] extends [never]
   ? FirestoreSchema.DeleteFieldOr<WithoutOptionalKey<UpdateSchema<V>>>
   : RecordTakes<RecordOf<V>["key"], RecordOf<V>["value"], true, Mode>;
 
-/** The patch of a Record: key by key. */
 type RecordPatch<K extends Schema.Record.Key, V extends Value, Mode extends UpdateMode> =
   IsOpen<K> extends true
     ? Schema.$Record<Schema.toType<K>, EntryUpdate<V, Mode>>
     : Schema.Struct<UpdateFields<KnownFields<K["Type"], V>, Mode>>;
 
-/**
- * What a Record takes in `Mode`. One keyed by keys only the data names is
- * patched even where it may be missing, since every key of it may be missing
- * as well.
- */
 type RecordTakes<
   K extends Schema.Record.Key,
   V extends Value,
@@ -406,7 +380,6 @@ type RecordTakes<
   ]
 >;
 
-/** The schemas written anywhere at or below a key of a Record only the data names. */
 type EntryPaths<V extends Value, Mode extends UpdateMode> = WithoutOptionalKey<
   Extract<
     UpdatePaths<{ readonly _: AsEntry<V> }, Mode>[keyof UpdatePaths<
@@ -417,7 +390,6 @@ type EntryPaths<V extends Value, Mode extends UpdateMode> = WithoutOptionalKey<
   >
 >;
 
-/** `V` as a key of a Record only the data names, which may be missing. */
 type AsEntry<V extends Value> =
   IsNode<V> extends true
     ? V extends AnyOptional
@@ -427,7 +399,6 @@ type AsEntry<V extends Value> =
         readonly update: FirestoreSchema.DeleteFieldOr<WithoutOptionalKey<UpdateSchema<V>>>;
       }>;
 
-/** The paths a Record at `Path` is written at. */
 type RecordPaths<
   K extends Schema.Record.Key,
   V extends Value,
@@ -452,7 +423,6 @@ type RecordPaths<
           ? { readonly [_ in `${Path}.${string}`]: EntryPaths<V, Mode> }
           : UpdatePaths<KnownFields<K["Encoded"], V>, Mode, `${Path}.`>);
 
-/** The paths a struct at `Path` is written at. */
 type StructPaths<
   Fields extends VariantSchema.Struct.Fields,
   Optional extends boolean,
@@ -516,14 +486,8 @@ type StructPaths<
  */
 export type UpdateMode = "checked" | "unchecked";
 
-/** The fields of the struct a field reaches into, or `never` if it is none. */
 type StructOf<F> = Unwrap<F> extends VariantSchema.Struct<infer G> ? G : never;
 
-/**
- * Whether a struct may be written whole by an update: only where every field it
- * holds, at any depth, is written both by `set`, whose shape a replacement
- * takes, and by an update.
- */
 type IsReplaceable<Fields extends VariantSchema.Struct.Fields> = false extends {
   [K in keyof Fields]: [UnionOf<Fields[K]>] extends [never]
     ? FieldIsReplaceable<Fields[K]>
@@ -532,7 +496,6 @@ type IsReplaceable<Fields extends VariantSchema.Struct.Fields> = false extends {
   ? false
   : true;
 
-/** Whether a field that is no union may be written whole by an update. */
 type FieldIsReplaceable<F> = [RecordOf<F>] extends [never]
   ? [StructOf<F>] extends [never]
     ? [UpdateSchema<F>] extends [never]
@@ -545,17 +508,11 @@ type FieldIsReplaceable<F> = [RecordOf<F>] extends [never]
     ? IsReplaceable<{ readonly _: RecordOf<F>["value"] }>
     : false;
 
-/** The shape a struct is written whole in, as `set` would write it. */
 type WholeStruct<Fields extends VariantSchema.Struct.Fields> = VariantSchema.Extract<
   "create",
   VariantSchema.Struct<Fields>
 >;
 
-/**
- * The schema of a {@link Patch.replace} of a struct written whole as `S`. It is
- * made from what `S` is made from, so the constructor defaults of the struct
- * are filled in.
- */
 interface ReplaceSchema<S extends Schema.Top> extends Schema.Bottom<
   Patch.Replace<S["Type"]>,
   Patch.Replace<S["Type"]>,
@@ -566,14 +523,12 @@ interface ReplaceSchema<S extends Schema.Top> extends Schema.Bottom<
   Patch.Replace<S["~type.make.in"]>
 > {}
 
-/** What a struct takes in `Mode`, as a field of the struct it sits in. */
 type StructUpdate<
   Fields extends VariantSchema.Struct.Fields,
   Optional extends boolean,
   Mode extends UpdateMode,
 > = Schema.optionalKey<StructTakes<Fields, Optional, Mode>>;
 
-/** What a struct takes in `Mode`. */
 type StructTakes<
   Fields extends VariantSchema.Struct.Fields,
   Optional extends boolean,
@@ -616,7 +571,6 @@ export type UpdateFields<
   ]: FieldUpdate<Fields[K], Mode>;
 };
 
-/** What a field takes in an update in `Mode`, or `never` where it takes nothing. */
 type FieldUpdate<F, Mode extends UpdateMode> =
   Unwrap<F> extends VariantSchema.Struct<infer G>
     ? StructUpdate<G, IsOptional<F>, Mode>
@@ -624,22 +578,16 @@ type FieldUpdate<F, Mode extends UpdateMode> =
       ? ValueUpdate<F, Mode>
       : UnionFieldUpdate<UnionOf<F>, IsOptional<F>, Mode>;
 
-/** What a field that is no struct or union takes in an update in `Mode`. */
 type ValueUpdate<F, Mode extends UpdateMode> = [RecordOf<F>] extends [never]
   ? [UpdateSchema<F>] extends [never]
     ? never
     : Schema.optionalKey<UpdateSchema<F>>
   : RecordUpdate<RecordOf<F>, IsOptional<F>, Mode>;
 
-/**
- * The services the key of each Record an update writes into takes to encode,
- * which an update encodes every key it writes at with.
- */
 type KeyServices<Fields extends VariantSchema.Struct.Fields> = {
   [K in keyof Fields]: FieldKeyServices<Fields[K]>;
 }[keyof Fields];
 
-/** The services the keys of the Records a field holds take to encode. */
 type FieldKeyServices<F> =
   Unwrap<F> extends VariantSchema.Struct<infer G>
     ? KeyServices<G>
@@ -649,7 +597,6 @@ type FieldKeyServices<F> =
         ? RecordOf<F>["key"]["EncodingServices"] | FieldKeyServices<RecordOf<F>["value"]>
         : never;
 
-/** What a Record takes as a field of the struct it sits in. */
 type RecordUpdate<
   P extends { readonly key: Schema.Record.Key; readonly value: Value },
   Optional extends boolean,
@@ -694,7 +641,6 @@ export type UpdatePaths<
   > & {}
 >;
 
-/** The paths a field that is no struct or union is written at. */
 type ValuePaths<F, Mode extends UpdateMode, Path extends string> = [RecordOf<F>] extends [never]
   ? [UpdateSchema<F>] extends [never]
     ? {}
@@ -749,8 +695,6 @@ type ValuePaths<F, Mode extends UpdateMode, Path extends string> = [RecordOf<F>]
  * @since 0.2.0
  */
 export interface Update<
-  // Declared rather than measured, which recursing through every struct for
-  // replaceability makes too deep for the compiler.
   in out Fields extends VariantSchema.Struct.Fields,
   in out Mode extends UpdateMode = "checked",
 > extends Schema.decodeTo<
@@ -896,7 +840,6 @@ export const Class: <Self = never>(
   >,
 ) => [Self] extends [never] ? MissingSelfGeneric : Class<Self, Fields> = firestoreModel.Class;
 
-/** What a union is replaced with: the `create` shape of each member it may be replaced with. */
 type ReplaceableCreates<Members extends ReadonlyArray<VariantSchema.Struct<any>>> =
   Members extends readonly [
     infer Head extends VariantSchema.Struct<any>,
@@ -907,36 +850,30 @@ type ReplaceableCreates<Members extends ReadonlyArray<VariantSchema.Struct<any>>
       : ReplaceableCreates<Tail>
     : [];
 
-/** Whether every member of a union may be written whole by an update. */
 type AreReplaceable<Members extends ReadonlyArray<VariantSchema.Struct<any>>> = false extends {
   [K in keyof Members]: IsReplaceable<Members[K][typeof VariantSchema.TypeId]>;
 }[number]
   ? false
   : true;
 
-/** The union of the `create` shapes of `Members`. */
 type UnionCreate<Members extends ReadonlyArray<VariantSchema.Struct<any>>> = Schema.Union<{
   readonly [K in keyof Members]: VariantSchema.Extract<"create", Members[K]>;
 }>;
 
-/** The fields each of `Members` holds. */
 type MemberFields<Members extends ReadonlyArray<VariantSchema.Struct<any>>> = {
   readonly [I in keyof Members]: Members[I][typeof VariantSchema.TypeId];
 };
 
-/** Whether every one of `Fs` holds a field at `K`. */
 type HoldAll<
   Fs extends ReadonlyArray<VariantSchema.Struct.Fields>,
   K extends PropertyKey,
 > = false extends { [I in keyof Fs]: K extends keyof Fs[I] ? true : false }[number] ? false : true;
 
-/** The keys any of `Fs` holds. */
 type AllKeys<Fs extends ReadonlyArray<VariantSchema.Struct.Fields>> = {
   [I in keyof Fs]: keyof Fs[I];
 }[number] &
   string;
 
-/** Those of `Fs` that hold a field at `K`. */
 type HoldingMembers<
   Fs extends ReadonlyArray<VariantSchema.Struct.Fields>,
   K extends PropertyKey,
@@ -949,26 +886,22 @@ type HoldingMembers<
     : HoldingMembers<Tail, K>
   : [];
 
-/** The field each of `Fs` holds at `K`. */
 type FieldsAt<Fs extends ReadonlyArray<VariantSchema.Struct.Fields>, K extends PropertyKey> = {
   readonly [I in keyof Fs]: Fs[I][K & keyof Fs[I]];
 };
 
-/** Whether every one of `Vs` is a struct, {@link Optional} or not. */
 type AllStructs<Vs extends ReadonlyArray<unknown>> = false extends {
   [I in keyof Vs]: [StructOf<Vs[I]>] extends [never] ? false : true;
 }[number]
   ? false
   : true;
 
-/** Whether every one of `Vs` is a value: no struct, Record or union. */
 type AllValues<Vs extends ReadonlyArray<unknown>> = true extends {
   [I in keyof Vs]: IsNode<Vs[I]>;
 }[number]
   ? false
   : true;
 
-/** Whether every one of `Vs` is {@link Optional}, or none, or some. */
 type Optionality<Vs extends ReadonlyArray<unknown>> = {
   [I in keyof Vs]: IsOptional<Vs[I]>;
 }[number] extends infer O
@@ -979,33 +912,24 @@ type Optionality<Vs extends ReadonlyArray<unknown>> = {
       : "some"
   : never;
 
-/** The fields of the struct each of `Vs` is. */
 type StructsOf<Vs extends ReadonlyArray<unknown>> = {
   readonly [I in keyof Vs]: StructOf<Vs[I]>;
 } extends infer Fs extends ReadonlyArray<VariantSchema.Struct.Fields>
   ? Fs
   : never;
 
-/** The values out of `A` and `B` that the other takes too. */
 type Meet<A, B> = (A extends B ? A : never) | (B extends A ? B : never);
 
-/** The values every one of `Ts` takes. */
 type MeetAll<Ts extends ReadonlyArray<unknown>> = Ts extends readonly [infer H, ...infer T]
   ? T extends readonly []
     ? H
     : Meet<H, MeetAll<T>>
   : never;
 
-/** What each of `Vs` takes in an update. */
 type UpdateTypes<Vs extends ReadonlyArray<unknown>> = {
   readonly [I in keyof Vs]: UpdateSchema<Vs[I]>["Type"];
 };
 
-/**
- * The schema a Shared Field that is a value is patched through: it takes what
- * every member takes, and encodes as the first member does, which is how every
- * member would.
- */
 interface SharedSchema<T, E> extends Schema.Bottom<
   T,
   E,
@@ -1016,14 +940,12 @@ interface SharedSchema<T, E> extends Schema.Bottom<
   T
 > {}
 
-/** Whether every one of `Vs` is a {@link Union}, {@link Optional} or not. */
 type AllUnions<Vs extends ReadonlyArray<unknown>> = false extends {
   [I in keyof Vs]: [UnionOf<Vs[I]>] extends [never] ? false : true;
 }[number]
   ? false
   : true;
 
-/** The fields of every member of each of the unions `Vs`, in one list. */
 type UnionsMemberFields<Vs extends ReadonlyArray<unknown>> = Vs extends readonly [
   infer Head,
   ...infer Tail,
@@ -1031,17 +953,12 @@ type UnionsMemberFields<Vs extends ReadonlyArray<unknown>> = Vs extends readonly
   ? [...MemberFields<UnionOf<Head>>, ...UnionsMemberFields<Tail>]
   : [];
 
-/** What each of the unions `Vs` is replaced with, or `never` where one is replaced with nothing. */
 type UnionsCreates<Vs extends ReadonlyArray<unknown>> = true extends {
   [I in keyof Vs]: ReplaceableCreates<UnionOf<Vs[I]>> extends readonly [] ? true : false;
 }[number]
   ? never
   : { readonly [I in keyof Vs]: Schema.Union<ReplaceableCreates<UnionOf<Vs[I]>>> };
 
-/**
- * The schema the unions the members of a union hold at one key are replaced
- * through: it takes what every one of them takes, made by every one.
- */
 interface SharedReplaceSchema<T, MakeIn> extends Schema.Bottom<
   Patch.Replace<T>,
   Patch.Replace<T>,
@@ -1052,7 +969,6 @@ interface SharedReplaceSchema<T, MakeIn> extends Schema.Bottom<
   Patch.Replace<MakeIn>
 > {}
 
-/** The value each of `Ss` holds, and what each is made from. */
 type CreateTypes<Ss extends ReadonlyArray<Schema.Top>> = {
   readonly [I in keyof Ss]: Ss[I]["Type"];
 };
@@ -1060,10 +976,6 @@ type CreateMakeIns<Ss extends ReadonlyArray<Schema.Top>> = {
   readonly [I in keyof Ss]: Ss[I]["~type.make.in"];
 };
 
-/**
- * The replacement of the unions `Vs` takes, or `never` where there is none:
- * one every one of them is replaced with.
- */
 type SharedReplacement<Vs extends ReadonlyArray<unknown>> =
   UnionsCreates<Vs> extends infer Ss extends ReadonlyArray<Schema.Top>
     ? [MeetAll<CreateTypes<Ss>>] extends [never]
@@ -1071,7 +983,6 @@ type SharedReplacement<Vs extends ReadonlyArray<unknown>> =
       : SharedReplaceSchema<MeetAll<CreateTypes<Ss>>, MeetAll<CreateMakeIns<Ss>>>
     : never;
 
-/** The schema the unions `Vs` are written whole at their path through, or `never`. */
 type SharedWhole<Vs extends ReadonlyArray<unknown>> =
   UnionsCreates<Vs> extends infer Ss extends ReadonlyArray<Schema.Top>
     ? [MeetAll<CreateTypes<Ss>>] extends [never]
@@ -1079,13 +990,6 @@ type SharedWhole<Vs extends ReadonlyArray<unknown>> =
       : SharedSchema<MeetAll<CreateTypes<Ss>>, Ss[0]["Encoded"]>
     : never;
 
-/**
- * What the unions `Vs` the members of a union hold at one key take, by the
- * rule a union field is written by, held to every one of them: a replacement
- * every one takes, the removal where every one is {@link Optional}, and a
- * patch at the Shared Fields of all their members, unless one is
- * {@link Optional} and the update checked. `never` where they take none.
- */
 type SharedUnionTakes<Vs extends ReadonlyArray<unknown>, Mode extends UpdateMode> = [
   ...([SharedPatch<UnionsMemberFields<Vs>, Mode>] extends [never]
     ? []
@@ -1102,7 +1006,6 @@ type SharedUnionTakes<Vs extends ReadonlyArray<unknown>, Mode extends UpdateMode
     : Schema.Union<Takes>
   : never;
 
-/** The path the unions `Vs` at `Path` are written whole or removed at. */
 type SharedUnionPath<Vs extends ReadonlyArray<unknown>, Path extends string> =
   Optionality<Vs> extends "all"
     ? {
@@ -1116,13 +1019,6 @@ type SharedUnionPath<Vs extends ReadonlyArray<unknown>, Path extends string> =
       ? {}
       : { readonly [_ in Path]: Schema.optionalKey<SharedWhole<Vs>> };
 
-/**
- * What the fields `Vs` the members of a union hold at one key take, where it
- * is a Shared Field, or `never` where it is none: a value, at what every
- * member takes there, or a struct, patched at its own Shared Fields, or removed
- * where every member may go without it, or a union - see
- * {@link SharedUnionTakes}.
- */
 type SharedTakes<Vs extends ReadonlyArray<unknown>, Mode extends UpdateMode> =
   AllStructs<Vs> extends true
     ? Optionality<Vs> extends "none"
@@ -1138,11 +1034,6 @@ type SharedTakes<Vs extends ReadonlyArray<unknown>, Mode extends UpdateMode> =
           : SharedSchema<MeetAll<UpdateTypes<Vs>>, UpdateSchema<Vs[0]>["Encoded"]>
         : never;
 
-/**
- * The keys members holding the fields `Fs` are patched at in `Mode`, as a
- * patch holds them: their Shared Fields, and under `unchecked` a key only some
- * of them hold as well, by the same rule over just those.
- */
 type SharedUpdateFields<
   Fs extends ReadonlyArray<VariantSchema.Struct.Fields>,
   Mode extends UpdateMode,
@@ -1160,7 +1051,6 @@ type SharedUpdateFields<
   ]: Schema.optionalKey<SharedTakes<FieldsAt<HoldingMembers<Fs, K>, K>, Mode>>;
 };
 
-/** The patch of members holding `Fs` in `Mode`, or `never` where it takes no key. */
 type SharedPatch<
   Fs extends ReadonlyArray<VariantSchema.Struct.Fields>,
   Mode extends UpdateMode,
@@ -1168,16 +1058,11 @@ type SharedPatch<
   ? never
   : Schema.Struct<SharedUpdateFields<Fs, Mode>>;
 
-/** Whether a union is patched at any key in `Mode`. */
 type HasSharedFields<
   Members extends ReadonlyArray<VariantSchema.Struct<any>>,
   Mode extends UpdateMode,
 > = [SharedPatch<MemberFields<Members>, Mode>] extends [never] ? false : true;
 
-/**
- * The paths the keys of members holding `Fs` are written at: every key an
- * `unchecked` update patches, in either mode.
- */
 type SharedPaths<
   Fs extends ReadonlyArray<VariantSchema.Struct.Fields>,
   Prefix extends string,
@@ -1190,7 +1075,6 @@ type SharedPaths<
   }[keyof SharedUpdateFields<Fs, "unchecked"> & string]
 > & {};
 
-/** The paths a Shared Field at `Path`, held as `Vs`, is written at. */
 type SharedFieldPaths<Vs extends ReadonlyArray<unknown>, Path extends string> =
   AllStructs<Vs> extends true
     ? Optionality<Vs> extends "none"
@@ -1200,11 +1084,6 @@ type SharedFieldPaths<Vs extends ReadonlyArray<unknown>, Path extends string> =
       ? SharedUnionPath<Vs, Path> & SharedPaths<UnionsMemberFields<Vs>, `${Path}.`>
       : { readonly [_ in Path]: Schema.optionalKey<SharedTakes<Vs, "unchecked">> };
 
-/**
- * What a union takes in an update in `Mode`: a replacement with any member it
- * may be replaced with, the removal where it is {@link Optional}, and a patch
- * of its Shared Fields, unless it is {@link Optional} and the update checked.
- */
 type UnionTakes<
   Members extends ReadonlyArray<VariantSchema.Struct<any>>,
   Optional extends boolean,
@@ -1225,7 +1104,6 @@ type UnionTakes<
   ]
 >;
 
-/** Whether an update writes anything at all into a union. */
 type IsUnionWritable<
   Members extends ReadonlyArray<VariantSchema.Struct<any>>,
   Optional extends boolean,
@@ -1235,7 +1113,6 @@ type IsUnionWritable<
     ? HasSharedFields<Members, "unchecked">
     : true;
 
-/** What a union takes as a field of the struct it sits in, or `never` where it takes nothing. */
 type UnionFieldUpdate<
   Members extends ReadonlyArray<VariantSchema.Struct<any>>,
   Optional extends boolean,
@@ -1245,10 +1122,6 @@ type UnionFieldUpdate<
     ? Schema.optionalKey<UnionTakes<Members, Optional, Mode>>
     : never;
 
-/**
- * The paths a union at `Path` is written at: its own, whole, and that of each
- * of its Shared Fields.
- */
 type UnionPaths<
   Members extends ReadonlyArray<VariantSchema.Struct<any>>,
   Optional extends boolean,
@@ -1266,7 +1139,6 @@ type UnionPaths<
     : { readonly [_ in Path]: Schema.optionalKey<Schema.Union<ReplaceableCreates<Members>>> }) &
   SharedPaths<MemberFields<Members>, `${Path}.`>;
 
-/** The members of the union a field is, or `never` where it is none. */
 type UnionOf<F> =
   Unwrap<F> extends {
     readonly [UnionTypeId]: infer Members extends ReadonlyArray<VariantSchema.Struct<any>>;
@@ -1274,7 +1146,6 @@ type UnionOf<F> =
     ? Members
     : never;
 
-/** The schemas a union field is, variant by variant. */
 type UnionSchemas<Members extends ReadonlyArray<VariantSchema.Struct<any>>> =
   IsUnionWritable<Members, false> extends true
     ? {
@@ -1331,7 +1202,6 @@ export interface Union<in out Members extends ReadonlyArray<VariantSchema.Struct
   readonly [UnionTypeId]: Members;
 }
 
-/** The patch of a document that is a union, or an empty one where it takes no key. */
 type UnionDocumentPatch<
   Members extends ReadonlyArray<VariantSchema.Struct<any>>,
   Mode extends UpdateMode,
@@ -1673,8 +1543,6 @@ export const Array: <S extends Schema.Top>(item: S) => Array<S> = firestoreModel
  * @since 0.2.0
  */
 export interface Record<
-  // Declared rather than measured, which recursing through the value makes
-  // too deep for the compiler.
   in out K extends Schema.Record.Key,
   in out V extends Value,
 > extends VariantSchema.Field<
@@ -1756,10 +1624,8 @@ export const Record: <K extends Schema.Record.Key, V extends Value>(
   value: V,
 ) => Record<K, V> = firestoreModel.Record;
 
-/** Any {@link Record}, whatever it holds. */
 type AnyRecord = VariantSchema.Field<any> & { readonly [RecordTypeId]: any };
 
-/** The variants of `F` made {@link Optional}. */
 type OptionalSchemas<F extends Value> =
   F extends VariantSchema.Struct<any>
     ? {

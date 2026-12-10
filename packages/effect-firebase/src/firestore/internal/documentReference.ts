@@ -24,11 +24,7 @@ export const isDocumentReference = (
   u: unknown,
 ): u is DocumentReference.DocumentReference<Collection.Any> => Predicate.hasProperty(u, TypeId);
 
-/**
- * The untyped shape behind {@link DocumentReference.DocumentReference}.
- *
- * @internal
- */
+/** @internal */
 export interface DocumentReferenceImpl {
   readonly collection: CollectionImpl;
   readonly ancestors: ReadonlyArray<string>;
@@ -43,8 +39,6 @@ const Proto = {
   toJSON(this: DocumentReferenceImpl) {
     return { _id: "DocumentReference", path: this.path };
   },
-  // The definition is compared by reference: it is written once and named, and
-  // `Equal.equals` would otherwise walk the whole schema behind it.
   [Equal.symbol](this: DocumentReferenceImpl, that: unknown): boolean {
     return (
       isDocumentReference(that) && this.path === that.path && this.collection === that.collection
@@ -55,11 +49,7 @@ const Proto = {
   },
 };
 
-/**
- * A document is always built from the collection holding it, which it keeps.
- *
- * @internal
- */
+/** @internal */
 export const make = (parent: CollectionReferenceImpl, id: string): DocumentReferenceImpl =>
   Object.assign(Object.create(Proto) as typeof Proto, {
     collection: parent.collection,
@@ -69,20 +59,12 @@ export const make = (parent: CollectionReferenceImpl, id: string): DocumentRefer
     parent,
   });
 
-/**
- * The same path, whichever definition built either reference.
- *
- * @internal
- */
+/** @internal */
 export const Equivalence: equivalence.Equivalence<
   DocumentReference.DocumentReference<Collection.Any>
 > = equivalence.mapInput(documentPath.pathEquivalence, (ref) => ref.path);
 
-/**
- * By path, in Firestore Order.
- *
- * @internal
- */
+/** @internal */
 export const Order: order.Order<DocumentReference.DocumentReference<Collection.Any>> =
   order.mapInput(documentPath.pathOrder, (ref) => ref.path);
 
@@ -100,15 +82,7 @@ export const fromPath = <C extends Collection.Any>(
   return Option.some(fromPathUnchecked(collection, path));
 };
 
-/**
- * Builds the reference without checking `path`, for one already matched
- * against `collection`, such as by `collection.pathRegExp`.
- *
- * The ids are read out of the path and handed to the definition's own `doc`,
- * so this module never builds a collection reference itself.
- *
- * @internal
- */
+/** @internal */
 export const fromPathUnchecked = <C extends Collection.Any>(
   collection: C,
   path: string,

@@ -16,10 +16,6 @@ interface RecordedEvent {
   readonly data: unknown;
 }
 
-/**
- * The Firestore of the project the Functions emulator registered the fixture's
- * triggers for. Writes to another project fire nothing.
- */
 const firestore = () =>
   getFirestore(
     pipe(
@@ -55,7 +51,6 @@ describe("DocumentTrigger.created", () => {
           data: { title: "Hello", publishedAt: "2026-11-07T12:00:00.000Z" },
         });
         expect(recorded.eventId).toMatch(/.+/);
-        // The event's time is when the document was written.
         expect(Date.parse(recorded.time)).toBeGreaterThanOrEqual(before - 1000);
         expect(Date.parse(recorded.time)).toBeLessThanOrEqual(Date.now());
       }),
@@ -63,13 +58,11 @@ describe("DocumentTrigger.created", () => {
   );
 });
 
-/** What the fixture records of a post: its title and `publishedAt` as ISO. */
 interface RecordedPost {
   readonly title: string;
   readonly publishedAt: string;
 }
 
-/** A line of a trigger with a document on each side; `null` for a missing one. */
 interface RecordedChange {
   readonly trigger: string;
   readonly eventId: string;
@@ -87,7 +80,6 @@ const post = (title: string) => ({
   publishedAt: Timestamp.fromDate(new Date(publishedAt)),
 });
 
-/** A fresh path under a fresh author, so each test waits for its own lines. */
 const freshPath = () => {
   const author = `author-${randomUUID()}`;
   const id = `post-${randomUUID()}`;

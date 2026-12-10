@@ -1,9 +1,3 @@
-/**
- * The errors of the Firestore module, defined apart from it so that the
- * modules it builds on can raise them without importing it back: the public
- * module imports its implementation, and an import cycle through it would
- * leave these unset while a bundle evaluates.
- */
 import { Schema } from "effect";
 
 /** @internal */
