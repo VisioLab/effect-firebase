@@ -227,14 +227,14 @@ catalogs:
       specifier: 0.74.1
       version: 0.74.1
     '@effect/vitest':
-      specifier: ^4.1.0
-      version: 4.1.0
+      specifier: ^4.2.1
+      version: 4.2.1
     astro:
       specifier: ^7.4.5
       version: 7.4.5
     effect:
-      specifier: 4.1.0
-      version: 4.1.0
+      specifier: 4.2.1
+      version: 4.2.1
     firebase:
       specifier: ^13.0.0
       version: 13.0.0
@@ -338,7 +338,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.1.1)
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../effect-firebase
@@ -347,7 +347,7 @@ importers:
         version: link:../../tools/firestore-conformance
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.2.1
       firebase-admin:
         specifier: 'catalog:'
         version: 14.5.1(@firebase/app-compat@0.5.19)(@firebase/app@0.16.3)(supports-color@7.2.0)
@@ -368,7 +368,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.1.1)
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../effect-firebase
@@ -380,7 +380,7 @@ importers:
         version: link:../../tools/functions-fixture
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.2.1
       firebase:
         specifier: 'catalog:'
         version: 13.0.0
@@ -401,10 +401,10 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.1.1)
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.2.1
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -422,7 +422,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.1.1)
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../effect-firebase
@@ -434,7 +434,7 @@ importers:
         version: link:../../tools/functions-fixture
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.2.1
       firebase:
         specifier: 'catalog:'
         version: 13.0.0
@@ -461,13 +461,13 @@ importers:
     dependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.1.0(effect@4.1.0)(vitest@5.1.1)
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../../packages/effect-firebase
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.2.1
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.2.0)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
@@ -502,7 +502,7 @@ importers:
         version: link:../../packages/functions
       effect:
         specifier: 'catalog:'
-        version: 4.1.0
+        version: 4.2.1
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -876,10 +876,10 @@ packages:
     resolution: {integrity: sha512-SGfx5zK3mMRDxe5Meli8saW07eQPJTwPhUgFsZ+8uNqWLuHoCHK7Xc2Mv0VWc2X0Z/0YDgwdvwx6bgAsxqxPtw==}
     hasBin: true
 
-  '@effect/vitest@4.1.0':
-    resolution: {integrity: sha512-+APF69oTYgGj5WCewowk1/udepH74xz4ONyH7d+UfcK0SrF3osiSwsWEyODUpJvWd6MIk5F5PcFJiE4evMuG2A==}
+  '@effect/vitest@4.2.1':
+    resolution: {integrity: sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg==}
     peerDependencies:
-      effect: ^4.1.0
+      effect: ^4.2.1
       vitest: 5.1.1
 
   '@electric-sql/pglite-tools@0.2.21':
@@ -3400,8 +3400,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@4.1.0:
-    resolution: {integrity: sha512-lGx2MJJyrXA8RZb2UpQ/0Nkb5Utaimby7oD92+18noBxLPE85IFOvptdzau8dvcxAOwfwHo9iqapbKeFzqQM/Q==}
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   emmet@2.4.11:
     resolution: {integrity: sha512-23QPJB3moh/U9sT4rQzGgeyyGIrcM+GH5uVYg2C6wZIxAIJq7Ng3QLT79tl8FUwDXhyq9SusfknOrofAKqvgyQ==}
@@ -6718,9 +6718,9 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.74.1
       '@effect/tsgo-win32-x64': 0.74.1
 
-  '@effect/vitest@4.1.0(effect@4.1.0)(vitest@5.1.1)':
+  '@effect/vitest@4.2.1(effect@4.2.1)(vitest@5.1.1)':
     dependencies:
-      effect: 4.1.0
+      effect: 4.2.1
       vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.2.0)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
 
   '@electric-sql/pglite-tools@0.2.21(@electric-sql/pglite@0.3.16)':
@@ -9182,7 +9182,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  effect@4.1.0: {}
+  effect@4.2.1: {}
 
   emmet@2.4.11:
     dependencies:
