@@ -19,8 +19,11 @@
     "directory": "packages/effect-firebase"
   },
   "files": [
-    "dist",
-    "src"
+    "src/**/*.ts",
+    "dist/**/*.mjs",
+    "dist/**/*.mjs.map",
+    "dist/**/*.d.mts",
+    "dist/**/*.d.mts.map"
   ],
   "type": "module",
   "sideEffects": [],

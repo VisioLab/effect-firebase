@@ -13,7 +13,9 @@ export default defineConfig({
     sourcemap: true,
     dts: {
       generator: "tsgo",
+      sourcemap: true,
     },
     exports: { devExports: true },
+    outputOptions: { sourcemapExcludeSources: true },
   },
 });
