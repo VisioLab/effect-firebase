@@ -1,12 +1,14 @@
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as CollectionGroup from "@visiolab/effect-firebase/firestore/CollectionGroup";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
-import * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as FirestoreSchema from "@visiolab/effect-firebase/firestore/FirestoreSchema";
-import * as Patch from "@visiolab/effect-firebase/firestore/Patch";
-import type * as QuerySnapshot from "@visiolab/effect-firebase/firestore/QuerySnapshot";
+import {
+  Collection,
+  CollectionGroup,
+  DocumentSnapshot,
+  FieldValue,
+  Firestore,
+  FirestoreModel,
+  FirestoreSchema,
+  Patch,
+} from "@visiolab/effect-firebase/firestore";
+import type { QuerySnapshot } from "@visiolab/effect-firebase/firestore";
 import { Context, Effect, Layer, Schema, SchemaGetter, type Stream } from "effect";
 import { describe, expect, test } from "tstyche";
 

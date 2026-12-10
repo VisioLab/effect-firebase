@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Effect } from "effect";
-import { defaultAppName } from "@visiolab/effect-firebase/app/App";
+import { App as PortableApp } from "@visiolab/effect-firebase/app";
 import * as Admin from "firebase-admin/app";
 import * as App from "../../src/app/App.ts";
 
@@ -24,7 +24,7 @@ describe("App", () => {
   it.effect("initializes the default app from the environment", () =>
     Effect.gen(function* () {
       const app = yield* App.App;
-      expect(app.name).toBe(defaultAppName);
+      expect(app.name).toBe(PortableApp.defaultAppName);
     }).pipe(Effect.provide(App.layer())),
   );
 

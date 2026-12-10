@@ -1,11 +1,11 @@
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import type * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import type * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
-import type * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as FirestoreSchema from "@visiolab/effect-firebase/firestore/FirestoreSchema";
-import type * as GeoPoint from "@visiolab/effect-firebase/firestore/GeoPoint";
-import type * as Timestamp from "@visiolab/effect-firebase/firestore/Timestamp";
+import { Collection, FirestoreModel, FirestoreSchema } from "@visiolab/effect-firebase/firestore";
+import type {
+  DocumentSnapshot,
+  FieldValue,
+  Firestore,
+  GeoPoint,
+  Timestamp,
+} from "@visiolab/effect-firebase/firestore";
 import { type Effect, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

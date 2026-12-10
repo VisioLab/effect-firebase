@@ -5,8 +5,7 @@
  * @internal
  */
 import type { Effect } from "effect";
-import type * as FirebaseFunction from "@visiolab/effect-firebase/functions/FirebaseFunction";
-import type * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
+import type { FirebaseFunction, FunctionGroup } from "@visiolab/effect-firebase/functions";
 
 /**
  * Calls `api` with `fn` alone, or with `group` and the name of `fn` when it is

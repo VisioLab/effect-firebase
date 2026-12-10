@@ -33,9 +33,8 @@
  * @since 0.3.0
  */
 import type { Result } from "effect";
-import type { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
-import type { FirestoreValue } from "@visiolab/effect-firebase/firestore/FirestoreValue";
-import type { Firestore } from "firebase/firestore";
+import type { Firestore, FirestoreValue } from "@visiolab/effect-firebase/firestore";
+import type * as Client from "firebase/firestore";
 import * as internal from "./internal/firestoreValue.ts";
 
 /**
@@ -63,7 +62,10 @@ import * as internal from "./internal/firestoreValue.ts";
  * @category conversions
  * @since 0.3.0
  */
-export const toClient: (value: FirestoreValue, firestore: Firestore) => unknown = internal.toClient;
+export const toClient: (
+  value: FirestoreValue.FirestoreValue,
+  firestore: Client.Firestore,
+) => unknown = internal.toClient;
 
 /**
  * Turns a value the client SDK read into a Firestore Value.
@@ -90,5 +92,6 @@ export const toClient: (value: FirestoreValue, firestore: Firestore) => unknown 
  * @category conversions
  * @since 0.3.0
  */
-export const fromClient: (value: unknown) => Result.Result<FirestoreValue, FirestoreError> =
-  internal.fromClient;
+export const fromClient: (
+  value: unknown,
+) => Result.Result<FirestoreValue.FirestoreValue, Firestore.FirestoreError> = internal.fromClient;

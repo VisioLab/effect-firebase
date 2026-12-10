@@ -6,10 +6,12 @@
  * @internal
  */
 import type { Layer } from "effect";
-import type * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import type * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
-import type * as FirebaseFunction from "@visiolab/effect-firebase/functions/FirebaseFunction";
-import type * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
+import type {
+  Callable,
+  DocumentTrigger,
+  FirebaseFunction,
+  FunctionGroup,
+} from "@visiolab/effect-firebase/functions";
 import * as callable from "./callable.ts";
 import * as documentTrigger from "./documentTrigger.ts";
 

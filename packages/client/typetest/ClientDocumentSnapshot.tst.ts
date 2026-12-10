@@ -1,7 +1,5 @@
-import * as ClientDocumentSnapshot from "@visiolab/effect-firebase-client/firestore/ClientDocumentSnapshot";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+import { ClientDocumentSnapshot } from "@visiolab/effect-firebase-client/firestore";
+import { Collection, DocumentSnapshot, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import { Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

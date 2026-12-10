@@ -34,6 +34,7 @@ import {
   CollectionGroup,
   DocumentSnapshot,
   FieldValue,
+  Firestore,
   FirestoreModel,
   FirestoreSchema,
   GeoPoint,
@@ -41,13 +42,6 @@ import {
   QuerySnapshot,
   Timestamp,
 } from "@visiolab/effect-firebase/firestore";
-import {
-  type DocumentData,
-  Firestore,
-  FirestoreError,
-  Transaction,
-  UndefinedCollectionError,
-} from "@visiolab/effect-firebase/firestore/Firestore";
 
 /**
  * What a backend tells the suite about itself, where a shared test can't hold
@@ -66,7 +60,7 @@ export interface Options<R> {
    * The emulator backends write through the raw SDK; the In-memory Firestore
    * through `MemoryDriver.set`. It may need any service `layer` provides.
    */
-  readonly seedRaw: (path: string, data: DocumentData) => Effect.Effect<void, never, R>;
+  readonly seedRaw: (path: string, data: Firestore.DocumentData) => Effect.Effect<void, never, R>;
   /**
    * The code a test's own error carries where the backend's SDK would read it
    * as a conflict, to show that such an error fails the transaction as it is
@@ -94,11 +88,10 @@ export interface Options<R> {
  * import { describe } from "@effect/vitest";
  * import { Effect } from "effect";
  * import { Firestore } from "@visiolab/effect-firebase/firestore";
- * import type { DocumentData } from "@visiolab/effect-firebase/firestore/Firestore";
  * import { testFirestore } from "@visiolab/firestore-conformance";
  *
  * const layer = Firestore.layerMemory;
- * const seedRaw = (path: string, data: DocumentData) =>
+ * const seedRaw = (path: string, data: Firestore.DocumentData) =>
  *   Effect.flatMap(Firestore.MemoryDriver, (driver) => driver.set(path, data));
  *
  * describe("MyFirestore, conformance", () => {
@@ -107,17 +100,17 @@ export interface Options<R> {
  * ```
  */
 export const testFirestore = <E, R = never>(
-  layer: Layer.Layer<Firestore | R, E>,
+  layer: Layer.Layer<Firestore.Firestore | R, E>,
   options: Options<R>,
 ): void => {
-  const run = <A, E2>(effect: Effect.Effect<A, E2, Firestore | R>) =>
+  const run = <A, E2>(effect: Effect.Effect<A, E2, Firestore.Firestore | R>) =>
     effect.pipe(Effect.provide(layer));
 
   describe("single documents", () => {
     it.effect("reads back what it wrote", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(Posts.doc(hello), { title: "Hello", views: 1 });
           const snapshot = yield* firestore.getDoc(Posts.doc(hello));
@@ -131,7 +124,7 @@ export const testFirestore = <E, R = never>(
     it.effect("hands back a missing snapshot for a document that is not there", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           const snapshot = yield* firestore.getDoc(Posts.doc(hello));
 
@@ -144,7 +137,7 @@ export const testFirestore = <E, R = never>(
     it.effect("adds a document under an id Firestore picks, and reads it among the others", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(Posts.doc(hello), { title: "Hello", views: 1 });
           const added = yield* firestore.addDoc(Posts.collection(), { title: "Added", views: 2 });
@@ -166,7 +159,7 @@ export const testFirestore = <E, R = never>(
     it.effect("updates the fields it is given, and leaves the others alone", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(Posts.doc(hello), { title: "Hello", views: 1 });
           yield* firestore.updateDoc(Posts.doc(hello), { views: 2 });
@@ -183,11 +176,11 @@ export const testFirestore = <E, R = never>(
     it.effect("refuses to update a document that is not there", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           const error = yield* Effect.flip(firestore.updateDoc(Posts.doc(hello), { views: 2 }));
 
-          expect(error).toBeInstanceOf(FirestoreError);
+          expect(error).toBeInstanceOf(Firestore.FirestoreError);
         }),
       ),
     );
@@ -195,7 +188,7 @@ export const testFirestore = <E, R = never>(
     it.effect("deletes a document, so that a read finds it missing", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(Posts.doc(hello), { title: "Hello", views: 1 });
           yield* firestore.deleteDoc(Posts.doc(hello));
@@ -208,7 +201,7 @@ export const testFirestore = <E, R = never>(
     it.effect("deletes a document that is not there without failing", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.deleteDoc(Posts.doc(hello));
 
@@ -220,7 +213,7 @@ export const testFirestore = <E, R = never>(
     it.effect("lists a collection in the order of its ids' UTF-8 bytes", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           // UTF-16 puts the astral character first, UTF-8 the private-use one.
           const astral = Posts.id.make("\u{10000}");
           const privateUse = Posts.id.make("");
@@ -239,7 +232,7 @@ export const testFirestore = <E, R = never>(
     it.effect("writes each member, reads it back as that member, and switches it with a set", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(task, { version: 1, title: "t", state: { status: "pending" } });
           const first = yield* read(yield* firestore.getDoc(task));
@@ -254,7 +247,7 @@ export const testFirestore = <E, R = never>(
           });
           const second = yield* firestore.runTransaction(
             Effect.gen(function* () {
-              const tx = yield* Transaction;
+              const tx = yield* Firestore.Transaction;
               return yield* read(yield* tx.getDoc(task));
             }),
           );
@@ -285,7 +278,7 @@ export const testFirestore = <E, R = never>(
     it.effect("updates a Shared Field whichever member the document holds", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(task, { version: 1, title: "t", state: { status: "pending" } });
           yield* firestore.updateDoc(task, { title: "u" });
@@ -302,7 +295,7 @@ export const testFirestore = <E, R = never>(
     it.effect("updates a key only one member holds, unchecked alone", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(task, {
             version: 2,
@@ -330,7 +323,7 @@ export const testFirestore = <E, R = never>(
     it.effect("replaces and patches the union every member holds, through an update", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(task, { version: 1, title: "t", state: { status: "pending" } });
           yield* firestore.updateDoc(task, {
@@ -355,7 +348,7 @@ export const testFirestore = <E, R = never>(
     it.effect("streams the document and the collection, each read as its member", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(task, {
             version: 2,
@@ -389,7 +382,7 @@ export const testFirestore = <E, R = never>(
     it.effect("fails to read a document matching no member, with a schema issue", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(Strays.doc(Strays.id.make("task")), { title: "t", views: 1 });
           const error = yield* Effect.flip(read(yield* firestore.getDoc(task)));
@@ -404,7 +397,7 @@ export const testFirestore = <E, R = never>(
     it.effect("reads only the documents directly in a collection, not in its subcollections", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(Users.doc(alice), { name: "Alice" });
           yield* firestore.setDoc(UserPosts.doc(alice, intro), { title: "Intro", views: 1 });
@@ -421,7 +414,7 @@ export const testFirestore = <E, R = never>(
     it.effect("reads every document of a Collection Group, across all of its parents", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(UserPosts.doc(alice, greeting), { title: "Hello", views: 1 });
           yield* firestore.setDoc(UserPosts.doc(alice, again), { title: "Again", views: 2 });
@@ -459,7 +452,7 @@ export const testFirestore = <E, R = never>(
     it.effect("reads a Collection Group with nothing in it as a snapshot with no documents", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           const snapshot = yield* firestore.getDocs(AllUserPosts);
 
@@ -473,7 +466,7 @@ export const testFirestore = <E, R = never>(
       () =>
         run(
           Effect.gen(function* () {
-            const firestore = yield* Firestore;
+            const firestore = yield* Firestore.Firestore;
 
             yield* firestore.setDoc(UserPosts.doc(alice, greeting), { title: "Hello", views: 1 });
             yield* firestore.setDoc(Posts.doc(Posts.id.make("stray")), {
@@ -483,7 +476,7 @@ export const testFirestore = <E, R = never>(
 
             const error = yield* Effect.flip(firestore.getDocs(AllUserPosts));
 
-            expect(error).toBeInstanceOf(UndefinedCollectionError);
+            expect(error).toBeInstanceOf(Firestore.UndefinedCollectionError);
             expect(error).toMatchObject({ path: "posts/stray", collectionId: "posts" });
           }),
         ),
@@ -494,7 +487,7 @@ export const testFirestore = <E, R = never>(
       () =>
         run(
           Effect.gen(function* () {
-            const firestore = yield* Firestore;
+            const firestore = yield* Firestore.Firestore;
 
             yield* firestore.setDoc(UserPosts.doc(alice, greeting), { title: "Hello", views: 1 });
             yield* firestore.setDoc(OrgPosts.doc(acme, launch), {
@@ -529,7 +522,7 @@ export const testFirestore = <E, R = never>(
       () =>
         run(
           Effect.gen(function* () {
-            const firestore = yield* Firestore;
+            const firestore = yield* Firestore.Firestore;
 
             yield* firestore.setDoc(UserPosts.doc(alice, greeting), { title: "Hello", views: 1 });
             yield* firestore.setDoc(
@@ -542,7 +535,7 @@ export const testFirestore = <E, R = never>(
 
             const error = yield* Effect.flip(firestore.getDocs(AllPosts));
 
-            expect(error).toBeInstanceOf(UndefinedCollectionError);
+            expect(error).toBeInstanceOf(Firestore.UndefinedCollectionError);
             expect(error).toMatchObject({ path: "teams/red/posts/stray", collectionId: "posts" });
           }),
         ),
@@ -556,7 +549,7 @@ export const testFirestore = <E, R = never>(
     it.effect("streamDoc starts with the document as it is, and follows each change to it", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           const snapshots = yield* listening(firestore.streamDoc(Posts.doc(hello)));
 
           yield* eventually(snapshots, (snapshot) =>
@@ -575,7 +568,7 @@ export const testFirestore = <E, R = never>(
     it.effect("streamDocs starts with the collection as it is, and follows each change to it", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           const snapshots = yield* listening(firestore.streamDocs(Posts.collection()));
 
           yield* eventually(snapshots, holdsPaths([]));
@@ -592,7 +585,7 @@ export const testFirestore = <E, R = never>(
     it.effect("streams a Collection Group, and follows a change under any parent", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(UserPosts.doc(alice, greeting), { title: "Hello", views: 1 });
 
           const snapshots = yield* listening(firestore.streamDocs(AllUserPosts));
@@ -626,7 +619,7 @@ export const testFirestore = <E, R = never>(
     it.effect("streams a Collection Group of several collections, and follows each of them", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(UserPosts.doc(alice, greeting), { title: "Hello", views: 1 });
 
           const snapshots = yield* listening(firestore.streamDocs(AllPosts));
@@ -660,7 +653,7 @@ export const testFirestore = <E, R = never>(
     it.effect("fails a Collection Group stream once a document appears at an undefined path", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(UserPosts.doc(alice, greeting), { title: "Hello", views: 1 });
 
           const snapshots = yield* listening(firestore.streamDocs(AllUserPosts));
@@ -670,7 +663,7 @@ export const testFirestore = <E, R = never>(
 
           const error = yield* Effect.flip(eventually(snapshots, () => Effect.succeed(false)));
 
-          expect(error).toBeInstanceOf(UndefinedCollectionError);
+          expect(error).toBeInstanceOf(Firestore.UndefinedCollectionError);
           expect(error).toMatchObject({ path: "posts/stray", collectionId: "posts" });
         }).pipe(Effect.scoped),
       ),
@@ -681,7 +674,7 @@ export const testFirestore = <E, R = never>(
     it.effect("reads back a plain model equal to what was written", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(launchEvent, event);
           const data = yield* read(yield* firestore.getDoc(launchEvent));
@@ -698,7 +691,7 @@ export const testFirestore = <E, R = never>(
     it.effect("reads back FirestoreSchema values equal to what was written", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           yield* firestore.setDoc(hall, venue);
           const data = yield* read(yield* firestore.getDoc(hall));
@@ -720,7 +713,7 @@ export const testFirestore = <E, R = never>(
     it.effect("takes a server timestamp on create, read back as the schema holds it", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
 
           const before = yield* Clock.currentTimeMillis;
           yield* firestore.setDoc(hall, {
@@ -741,7 +734,7 @@ export const testFirestore = <E, R = never>(
     it.effect("takes a server timestamp on update", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(poll, tally);
 
           const before = yield* Clock.currentTimeMillis;
@@ -759,7 +752,7 @@ export const testFirestore = <E, R = never>(
     it.effect("moves a number up by an increment and down by a decrement", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(poll, tally);
 
           yield* firestore.updateDoc(poll, { views: FieldValue.increment(3) });
@@ -773,7 +766,7 @@ export const testFirestore = <E, R = never>(
     it.effect("replaces a missing field, or one holding no number, with the increment", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* options.seedRaw("counters/missing", { tags: ["a"] });
           yield* options.seedRaw("counters/text", { count: "many", tags: ["a"] });
 
@@ -789,7 +782,7 @@ export const testFirestore = <E, R = never>(
     it.effect("deletes a field, at the top level and inside a struct", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(poll, tally);
 
           yield* firestore.updateDoc(poll, {
@@ -807,7 +800,7 @@ export const testFirestore = <E, R = never>(
     it.effect("grows an array by a union and shrinks it by a removal", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(poll, tally);
 
           yield* firestore.updateDoc(poll, { tags: FieldValue.arrayUnion("b", "a") });
@@ -821,7 +814,7 @@ export const testFirestore = <E, R = never>(
     it.effect("adds only elements not yet there, and removes every equal one", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* options.seedRaw("counters/text", { count: 1, tags: ["a", "b", "a"] });
 
           yield* firestore.updateDoc(text, { tags: FieldValue.arrayUnion("a", "c") });
@@ -835,7 +828,7 @@ export const testFirestore = <E, R = never>(
     it.effect("replaces a field holding no array with what a union or removal leaves", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* options.seedRaw("counters/missing", { count: 1, tags: "none" });
           yield* options.seedRaw("counters/text", { count: 1, tags: "none" });
 
@@ -851,7 +844,7 @@ export const testFirestore = <E, R = never>(
     it.effect("grows and shrinks an array of timestamps, matching elements by value", () =>
       run(
         Effect.gen(function* () {
-          const firestore = yield* Firestore;
+          const firestore = yield* Firestore.Firestore;
           yield* firestore.setDoc(poll, tally);
 
           const later = at("2024-06-01T12:00:00.002Z");
@@ -931,7 +924,7 @@ export const testFirestore = <E, R = never>(
 
             const failures = Array.filter(exits, Exit.isFailure);
             expect(failures.length).toBeGreaterThan(0);
-            const anyFirestoreError: unknown = expect.any(FirestoreError);
+            const anyFirestoreError: unknown = expect.any(Firestore.FirestoreError);
             for (const exit of failures) {
               expect(exit.cause.reasons).toMatchObject([
                 { _tag: "Fail", error: anyFirestoreError },
@@ -997,7 +990,7 @@ export const testFirestore = <E, R = never>(
           const error = yield* Effect.flip(
             firestore.runTransaction(
               Effect.gen(function* () {
-                const tx = yield* Transaction;
+                const tx = yield* Firestore.Transaction;
                 yield* tx.setDoc(other, { n: 1 });
                 yield* tx.setDoc(counter, { n: Number.NaN });
               }),
@@ -1018,7 +1011,7 @@ export const testFirestore = <E, R = never>(
 
           yield* firestore.runTransaction(
             Effect.gen(function* () {
-              const tx = yield* Transaction;
+              const tx = yield* Firestore.Transaction;
               yield* tx.getDoc(counter);
               yield* tx.deleteDoc(counter);
             }),
@@ -1036,7 +1029,7 @@ export const testFirestore = <E, R = never>(
 
           yield* firestore.runTransaction(
             Effect.gen(function* () {
-              const tx = yield* Transaction;
+              const tx = yield* Firestore.Transaction;
               yield* tx.deleteDoc(other);
             }),
           );
@@ -1055,7 +1048,7 @@ export const testFirestore = <E, R = never>(
           const error = yield* Effect.flip(
             firestore.runTransaction(
               Effect.gen(function* () {
-                const tx = yield* Transaction;
+                const tx = yield* Firestore.Transaction;
                 yield* tx.deleteDoc(counter);
                 return yield* Effect.fail("Changed my mind" as const);
               }),
@@ -1076,7 +1069,7 @@ export const testFirestore = <E, R = never>(
           const error = yield* Effect.flip(
             firestore.runTransaction(
               Effect.gen(function* () {
-                const tx = yield* Transaction;
+                const tx = yield* Firestore.Transaction;
                 yield* tx.setDoc(other, { n: 1 });
                 return yield* tx.getDoc(counter);
               }),
@@ -1084,7 +1077,7 @@ export const testFirestore = <E, R = never>(
           );
 
           // Not one wrapped around it on the way out.
-          expect(error).toBeInstanceOf(FirestoreError);
+          expect(error).toBeInstanceOf(Firestore.FirestoreError);
           expect(error.message).toBe('Failed to read the document "counters/counter"');
           expect(yield* valueOf(other)).toBeUndefined();
         }),
@@ -1133,7 +1126,7 @@ export const testFirestore = <E, R = never>(
                 yield* increment;
                 yield* firestore.runTransaction(
                   Effect.gen(function* () {
-                    const tx = yield* Transaction;
+                    const tx = yield* Firestore.Transaction;
                     yield* tx.setDoc(other, { n: 1 });
                   }),
                 );
@@ -1161,7 +1154,7 @@ export const testFirestore = <E, R = never>(
           const body = firestore.runTransaction(
             Effect.gen(function* () {
               const { by } = yield* Step;
-              const tx = yield* Transaction;
+              const tx = yield* Firestore.Transaction;
               yield* tx.setDoc(counter, { n: by });
               return by;
             }),
@@ -1387,20 +1380,20 @@ const other = Counts.doc(Counts.id.make("other"));
 /** Stores the one counter at `n`, and hands back `Firestore`. */
 const fresh = (n: number) =>
   Effect.gen(function* () {
-    const firestore = yield* Firestore;
+    const firestore = yield* Firestore.Firestore;
     yield* firestore.setDoc(counter, { n });
     return firestore;
   });
 
 const valueOf = Effect.fn(function* (ref: Collection.DocumentReference<typeof Counts>) {
-  const firestore = yield* Firestore;
+  const firestore = yield* Firestore.Firestore;
   const snapshot = yield* firestore.getDoc(ref);
   return DocumentSnapshot.isExisting(snapshot) ? (yield* snapshot.data).n : undefined;
 });
 
 /** Reads the counter and writes it back one higher, as part of a transaction. */
 const increment = Effect.gen(function* () {
-  const tx = yield* Transaction;
+  const tx = yield* Firestore.Transaction;
   const snapshot = yield* tx.getDoc(counter);
   const n = DocumentSnapshot.isExisting(snapshot) ? (yield* snapshot.data).n : 0;
   yield* tx.updateDoc(counter, { n: n + 1 });

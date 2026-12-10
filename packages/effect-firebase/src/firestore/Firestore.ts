@@ -45,8 +45,7 @@
  * @since 0.2.0
  */
 import { Context, Effect, Layer } from "effect";
-import type { HashMap, Option, Schema, Stream } from "effect";
-import type * as Result from "effect/Result";
+import type { HashMap, Option, Result, Schema, Stream } from "effect";
 import type * as Collection from "./Collection.ts";
 import type * as CollectionGroup from "./CollectionGroup.ts";
 import type * as DocumentSnapshot from "./DocumentSnapshot.ts";

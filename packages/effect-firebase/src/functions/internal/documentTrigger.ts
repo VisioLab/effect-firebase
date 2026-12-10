@@ -1,6 +1,5 @@
 /** @internal */
-import { Array, Context, Effect, Layer, Pipeable, pipe } from "effect";
-import type { unhandled } from "effect/Types";
+import { Array, Context, Effect, Layer, Pipeable, pipe, type Types } from "effect";
 import type * as Collection from "../../firestore/Collection.ts";
 import type * as DocumentSnapshot from "../../firestore/DocumentSnapshot.ts";
 import * as FirebaseFunction from "./firebaseFunction.ts";
@@ -48,7 +47,7 @@ export const isDocumentTrigger = (u: unknown): u is Fields =>
  *
  * @internal
  */
-export type HandlerService = (event: unknown) => Effect.Effect<void, unhandled>;
+export type HandlerService = (event: unknown) => Effect.Effect<void, Types.unhandled>;
 
 /**
  * What `toLayer` takes, with the types its signature has already checked

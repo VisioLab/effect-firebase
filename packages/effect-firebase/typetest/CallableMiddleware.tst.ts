@@ -1,11 +1,13 @@
 // The tests run Effects with requirements left on purpose, to check they are
 // type errors; the language service would flag each of them a second time.
 // @effect-diagnostics missingEffectContext:off
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
-import * as CallableMiddleware from "@visiolab/effect-firebase/functions/CallableMiddleware";
-import * as CallableRequest from "@visiolab/effect-firebase/functions/CallableRequest";
-import * as Caller from "@visiolab/effect-firebase/functions/Caller";
+import {
+  Callable,
+  CallableError,
+  CallableMiddleware,
+  CallableRequest,
+  Caller,
+} from "@visiolab/effect-firebase/functions";
 import { Context, Effect, Layer, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

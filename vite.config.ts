@@ -17,6 +17,7 @@ export default defineConfig({
       "effecttsgo/prefer-effect-array": "error",
       "effecttsgo/prefer-effect-record": "error",
       "effecttsgo/prefer-effect-string": "error",
+      "effecttsgo/prefer-barrel-import": "error",
       "typescript/no-non-null-assertion": "error",
       // `any` stays where it is written, and a check or cast the types make
       // redundant is removed rather than kept as noise.

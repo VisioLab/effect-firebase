@@ -1,5 +1,4 @@
-import * as FirestoreSchema from "@visiolab/effect-firebase/firestore/FirestoreSchema";
-import * as FirestoreValue from "@visiolab/effect-firebase/firestore/FirestoreValue";
+import { FirestoreSchema, FirestoreValue } from "@visiolab/effect-firebase/firestore";
 import { Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

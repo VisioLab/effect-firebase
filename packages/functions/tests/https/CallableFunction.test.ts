@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Effect, Schema, String, pipe } from "effect";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
+import { Callable } from "@visiolab/effect-firebase/functions";
 import { deleteApp, initializeApp } from "firebase/app";
 import {
   connectFunctionsEmulator,

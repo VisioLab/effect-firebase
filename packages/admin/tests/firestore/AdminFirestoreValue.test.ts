@@ -1,9 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Equal, Predicate, Result, Schema } from "effect";
-import * as DocumentPath from "@visiolab/effect-firebase/firestore/DocumentPath";
-import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
-import * as GeoPoint from "@visiolab/effect-firebase/firestore/GeoPoint";
-import * as Timestamp from "@visiolab/effect-firebase/firestore/Timestamp";
+import { DocumentPath, FieldValue, GeoPoint, Timestamp } from "@visiolab/effect-firebase/firestore";
 import * as Admin from "firebase-admin/firestore";
 import * as AdminFirestoreValue from "../../src/firestore/AdminFirestoreValue.ts";
 

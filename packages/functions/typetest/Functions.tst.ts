@@ -1,15 +1,16 @@
 // The tests pass Layers with requirements left on purpose, to check they are
 // type errors; the language service would flag each of them a second time.
 // @effect-diagnostics missingLayerContext:off
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
-import * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
-import * as CallableMiddleware from "@visiolab/effect-firebase/functions/CallableMiddleware";
-import * as CallableRequest from "@visiolab/effect-firebase/functions/CallableRequest";
-import * as Caller from "@visiolab/effect-firebase/functions/Caller";
-import * as Functions from "@visiolab/effect-firebase-functions/Functions";
+import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+import {
+  Callable,
+  CallableMiddleware,
+  CallableRequest,
+  Caller,
+  DocumentTrigger,
+  FunctionGroup,
+} from "@visiolab/effect-firebase/functions";
+import { Functions } from "@visiolab/effect-firebase-functions";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import type { CloudFunction } from "firebase-functions/v2";
 import type * as Firestore from "firebase-functions/v2/firestore";

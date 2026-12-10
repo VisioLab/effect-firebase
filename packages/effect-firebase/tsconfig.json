@@ -21,7 +21,14 @@
     "plugins": [
       {
         "name": "@effect/language-service",
-        "diagnostics": false
+        "diagnostics": false,
+        "barrelImportPackages": [
+          "effect",
+          "@visiolab/effect-firebase",
+          "@visiolab/effect-firebase-admin",
+          "@visiolab/effect-firebase-client",
+          "@visiolab/effect-firebase-functions"
+        ]
       }
     ]
   },

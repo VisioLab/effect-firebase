@@ -37,8 +37,7 @@
  * @since 0.2.0
  */
 import { Context, Effect, Layer } from "effect";
-import { Firestore, type With } from "@visiolab/effect-firebase/firestore/Firestore";
-import type { Transaction, TransactionBase } from "@visiolab/effect-firebase/firestore/Firestore";
+import { Firestore } from "@visiolab/effect-firebase/firestore";
 import type * as Admin from "firebase-admin/firestore";
 import type * as App from "../app/App.ts";
 import * as internalFirestore from "./internal/firestore.ts";
@@ -77,7 +76,7 @@ const TransactionTypeId = internalFirestore.TransactionTypeId;
  * @category models
  * @since 0.2.0
  */
-export interface AdminFirestore extends With<never, never, {}, AdminTransaction> {
+export interface AdminFirestore extends Firestore.With<never, never, {}, AdminTransaction> {
   readonly [TypeId]: typeof TypeId;
 
   /**
@@ -161,7 +160,7 @@ export interface AdminFirestore extends With<never, never, {}, AdminTransaction>
  * @category models
  * @since 0.2.0
  */
-export interface AdminTransaction extends TransactionBase {
+export interface AdminTransaction extends Firestore.TransactionBase {
   readonly [TransactionTypeId]: typeof TransactionTypeId;
 
   /**
@@ -173,7 +172,7 @@ export interface AdminTransaction extends TransactionBase {
    * read that fails with an {@link Firestore.UndefinedCollectionError} fails
    * the body, which rolls the transaction back without running it again.
    */
-  readonly getDocs: Firestore["getDocs"];
+  readonly getDocs: Firestore.Firestore["getDocs"];
 }
 
 /**
@@ -184,9 +183,10 @@ export interface AdminTransaction extends TransactionBase {
  * @category services
  * @since 0.2.0
  */
-export const AdminTransaction = Context.Service<AdminTransaction, AdminTransaction & Transaction>(
-  "@visiolab/effect-firebase-admin/firestore/AdminFirestore/AdminTransaction",
-);
+export const AdminTransaction = Context.Service<
+  AdminTransaction,
+  AdminTransaction & Firestore.Transaction
+>("@visiolab/effect-firebase-admin/firestore/AdminFirestore/AdminTransaction");
 
 /**
  * Service key for {@link AdminFirestore}.
@@ -197,7 +197,7 @@ export const AdminTransaction = Context.Service<AdminTransaction, AdminTransacti
  * @category services
  * @since 0.2.0
  */
-export const AdminFirestore = Context.Service<AdminFirestore, AdminFirestore & Firestore>(
+export const AdminFirestore = Context.Service<AdminFirestore, AdminFirestore & Firestore.Firestore>(
   "@visiolab/effect-firebase-admin/firestore/AdminFirestore",
 );
 
@@ -255,16 +255,16 @@ export interface Options {
  */
 export const make: (
   options?: Options,
-) => Effect.Effect<AdminFirestore & Firestore, never, App.App> = Effect.fn("AdminFirestore.make")(
-  function* (options?: Options) {
-    const firestore = yield* internalFirestore.openDatabase(options);
-    return internalFirestore.fromDatabase(firestore, AdminTransaction);
-  },
-);
+) => Effect.Effect<AdminFirestore & Firestore.Firestore, never, App.App> = Effect.fn(
+  "AdminFirestore.make",
+)(function* (options?: Options) {
+  const firestore = yield* internalFirestore.openDatabase(options);
+  return internalFirestore.fromDatabase(firestore, AdminTransaction);
+});
 
 /** The one service, under both its own tag and the portable one. */
-const both = (service: AdminFirestore & Firestore) =>
-  Context.make(AdminFirestore, service).pipe(Context.add(Firestore, service));
+const both = (service: AdminFirestore & Firestore.Firestore) =>
+  Context.make(AdminFirestore, service).pipe(Context.add(Firestore.Firestore, service));
 
 /**
  * A layer that provides {@link AdminFirestore} for the {@link App.App} in
@@ -300,5 +300,7 @@ const both = (service: AdminFirestore & Firestore) =>
  * @category layers
  * @since 0.2.0
  */
-export const layer = (options?: Options): Layer.Layer<AdminFirestore | Firestore, never, App.App> =>
+export const layer = (
+  options?: Options,
+): Layer.Layer<AdminFirestore | Firestore.Firestore, never, App.App> =>
   Layer.effectContext(Effect.map(make(options), both));

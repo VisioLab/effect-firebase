@@ -21,13 +21,15 @@ import {
   Tracer,
   pipe,
 } from "effect";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
-import * as Caller from "@visiolab/effect-firebase/functions/Caller";
-import * as CallableRequest from "@visiolab/effect-firebase/functions/CallableRequest";
-import * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as Functions from "@visiolab/effect-firebase-functions/Functions";
+import {
+  Callable,
+  CallableError,
+  CallableRequest,
+  Caller,
+  DocumentTrigger,
+} from "@visiolab/effect-firebase/functions";
+import { DocumentSnapshot } from "@visiolab/effect-firebase/firestore";
+import { Functions } from "@visiolab/effect-firebase-functions";
 import { onCall } from "firebase-functions/v2/https";
 import {
   Accounts,

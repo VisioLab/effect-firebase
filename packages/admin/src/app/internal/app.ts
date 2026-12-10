@@ -1,5 +1,5 @@
 import { Array, Effect } from "effect";
-import { defaultAppName } from "@visiolab/effect-firebase/app/App";
+import { App as PortableApp } from "@visiolab/effect-firebase/app";
 import * as Admin from "firebase-admin/app";
 import type * as App from "../App.ts";
 
@@ -19,7 +19,10 @@ export const initialize = (options?: Admin.AppOptions, name?: string): Initializ
   // somebody else - typically the hosting runtime - so ending its lifecycle is
   // not ours to do. `initializeApp` still throws when that app was configured
   // differently, so conflicting configuration is not swallowed here.
-  const owned = !Array.some(Admin.getApps(), (app) => app.name === (name ?? defaultAppName));
+  const owned = !Array.some(
+    Admin.getApps(),
+    (app) => app.name === (name ?? PortableApp.defaultAppName),
+  );
   return { app: Admin.initializeApp(options, name), owned };
 };
 

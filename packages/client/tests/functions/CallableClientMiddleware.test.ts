@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
+import { CallableError } from "@visiolab/effect-firebase/functions";
 import { connectAuthEmulator, getAuth, signInAnonymously, signOut } from "firebase/auth";
 import * as App from "../../src/app/App.ts";
 import * as CallableClient from "../../src/functions/CallableClient.ts";

@@ -1,5 +1,5 @@
 import { Array, Effect, Result } from "effect";
-import * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
+import { Firestore } from "@visiolab/effect-firebase/firestore";
 import { FirebaseError } from "firebase/app";
 import * as Client from "firebase/firestore";
 import * as App from "../../app/App.ts";

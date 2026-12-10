@@ -1,12 +1,16 @@
-import type * as App from "@visiolab/effect-firebase-client/app/App";
-import type * as ClientDocumentSnapshot from "@visiolab/effect-firebase-client/firestore/ClientDocumentSnapshot";
-import * as ClientFirestore from "@visiolab/effect-firebase-client/firestore/ClientFirestore";
-import type * as ClientQuerySnapshot from "@visiolab/effect-firebase-client/firestore/ClientQuerySnapshot";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as CollectionGroup from "@visiolab/effect-firebase/firestore/CollectionGroup";
-import type * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+import type { App } from "@visiolab/effect-firebase-client/app";
+import { ClientFirestore } from "@visiolab/effect-firebase-client/firestore";
+import type {
+  ClientDocumentSnapshot,
+  ClientQuerySnapshot,
+} from "@visiolab/effect-firebase-client/firestore";
+import {
+  Collection,
+  CollectionGroup,
+  Firestore,
+  FirestoreModel,
+} from "@visiolab/effect-firebase/firestore";
+import type { DocumentSnapshot } from "@visiolab/effect-firebase/firestore";
 import { Effect, Layer, Schema, type Stream } from "effect";
 import type * as ClientSdk from "firebase/firestore";
 import { describe, expect, test } from "tstyche";

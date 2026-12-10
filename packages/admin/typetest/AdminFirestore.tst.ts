@@ -1,10 +1,12 @@
-import * as App from "@visiolab/effect-firebase-admin/app/App";
-import * as AdminFirestore from "@visiolab/effect-firebase-admin/firestore/AdminFirestore";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as CollectionGroup from "@visiolab/effect-firebase/firestore/CollectionGroup";
-import * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import type * as QuerySnapshot from "@visiolab/effect-firebase/firestore/QuerySnapshot";
+import { App } from "@visiolab/effect-firebase-admin/app";
+import { AdminFirestore } from "@visiolab/effect-firebase-admin/firestore";
+import {
+  Collection,
+  CollectionGroup,
+  Firestore,
+  FirestoreModel,
+} from "@visiolab/effect-firebase/firestore";
+import type { QuerySnapshot } from "@visiolab/effect-firebase/firestore";
 import { Context, Effect, Layer, Schema } from "effect";
 import type * as AdminSdk from "firebase-admin/firestore";
 import { describe, expect, test } from "tstyche";

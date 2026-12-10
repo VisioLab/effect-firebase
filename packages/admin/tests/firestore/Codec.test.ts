@@ -1,12 +1,14 @@
 import { assert, describe, expect, it } from "@effect/vitest";
 import { Array, DateTime, Effect, Layer, Option, Schema, Stream } from "effect";
-import { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as FirestoreSchema from "@visiolab/effect-firebase/firestore/FirestoreSchema";
-import * as GeoPoint from "@visiolab/effect-firebase/firestore/GeoPoint";
-import * as Timestamp from "@visiolab/effect-firebase/firestore/Timestamp";
+import {
+  Collection,
+  FieldValue,
+  Firestore,
+  FirestoreModel,
+  FirestoreSchema,
+  GeoPoint,
+  Timestamp,
+} from "@visiolab/effect-firebase/firestore";
 import * as Admin from "firebase-admin/firestore";
 import * as App from "../../src/app/App.ts";
 import * as AdminFirestore from "../../src/firestore/AdminFirestore.ts";
@@ -71,7 +73,7 @@ describe("A plain model, against the emulator", () => {
       );
 
       const error = yield* Effect.flip(firestore.getDoc(Events.doc(launch)));
-      expect(error).toBeInstanceOf(FirestoreError);
+      expect(error).toBeInstanceOf(Firestore.FirestoreError);
       expect(error.message).toContain('"events/launch"');
       expect(error.message).toContain('"embedding"');
       expect(error.message).toContain("VectorValue");

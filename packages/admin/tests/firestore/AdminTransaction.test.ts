@@ -1,14 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Context, Effect, Latch, Layer, Order, Ref, Schema, String, pipe } from "effect";
 import {
-  FirestoreError,
-  Transaction,
-  UndefinedCollectionError,
-} from "@visiolab/effect-firebase/firestore/Firestore";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as CollectionGroup from "@visiolab/effect-firebase/firestore/CollectionGroup";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+  Collection,
+  CollectionGroup,
+  DocumentSnapshot,
+  Firestore,
+  FirestoreModel,
+} from "@visiolab/effect-firebase/firestore";
 import * as App from "../../src/app/App.ts";
 import * as AdminFirestore from "../../src/firestore/AdminFirestore.ts";
 import { clear } from "./emulator.ts";
@@ -58,7 +56,7 @@ const freeSeats = Effect.gen(function* () {
 /** Takes a seat through the portable Transaction alone. */
 const take = (id: string) =>
   Effect.gen(function* () {
-    const tx = yield* Transaction;
+    const tx = yield* Firestore.Transaction;
     yield* tx.updateDoc(seat(id), { taken: true });
   });
 
@@ -157,7 +155,7 @@ describe("AdminTransaction.getDocs", () => {
         ),
       );
 
-      expect(error).toBeInstanceOf(FirestoreError);
+      expect(error).toBeInstanceOf(Firestore.FirestoreError);
       expect(error.message).toBe('Failed to read the collection "seats"');
       expect(yield* isTaken("a")).toBe(false);
     }).pipe(Effect.provide(layer)),
@@ -195,7 +193,7 @@ describe("AdminTransaction", () => {
         Effect.gen(function* () {
           yield* Step;
           const admin = yield* AdminFirestore.AdminTransaction;
-          const portable = yield* Transaction;
+          const portable = yield* Firestore.Transaction;
           return admin === portable;
         }),
       );
@@ -292,7 +290,7 @@ describe("AdminTransaction.getDocs of a Collection Group", () => {
           ),
         );
 
-        expect(error).toBeInstanceOf(UndefinedCollectionError);
+        expect(error).toBeInstanceOf(Firestore.UndefinedCollectionError);
         expect(error).toMatchObject({ path: "bookings/stray", collectionId: "bookings" });
         expect(yield* Ref.get(runs)).toBe(1);
         expect(yield* isConfirmed(hall, "a")).toBe(false);

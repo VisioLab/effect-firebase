@@ -1,5 +1,4 @@
-import { Cause, Effect, Exit, Option } from "effect";
-import { constVoid } from "effect/Function";
+import { Cause, Effect, Exit, Function, Option } from "effect";
 import type * as Firestore from "../Firestore.ts";
 import { FirestoreError } from "./firestoreError.ts";
 
@@ -96,7 +95,7 @@ const runOver = <T, Operations extends Firestore.TransactionOperations, A, E>(
       // the transaction is left running once this is done.
       Effect.onInterrupt(() => {
         controller.abort();
-        return Effect.promise(() => running.then(constVoid, constVoid));
+        return Effect.promise(() => running.then(Function.constVoid, Function.constVoid));
       }),
       Effect.catchIf(
         (error): error is BodyFailed => error instanceof BodyFailed,

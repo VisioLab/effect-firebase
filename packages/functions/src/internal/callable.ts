@@ -14,11 +14,9 @@ import {
   String,
   pipe,
 } from "effect";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
-import type * as CallableRequest from "@visiolab/effect-firebase/functions/CallableRequest";
-import type * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
+import { HttpServerRequest } from "effect/http";
+import { Callable, CallableError } from "@visiolab/effect-firebase/functions";
+import type { CallableRequest, FunctionGroup } from "@visiolab/effect-firebase/functions";
 import * as Https from "firebase-functions/v2/https";
 import * as Member from "./member.ts";
 import * as Runtime from "./runtime.ts";

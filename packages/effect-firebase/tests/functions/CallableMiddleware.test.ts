@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Option, pipe, Schema, String } from "effect";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import { HttpServerRequest } from "effect/http";
 import * as Callable from "../../src/functions/Callable.ts";
 import * as CallableError from "../../src/functions/CallableError.ts";
 import * as FunctionGroup from "../../src/functions/FunctionGroup.ts";
