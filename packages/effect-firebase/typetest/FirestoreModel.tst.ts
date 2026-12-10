@@ -1,11 +1,13 @@
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import type * as DocumentReference from "@visiolab/effect-firebase/firestore/DocumentReference";
-import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as FirestoreSchema from "@visiolab/effect-firebase/firestore/FirestoreSchema";
-import * as FirestoreValue from "@visiolab/effect-firebase/firestore/FirestoreValue";
-import * as Patch from "@visiolab/effect-firebase/firestore/Patch";
-import * as Timestamp from "@visiolab/effect-firebase/firestore/Timestamp";
+import {
+  Collection,
+  FieldValue,
+  FirestoreModel,
+  FirestoreSchema,
+  FirestoreValue,
+  Patch,
+  Timestamp,
+} from "@visiolab/effect-firebase/firestore";
+import type { DocumentReference } from "@visiolab/effect-firebase/firestore";
 import { Context, Effect, Schema, SchemaGetter } from "effect";
 import type { VariantSchema } from "effect/schema";
 import { describe, expect, test } from "tstyche";

@@ -1,9 +1,11 @@
 import { Array, type Result } from "effect";
-import * as DocumentPath from "@visiolab/effect-firebase/firestore/DocumentPath";
-import type { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
-import * as FirestoreValue from "@visiolab/effect-firebase/firestore/FirestoreValue";
-import * as GeoPoint from "@visiolab/effect-firebase/firestore/GeoPoint";
-import * as Timestamp from "@visiolab/effect-firebase/firestore/Timestamp";
+import {
+  DocumentPath,
+  FirestoreValue,
+  GeoPoint,
+  Timestamp,
+} from "@visiolab/effect-firebase/firestore";
+import type { Firestore } from "@visiolab/effect-firebase/firestore";
 import * as Client from "firebase/firestore";
 
 /** How the client SDK writes each kind of Firestore Value into `firestore`. */
@@ -42,7 +44,7 @@ const reader: FirestoreValue.Reader = (u) => {
 /** @internal */
 export const fromClient = (
   value: unknown,
-): Result.Result<FirestoreValue.FirestoreValue, FirestoreError> =>
+): Result.Result<FirestoreValue.FirestoreValue, Firestore.FirestoreError> =>
   FirestoreValue.fromSdk(value, reader);
 
 /**
@@ -54,5 +56,5 @@ export const fromClient = (
 export const readDocument = (
   path: string,
   data: Client.DocumentData | undefined,
-): Result.Result<FirestoreValue.FirestoreValue | undefined, FirestoreError> =>
+): Result.Result<FirestoreValue.FirestoreValue | undefined, Firestore.FirestoreError> =>
   FirestoreValue.readDocument(path, data, reader);

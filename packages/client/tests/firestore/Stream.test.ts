@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import { Array, Effect, Layer, Predicate, Queue, Schema, Stream } from "effect";
-import { Firestore, FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+import {
+  Collection,
+  DocumentSnapshot,
+  Firestore,
+  FirestoreModel,
+} from "@visiolab/effect-firebase/firestore";
 import * as App from "../../src/app/App.ts";
 import * as ClientFirestore from "../../src/firestore/ClientFirestore.ts";
 import { clear, emulator, listening } from "./emulator.ts";
@@ -61,7 +63,7 @@ const fresh = Effect.gen(function* () {
   yield* clear(projectId);
   listeners.detached = 0;
   listeners.failWith = undefined;
-  return yield* Firestore;
+  return yield* Firestore.Firestore;
 });
 
 // How a listener follows changes is in the conformance suite, which runs in a
@@ -90,7 +92,7 @@ describe("ClientFirestore.streamDoc", () => {
 
       const error = yield* Effect.flip(Stream.runDrain(firestore.streamDoc(hello)));
 
-      expect(error).toBeInstanceOf(FirestoreError);
+      expect(error).toBeInstanceOf(Firestore.FirestoreError);
       expect(error.message).toContain(hello.path);
       expect(error.cause).toBe(cause);
     }).pipe(Effect.provide(layer)),

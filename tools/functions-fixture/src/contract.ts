@@ -6,14 +6,15 @@
  * for the type of the request `Audit` requires.
  */
 import { Schema } from "effect";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
-import * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
-import * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
-import * as CallableMiddleware from "@visiolab/effect-firebase/functions/CallableMiddleware";
-import * as Caller from "@visiolab/effect-firebase/functions/Caller";
+import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+import {
+  Callable,
+  CallableError,
+  CallableMiddleware,
+  Caller,
+  DocumentTrigger,
+  FunctionGroup,
+} from "@visiolab/effect-firebase/functions";
 
 /** A Callable in no group, with a `Date` each way. */
 export const Greet = Callable.make("greet", {

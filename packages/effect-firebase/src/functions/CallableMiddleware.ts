@@ -38,8 +38,7 @@
  * @stability unstable
  * @since 0.3.0
  */
-import type { Context, Effect, Schema } from "effect";
-import type { unhandled } from "effect/Types";
+import type { Context, Effect, Schema, Types } from "effect";
 import type * as Callable from "./Callable.ts";
 // Only the documentation links to it.
 // oxlint-disable-next-line no-unused-vars
@@ -93,11 +92,11 @@ export interface Options {
  * @since 0.3.0
  */
 export type CallableMiddleware<Provides, E extends ErrorConstraint, Requires> = (
-  effect: Effect.Effect<unknown, unhandled, Provides>,
+  effect: Effect.Effect<unknown, Types.unhandled, Provides>,
   options: Options,
 ) => Effect.Effect<
   unknown,
-  unhandled | ErrorSchemaFromConstraint<E>["Type"],
+  Types.unhandled | ErrorSchemaFromConstraint<E>["Type"],
   Requires | CallableRequest.CallableRequest
 >;
 

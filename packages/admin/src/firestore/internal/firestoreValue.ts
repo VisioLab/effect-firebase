@@ -1,10 +1,12 @@
 import { Array, Predicate, type Result } from "effect";
-import * as DocumentPath from "@visiolab/effect-firebase/firestore/DocumentPath";
-import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
-import type { FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
-import * as FirestoreValue from "@visiolab/effect-firebase/firestore/FirestoreValue";
-import * as GeoPoint from "@visiolab/effect-firebase/firestore/GeoPoint";
-import * as Timestamp from "@visiolab/effect-firebase/firestore/Timestamp";
+import {
+  DocumentPath,
+  FieldValue,
+  FirestoreValue,
+  GeoPoint,
+  Timestamp,
+} from "@visiolab/effect-firebase/firestore";
+import type { Firestore } from "@visiolab/effect-firebase/firestore";
 import * as Admin from "firebase-admin/firestore";
 
 /** How the Admin SDK writes each kind of Firestore Value into `firestore`. */
@@ -73,7 +75,7 @@ const reader: FirestoreValue.Reader = (u, { walk, fail }) => {
 /** @internal */
 export const fromAdmin = (
   value: unknown,
-): Result.Result<FirestoreValue.FirestoreValue, FirestoreError> =>
+): Result.Result<FirestoreValue.FirestoreValue, Firestore.FirestoreError> =>
   FirestoreValue.fromSdk(value, reader);
 
 /**
@@ -85,5 +87,5 @@ export const fromAdmin = (
 export const readDocument = (
   path: string,
   data: Admin.DocumentData | undefined,
-): Result.Result<FirestoreValue.FirestoreValue | undefined, FirestoreError> =>
+): Result.Result<FirestoreValue.FirestoreValue | undefined, Firestore.FirestoreError> =>
   FirestoreValue.readDocument(path, data, reader);

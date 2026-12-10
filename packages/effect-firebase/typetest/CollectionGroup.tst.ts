@@ -1,6 +1,4 @@
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as CollectionGroup from "@visiolab/effect-firebase/firestore/CollectionGroup";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+import { Collection, CollectionGroup, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import { Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

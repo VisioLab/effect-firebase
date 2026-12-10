@@ -34,8 +34,8 @@
  * @stability unstable
  * @since 0.1.0
  */
-import * as QuerySnapshot from "@visiolab/effect-firebase/firestore/QuerySnapshot";
-import type * as Collection from "@visiolab/effect-firebase/firestore/Collection";
+import { QuerySnapshot } from "@visiolab/effect-firebase/firestore";
+import type { Collection } from "@visiolab/effect-firebase/firestore";
 import type * as ClientDocumentSnapshot from "./ClientDocumentSnapshot.ts";
 import * as snapshotMetadata from "./internal/snapshotMetadata.ts";
 

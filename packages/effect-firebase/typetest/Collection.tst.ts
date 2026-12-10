@@ -1,7 +1,5 @@
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import type * as DocumentReference from "@visiolab/effect-firebase/firestore/DocumentReference";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+import { Collection, DocumentSnapshot, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+import type { DocumentReference } from "@visiolab/effect-firebase/firestore";
 import { type Effect, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

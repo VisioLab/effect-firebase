@@ -35,10 +35,8 @@
  * @since 0.3.0
  */
 import { Array, Effect, Record as Record_, Schema, String, pipe } from "effect";
-import type { unhandled } from "effect/Types";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
-import * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
+import type { Types } from "effect";
+import { Callable, CallableError, FunctionGroup } from "@visiolab/effect-firebase/functions";
 import * as Sdk from "firebase/functions";
 import * as ClientFunctions from "./ClientFunctions.ts";
 
@@ -130,7 +128,7 @@ const method = (
    */
   const decodeFailure = (
     error: unknown,
-  ): Effect.Effect<never, CallableError.CallableError | unhandled> => {
+  ): Effect.Effect<never, CallableError.CallableError | Types.unhandled> => {
     if (!(error instanceof Sdk.FunctionsError)) {
       return Effect.fail(fail(new CallableError.TransportError({ cause: error })));
     }
@@ -159,7 +157,7 @@ const method = (
       );
     }
     return Schema.decodeUnknownEffect(
-      Schema.toCodecJson(Schema.Union(candidates) as unknown as Schema.Codec<unhandled>),
+      Schema.toCodecJson(Schema.Union(candidates) as unknown as Schema.Codec<Types.unhandled>),
     )(error.details).pipe(
       Effect.mapError((cause) => fail(new CallableError.DecodeError({ cause }))),
       Effect.flatMap(Effect.fail),

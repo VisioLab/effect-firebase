@@ -1,10 +1,10 @@
 import { assert, describe, expect, it } from "@effect/vitest";
 import { Array, DateTime, Effect, Fiber, Layer, Option, Schema } from "effect";
-import { Firestore } from "@visiolab/effect-firebase/firestore/Firestore";
 import {
   Collection,
   DocumentSnapshot,
   FieldValue,
+  Firestore,
   FirestoreModel,
   FirestoreSchema,
   GeoPoint,
@@ -66,7 +66,7 @@ const hello = Posts.id.make("hello");
 describe("ClientFirestore", () => {
   it.effect("builds on top of the app in context", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
       expect(typeof firestore.getDoc).toBe("function");
       expect(typeof firestore.getDocs).toBe("function");
     }).pipe(Effect.provide(layer)),
@@ -75,7 +75,7 @@ describe("ClientFirestore", () => {
   it.effect("provides one Client Firestore under its own tag and the portable one", () =>
     Effect.gen(function* () {
       const client = yield* ClientFirestore.ClientFirestore;
-      const portable = yield* Firestore;
+      const portable = yield* Firestore.Firestore;
 
       expect(client).toBe(portable);
     }).pipe(Effect.provide(layer)),
@@ -96,7 +96,7 @@ describe("ClientFirestore", () => {
   const opened = (name: string, options: ClientFirestore.Options) =>
     Effect.fn(function* (app: App.App) {
       return yield* Effect.provide(
-        Firestore,
+        Firestore.Firestore,
         ClientFirestore.layer(options).pipe(Layer.provide(Layer.succeed(App.App, app))),
       ).pipe(Effect.catchDefect(Effect.succeed), Effect.withSpan(name));
     });
@@ -151,7 +151,7 @@ describe("ClientFirestore", () => {
 
   it.effect("asks the caller for nothing the SDK answers for itself", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
 
       // `NaN` is not a number Firestore stores, so this never reaches the
       // database: encoding happens first and is where it stops.
@@ -164,7 +164,7 @@ describe("ClientFirestore", () => {
 
   it.effect("encodes a patch through the schema its mode names", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
       const ref = Places.doc(Places.id.make("a"));
       const patch = { billing: { zip: Number.NaN } };
 
@@ -184,7 +184,7 @@ describe("ClientFirestore", () => {
       yield* Effect.promise(() => Client.deleteApp(deleted));
 
       const defect = yield* Effect.provide(
-        Firestore,
+        Firestore.Firestore,
         ClientFirestore.layer().pipe(Layer.provide(Layer.succeed(App.App, deleted))),
       ).pipe(Effect.catchDefect(Effect.succeed));
 
@@ -196,7 +196,7 @@ describe("ClientFirestore", () => {
 describe("ClientFirestore, against the emulator", () => {
   // Cleared before each test rather than after, so a failed test leaves its
   // documents behind to look at.
-  const freshFirestore = clear(projectId).pipe(Effect.andThen(Firestore));
+  const freshFirestore = clear(projectId).pipe(Effect.andThen(Firestore.Firestore));
 
   const read = <C extends Collection.Any>(snapshot: DocumentSnapshot.DocumentSnapshot<C>) =>
     DocumentSnapshot.isExisting(snapshot) ? snapshot.data : Effect.die("missing");
@@ -253,7 +253,7 @@ class Event extends FirestoreModel.Class<Event>("Event")({
 const Events = Collection.make("events", Event);
 
 describe("ClientFirestore, Firestore Values", () => {
-  const freshFirestore = clear(projectId).pipe(Effect.andThen(Firestore));
+  const freshFirestore = clear(projectId).pipe(Effect.andThen(Firestore.Firestore));
 
   const event = new Event({
     at: DateTime.makeUnsafe("2026-10-22T12:34:56.789Z"),
@@ -339,7 +339,7 @@ class Venue extends FirestoreModel.Class<Venue>("Venue")({
 const Venues = Collection.make("venues", Venue);
 
 describe("ClientFirestore, FirestoreSchema values", () => {
-  const freshFirestore = clear(projectId).pipe(Effect.andThen(Firestore));
+  const freshFirestore = clear(projectId).pipe(Effect.andThen(Firestore.Firestore));
   const hall = Venues.doc(Venues.id.make("hall"));
 
   const venue = {

@@ -1,7 +1,6 @@
 import { assert, describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
+import { Callable, CallableError } from "@visiolab/effect-firebase/functions";
 import * as App from "../../src/app/App.ts";
 import * as CallableClient from "../../src/functions/CallableClient.ts";
 import * as ClientFunctions from "../../src/functions/ClientFunctions.ts";

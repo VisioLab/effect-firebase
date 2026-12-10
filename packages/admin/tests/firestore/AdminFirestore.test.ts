@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Schema } from "effect";
-import { Firestore } from "@visiolab/effect-firebase/firestore/Firestore";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+import {
+  Collection,
+  DocumentSnapshot,
+  Firestore,
+  FirestoreModel,
+} from "@visiolab/effect-firebase/firestore";
 import * as Admin from "firebase-admin/app";
 import { initializeFirestore } from "firebase-admin/firestore";
 import * as App from "../../src/app/App.ts";
@@ -34,7 +36,7 @@ const hello = Posts.id.make("hello");
 describe("Firestore", () => {
   it.effect("builds on top of the app in context", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
       expect(typeof firestore.getDoc).toBe("function");
       expect(typeof firestore.getDocs).toBe("function");
     }).pipe(Effect.provide(layer)),
@@ -46,7 +48,7 @@ describe("Firestore", () => {
   const opened = (name: string, options: AdminFirestore.Options) =>
     Effect.fn(function* (app: App.App) {
       return yield* Effect.provide(
-        Firestore,
+        Firestore.Firestore,
         AdminFirestore.layer(options).pipe(Layer.provide(Layer.succeed(App.App, app))),
       ).pipe(Effect.catchDefect(Effect.succeed), Effect.withSpan(name));
     });
@@ -82,7 +84,7 @@ describe("Firestore", () => {
 
   it.effect("asks the caller for nothing the SDK answers for itself", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
 
       // `NaN` is not a number Firestore stores, so this never reaches the
       // database: encoding happens first and is where it stops.
@@ -95,7 +97,7 @@ describe("Firestore", () => {
 
   it.effect("stops a document that does not encode before adding it", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
 
       const error = yield* Effect.flip(
         firestore.addDoc(Posts.collection(), { title: "Hello", views: Number.NaN }),
@@ -106,7 +108,7 @@ describe("Firestore", () => {
 
   it.effect("stops a patch that does not encode before updating", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
 
       const update = firestore.updateDoc(Posts.doc(hello), { views: Number.NaN });
 
@@ -117,7 +119,7 @@ describe("Firestore", () => {
 
   it.effect("encodes a patch through the schema its mode names", () =>
     Effect.gen(function* () {
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
       const ref = Places.doc(Places.id.make("a"));
 
       // Neither of these reaches the database, so the test needs neither the
@@ -145,7 +147,7 @@ describe("Firestore", () => {
       // out of the error channel that `FirestoreError` reserves for failed
       // calls.
       const defect = yield* Effect.provide(
-        Firestore,
+        Firestore.Firestore,
         AdminFirestore.layer().pipe(Layer.provide(Layer.succeed(App.App, deleted))),
       ).pipe(Effect.catchDefect(Effect.succeed));
 
@@ -164,7 +166,7 @@ describe("AdminFirestore, against the emulator", () => {
     Effect.gen(function* () {
       yield* clear(projectId);
       const admin = yield* AdminFirestore.AdminFirestore;
-      const firestore = yield* Firestore;
+      const firestore = yield* Firestore.Firestore;
 
       expect(admin).toBe(firestore);
 

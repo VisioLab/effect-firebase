@@ -1,7 +1,6 @@
 /** @internal */
-import { Array, Context, Data, Effect, Layer, Pipeable, pipe, Schema } from "effect";
-import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import type { unhandled } from "effect/Types";
+import { Array, Context, Data, Effect, Layer, Pipeable, pipe, Schema, type Types } from "effect";
+import { HttpServerRequest } from "effect/http";
 import * as CallableError from "../CallableError.ts";
 import type * as CallableRequest from "../CallableRequest.ts";
 import type * as CallableMiddleware from "./callableMiddleware.ts";
@@ -52,7 +51,7 @@ export const make = (fields: Fields): Fields =>
  *
  * @internal
  */
-export type HandlerService = (payload: unknown) => Effect.Effect<unknown, unhandled>;
+export type HandlerService = (payload: unknown) => Effect.Effect<unknown, Types.unhandled>;
 
 /**
  * What `toLayer` takes, with the types its signature has already checked
@@ -187,8 +186,8 @@ export const chain = (group: FirebaseFunction.Group | undefined, callable: Field
     const decode = Schema.decodeUnknownEffect(codec(callable.payload));
     return (
       request: CallableRequest.CallableRequest,
-    ): Effect.Effect<unknown, PayloadDecodeError | unhandled> => {
-      let effect: Effect.Effect<unknown, PayloadDecodeError | unhandled> = decode(
+    ): Effect.Effect<unknown, PayloadDecodeError | Types.unhandled> => {
+      let effect: Effect.Effect<unknown, PayloadDecodeError | Types.unhandled> = decode(
         request.data,
       ).pipe(
         Effect.mapError((cause) => new PayloadDecodeError({ cause })),

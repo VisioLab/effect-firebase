@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Option, Schema, String, pipe } from "effect";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableRequest from "@visiolab/effect-firebase/functions/CallableRequest";
+import { Callable, CallableRequest } from "@visiolab/effect-firebase/functions";
 import type * as Https from "firebase-functions/v2/https";
 import * as Functions from "../../src/Functions.ts";
 

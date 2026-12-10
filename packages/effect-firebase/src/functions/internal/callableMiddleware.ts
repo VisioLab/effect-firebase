@@ -1,6 +1,5 @@
 /** @internal */
-import { Array, Context, type Effect, type Schema } from "effect";
-import type { unhandled } from "effect/Types";
+import { Array, Context, type Effect, type Schema, type Types } from "effect";
 
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/functions/CallableMiddleware";
@@ -25,7 +24,7 @@ export interface Key extends Context.Key<never, Implementation> {
 export type Implementation = <E>(
   effect: Effect.Effect<unknown, E>,
   options: { readonly callable: unknown },
-) => Effect.Effect<unknown, E | unhandled>;
+) => Effect.Effect<unknown, E | Types.unhandled>;
 
 /**
  * The middleware attached to a Callable, as a union, from its phantom

@@ -77,10 +77,12 @@
  * @since 0.3.0
  */
 import { type Layer, Record as Record_ } from "effect";
-import type * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import type * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
-import type * as FirebaseFunction from "@visiolab/effect-firebase/functions/FirebaseFunction";
-import type * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
+import type {
+  Callable,
+  DocumentTrigger,
+  FirebaseFunction,
+  FunctionGroup,
+} from "@visiolab/effect-firebase/functions";
 import type { CloudFunction } from "firebase-functions/v2";
 import type * as Firestore from "firebase-functions/v2/firestore";
 import type * as Https from "firebase-functions/v2/https";

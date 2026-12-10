@@ -1,7 +1,9 @@
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
-import * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
-import * as Caller from "@visiolab/effect-firebase/functions/Caller";
+import {
+  Callable,
+  CallableError,
+  Caller,
+  FunctionGroup,
+} from "@visiolab/effect-firebase/functions";
 import { Effect, type Layer, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

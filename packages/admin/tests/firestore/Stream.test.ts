@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "@effect/vitest";
 import { Array, Effect, Layer, Schema, Stream } from "effect";
-import { Firestore, FirestoreError } from "@visiolab/effect-firebase/firestore/Firestore";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
+import {
+  Collection,
+  DocumentSnapshot,
+  Firestore,
+  FirestoreModel,
+} from "@visiolab/effect-firebase/firestore";
 import { DocumentReference } from "firebase-admin/firestore";
 import * as App from "../../src/app/App.ts";
 import * as AdminFirestore from "../../src/firestore/AdminFirestore.ts";
@@ -24,7 +26,7 @@ class Post extends FirestoreModel.Class<Post>("Post")({
 const Posts = Collection.make("posts", Post);
 const hello = Posts.doc(Posts.id.make("hello"));
 
-const fresh = clear(projectId).pipe(Effect.andThen(Firestore));
+const fresh = clear(projectId).pipe(Effect.andThen(Firestore.Firestore));
 
 describe("Firestore.streamDoc", () => {
   it.effect("detaches its listener once the stream stops", () =>
@@ -64,7 +66,7 @@ describe("Firestore.streamDoc", () => {
 
       const error = yield* Effect.flip(Stream.runDrain(firestore.streamDoc(hello)));
 
-      expect(error).toBeInstanceOf(FirestoreError);
+      expect(error).toBeInstanceOf(Firestore.FirestoreError);
       expect(error.message).toContain(hello.path);
       expect(error.cause).toBe(cause);
     }).pipe(Effect.scoped, Effect.provide(layer)),

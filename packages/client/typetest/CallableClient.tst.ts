@@ -1,12 +1,13 @@
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as Callable from "@visiolab/effect-firebase/functions/Callable";
-import * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
-import * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
-import * as CallableError from "@visiolab/effect-firebase/functions/CallableError";
-import * as Caller from "@visiolab/effect-firebase/functions/Caller";
-import * as CallableClient from "@visiolab/effect-firebase-client/functions/CallableClient";
-import type * as ClientFunctions from "@visiolab/effect-firebase-client/functions/ClientFunctions";
+import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+import {
+  Callable,
+  CallableError,
+  Caller,
+  DocumentTrigger,
+  FunctionGroup,
+} from "@visiolab/effect-firebase/functions";
+import { CallableClient } from "@visiolab/effect-firebase-client/functions";
+import type { ClientFunctions } from "@visiolab/effect-firebase-client/functions";
 import { Effect, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 

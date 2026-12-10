@@ -14,9 +14,8 @@ import {
 } from "effect";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
+import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+import { DocumentTrigger } from "@visiolab/effect-firebase/functions";
 import { consoleLog, spansLog, triggersLog } from "@visiolab/functions-fixture/records";
 import * as Functions from "../../src/Functions.ts";
 import { readLines, waitForLine, waitForPick } from "../records.ts";

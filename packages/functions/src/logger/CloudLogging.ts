@@ -16,6 +16,7 @@ import {
   Formatter,
   Inspectable,
   type Layer,
+  type LogLevel,
   Logger,
   Record as Record_,
   References,
@@ -23,7 +24,6 @@ import {
   Tuple,
   pipe,
 } from "effect";
-import type * as LogLevel from "effect/LogLevel";
 
 const severities: Record<LogLevel.LogLevel, string> = {
   All: "DEFAULT",

@@ -50,7 +50,7 @@
  * @since 0.1.0
  */
 import { Context, Effect, Layer } from "effect";
-import { Firestore, type With } from "@visiolab/effect-firebase/firestore/Firestore";
+import { Firestore } from "@visiolab/effect-firebase/firestore";
 import type { Firestore as SdkFirestore, FirestoreLocalCache } from "firebase/firestore";
 import type * as App from "../app/App.ts";
 import type * as ClientDocumentSnapshot from "./ClientDocumentSnapshot.ts";
@@ -96,7 +96,7 @@ const TypeId = internalFirestore.TypeId;
  * @category models
  * @since 0.1.0
  */
-export interface ClientFirestore extends With<
+export interface ClientFirestore extends Firestore.With<
   ReadOptions,
   ListenOptions,
   { readonly metadata: ClientDocumentSnapshot.SnapshotMetadata }
@@ -195,9 +195,10 @@ export interface ListenOptions {
  * @category services
  * @since 0.1.0
  */
-export const ClientFirestore = Context.Service<ClientFirestore, ClientFirestore & Firestore>(
-  "@visiolab/effect-firebase-client/firestore/ClientFirestore",
-);
+export const ClientFirestore = Context.Service<
+  ClientFirestore,
+  ClientFirestore & Firestore.Firestore
+>("@visiolab/effect-firebase-client/firestore/ClientFirestore");
 
 /**
  * Where a one-off read is served from.
@@ -357,16 +358,16 @@ export interface Options {
  */
 export const make: (
   options?: Options,
-) => Effect.Effect<ClientFirestore & Firestore, never, App.App> = Effect.fn("ClientFirestore.make")(
-  function* (options?: Options) {
-    const firestore = yield* internalFirestore.openDatabase(options);
-    return internalFirestore.fromDatabase(firestore);
-  },
-);
+) => Effect.Effect<ClientFirestore & Firestore.Firestore, never, App.App> = Effect.fn(
+  "ClientFirestore.make",
+)(function* (options?: Options) {
+  const firestore = yield* internalFirestore.openDatabase(options);
+  return internalFirestore.fromDatabase(firestore);
+});
 
 /** The one service, under both its own tag and the portable one. */
-const both = (service: ClientFirestore & Firestore) =>
-  Context.make(ClientFirestore, service).pipe(Context.add(Firestore, service));
+const both = (service: ClientFirestore & Firestore.Firestore) =>
+  Context.make(ClientFirestore, service).pipe(Context.add(Firestore.Firestore, service));
 
 /**
  * A layer that provides {@link ClientFirestore} for the {@link App.App} in
@@ -407,5 +408,5 @@ const both = (service: ClientFirestore & Firestore) =>
  */
 export const layer = (
   options?: Options,
-): Layer.Layer<ClientFirestore | Firestore, never, App.App> =>
+): Layer.Layer<ClientFirestore | Firestore.Firestore, never, App.App> =>
   Layer.effectContext(Effect.map(make(options), both));

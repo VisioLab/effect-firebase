@@ -5,12 +5,14 @@
  * @internal
  */
 import { Cause, Effect, Exit, type Layer, Option } from "effect";
-import * as AdminFirestoreValue from "@visiolab/effect-firebase-admin/firestore/AdminFirestoreValue";
-import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
-import * as DocumentReference from "@visiolab/effect-firebase/firestore/DocumentReference";
-import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
-import * as DocumentTrigger from "@visiolab/effect-firebase/functions/DocumentTrigger";
-import type * as FunctionGroup from "@visiolab/effect-firebase/functions/FunctionGroup";
+import { AdminFirestoreValue } from "@visiolab/effect-firebase-admin/firestore";
+import {
+  Collection,
+  DocumentReference,
+  DocumentSnapshot,
+} from "@visiolab/effect-firebase/firestore";
+import { DocumentTrigger } from "@visiolab/effect-firebase/functions";
+import type { FunctionGroup } from "@visiolab/effect-firebase/functions";
 import * as Firestore from "firebase-functions/v2/firestore";
 import * as Member from "./member.ts";
 import * as Runtime from "./runtime.ts";

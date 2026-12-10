@@ -35,7 +35,7 @@
  * @since 0.3.0
  */
 import type { Context } from "effect";
-import type * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type { HttpServerRequest } from "effect/http";
 import * as internal from "./internal/callableRequest.ts";
 
 /**
@@ -173,7 +173,7 @@ export interface Input {
    * @example Calling with a request of your own
    * ```ts
    * import { Effect, Layer, Option } from "effect";
-   * import * as HttpServerRequest from "effect/http/HttpServerRequest";
+   * import { HttpServerRequest } from "effect/http";
    * import { Callable, CallableMiddleware, CallableRequest } from "@visiolab/effect-firebase/functions";
    *
    * class LogLocale extends CallableMiddleware.Service<LogLocale>()("LogLocale") {}
