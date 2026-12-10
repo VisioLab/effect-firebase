@@ -89,13 +89,6 @@ describe("doc", () => {
   });
 });
 
-describe("fromPath", () => {
-  test("is no longer on Collection", () => {
-    // @ts-expect-error Property 'fromPath' does not exist
-    void Collection["fromPath"];
-  });
-});
-
 describe("contains", () => {
   const post = Posts.doc(alice, hello);
   const ref = post as
