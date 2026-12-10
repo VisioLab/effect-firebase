@@ -54,8 +54,7 @@ const runOver = <T, Operations extends Firestore.TransactionOperations, A, E>(
   body: (operations: Operations) => Effect.Effect<A, E>,
   hookOptions: Firestore.TransactionHookOptions,
 ): Effect.Effect<A, E | FirestoreError> =>
-  Effect.uninterruptibleMask((restore) => {
-    const controller = new AbortController();
+  Effect.callback<A, E | FirestoreError>((resume, signal) => {
     // The last thing the body failed with, and what was thrown for it, so
     // that a failure the SDK hands back without retrying it comes back as
     // the body's own rather than wrapped.
@@ -66,9 +65,7 @@ const runOver = <T, Operations extends Firestore.TransactionOperations, A, E>(
       // SDK's transaction, which `operations` is typed by: `run`'s callback
       // is not, so that `T` is inferred from `operations` alone.
       const operations = options.operations(transaction as T);
-      const exit = await Effect.runPromiseExit(body(operations), {
-        signal: controller.signal,
-      });
+      const exit = await Effect.runPromiseExit(body(operations), { signal });
       if (Exit.isSuccess(exit)) return exit.value;
       const thrown = thrownFor(exit.cause);
       failure = { thrown, cause: exit.cause };
@@ -80,26 +77,17 @@ const runOver = <T, Operations extends Firestore.TransactionOperations, A, E>(
     } catch (cause) {
       running = Promise.reject(cause);
     }
-
-    return restore(
-      Effect.tryPromise({
-        try: () => running,
-        catch: (cause) =>
+    running.then(
+      (value) => resume(Effect.succeed(value)),
+      (cause) =>
+        resume(
           failure !== undefined && cause === failure.thrown
-            ? new BodyFailed(failure.cause)
-            : options.onError(cause),
-      }),
-    ).pipe(
-      // Interrupting the body is what makes the callback reject, and so what
-      // makes the SDK roll back - which is waited for, so that nothing of
-      // the transaction is left running once this is done.
-      Effect.onInterrupt(() => {
-        controller.abort();
-        return Effect.promise(() => running.then(Function.constVoid, Function.constVoid));
-      }),
-      Effect.catchIf(
-        (error): error is BodyFailed => error instanceof BodyFailed,
-        (failed) => Effect.failCause(failed.cause as Cause.Cause<E>),
-      ),
+            ? Effect.failCause(failure.cause as Cause.Cause<E>)
+            : Effect.fail(options.onError(cause)),
+        ),
     );
+    // Interrupting the fiber aborts `signal`, which interrupts the body and
+    // makes the callback reject, and so makes the SDK roll back - which is
+    // waited for, so that nothing of the transaction is left running.
+    return Effect.promise(() => running.then(Function.constVoid, Function.constVoid));
   });
