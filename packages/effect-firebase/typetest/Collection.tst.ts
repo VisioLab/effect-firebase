@@ -1,7 +1,8 @@
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
+import type * as DocumentReference from "@visiolab/effect-firebase/firestore/DocumentReference";
 import * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
 import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
-import { type Effect, Option, Schema } from "effect";
+import { type Effect, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 
 class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
@@ -89,18 +90,17 @@ describe("doc", () => {
 });
 
 describe("fromPath", () => {
-  test("references a document of the collection it was given", () => {
-    expect(
-      Option.getOrThrow(Collection.fromPath(Comments, "users/alice/posts/hello/comments/first")),
-    ).type.toBe<Collection.DocumentReference<typeof Comments>>();
+  test("is no longer on Collection", () => {
+    // @ts-expect-error Property 'fromPath' does not exist
+    void Collection["fromPath"];
   });
 });
 
 describe("contains", () => {
   const post = Posts.doc(alice, hello);
   const ref = post as
-    | Collection.DocumentReference<typeof Posts>
-    | Collection.DocumentReference<typeof OrgPosts>;
+    | DocumentReference.DocumentReference<typeof Posts>
+    | DocumentReference.DocumentReference<typeof OrgPosts>;
   const existing = DocumentSnapshot.existing(post, {}) as
     | DocumentSnapshot.Existing<typeof Posts>
     | DocumentSnapshot.Existing<typeof OrgPosts>;
@@ -110,14 +110,14 @@ describe("contains", () => {
 
   test("narrows a Document Reference to the collection", () => {
     if (Posts.contains(ref)) {
-      expect(ref).type.toBe<Collection.DocumentReference<typeof Posts>>();
+      expect(ref).type.toBe<DocumentReference.DocumentReference<typeof Posts>>();
       expect(ref.id).type.toBe<Collection.Id<typeof Posts>>();
       expect(ref.ancestors).type.toBe<Readonly<[Collection.Id<typeof Users>]>>();
     }
   });
 
   test("narrows a Document Reference of any collection", () => {
-    const any = ref as Collection.DocumentReference<Collection.Any>;
+    const any = ref as DocumentReference.DocumentReference<Collection.Any>;
     if (Posts.contains(any)) {
       expect(any.id).type.toBe<Collection.Id<typeof Posts>>();
     }
@@ -128,7 +128,7 @@ describe("contains", () => {
       expect(existing).type.toBe<DocumentSnapshot.Existing<typeof Posts>>();
       expect(existing.id).type.toBe<Collection.Id<typeof Posts>>();
       expect(existing.ref.ancestors).type.toBe<Readonly<[Collection.Id<typeof Users>]>>();
-      expect(existing.ref).type.toBe<Collection.DocumentReference<typeof Posts>>();
+      expect(existing.ref).type.toBe<DocumentReference.DocumentReference<typeof Posts>>();
       expect(existing.data).type.toBe<Effect.Effect<Post, Schema.SchemaError>>();
     }
   });
@@ -137,7 +137,7 @@ describe("contains", () => {
     if (Posts.contains(missing)) {
       expect(missing).type.toBe<DocumentSnapshot.Missing<typeof Posts>>();
       expect(missing.id).type.toBe<Collection.Id<typeof Posts>>();
-      expect(missing.ref).type.toBe<Collection.DocumentReference<typeof Posts>>();
+      expect(missing.ref).type.toBe<DocumentReference.DocumentReference<typeof Posts>>();
     }
   });
 

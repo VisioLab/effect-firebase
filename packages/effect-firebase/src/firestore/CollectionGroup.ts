@@ -38,6 +38,8 @@
  */
 import type { Array, Inspectable, Result } from "effect";
 import type * as Collection from "./Collection.ts";
+import type * as DocumentReference_ from "./DocumentReference.ts";
+import type * as CollectionReference from "./CollectionReference.ts";
 import type { UndefinedCollectionError } from "./Firestore.ts";
 import * as collectionGroup from "./internal/collectionGroup.ts";
 
@@ -54,7 +56,7 @@ const TypeId = collectionGroup.TypeId;
  * {@link Firestore.With.streamDocs} take it as it is. Build one with
  * {@link make}.
  *
- * @see {@link Collection.CollectionReference} for reading one collection, under one parent
+ * @see {@link CollectionReference.CollectionReference} for reading one collection, under one parent
  *
  * @stability unstable
  * @category models
@@ -92,7 +94,7 @@ export type Members<G extends Any> = G extends CollectionGroup<infer M> ? M : ne
  * it lives in: `DocumentReference<A> | DocumentReference<B>` rather than a
  * reference to `A | B`.
  *
- * @see {@link Collection.DocumentReference} for a reference into one known collection
+ * @see {@link DocumentReference.DocumentReference} for a reference into one known collection
  * @see {@link Collection.Collection.contains} for narrowing it to one member
  *
  * @stability unstable
@@ -102,7 +104,7 @@ export type Members<G extends Any> = G extends CollectionGroup<infer M> ? M : ne
 export type DocumentReference<G extends Any> =
   Members<G> extends infer C extends Collection.Any
     ? C extends Collection.Any
-      ? Collection.DocumentReference<C>
+      ? DocumentReference_.DocumentReference<C>
       : never
     : never;
 
@@ -176,7 +178,7 @@ export const isCollectionGroup: (u: unknown) => u is Any = collectionGroup.isCol
  *
  * Use to read or listen to documents across every parent at once, such as
  * every user's posts. To read the collection under one parent, pass a
- * {@link Collection.CollectionReference} to {@link Firestore.With.getDocs}
+ * {@link CollectionReference.CollectionReference} to {@link Firestore.With.getDocs}
  * instead.
  *
  * **Details**

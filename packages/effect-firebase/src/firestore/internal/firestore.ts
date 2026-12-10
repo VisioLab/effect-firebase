@@ -1,5 +1,7 @@
 import { Array, Context, Effect, pipe, Result, Schema, Stream, String } from "effect";
 import type * as Collection from "../Collection.ts";
+import type * as DocumentReference from "../DocumentReference.ts";
+import type * as CollectionReference from "../CollectionReference.ts";
 import type * as CollectionGroup from "../CollectionGroup.ts";
 import type * as DocumentSnapshot from "../DocumentSnapshot.ts";
 import type * as Firestore from "../Firestore.ts";
@@ -18,7 +20,7 @@ export const TypeId = "~@visiolab/effect-firebase/firestore/Firestore";
 export const TransactionTypeId = "~@visiolab/effect-firebase/firestore/Firestore/Transaction";
 
 /** What `getDocs` and `streamDocs` read from: a collection, or a group. */
-type Source = Collection.CollectionReference<Collection.Any> | CollectionGroup.Any;
+type Source = CollectionReference.CollectionReference<Collection.Any> | CollectionGroup.Any;
 
 /** The last segment of a document's path: its id. */
 const idOf = (path: string): string => pipe(path, String.split("/"), Array.lastNonEmpty);
@@ -35,7 +37,7 @@ const resolve = (
   readonly refOf: (
     path: string,
   ) => Result.Result<
-    Collection.DocumentReference<Collection.Any>,
+    DocumentReference.DocumentReference<Collection.Any>,
     Firestore.UndefinedCollectionError
   >;
 } =>
@@ -54,7 +56,7 @@ const resolve = (
 
 /** A snapshot of the document at `ref`, as a hook read it, with its extra. */
 const documentSnapshotOf = <C extends Collection.Any, Extra extends object>(
-  ref: Collection.DocumentReference<C>,
+  ref: DocumentReference.DocumentReference<C>,
   read: Firestore.DocumentRead<Extra>,
 ): Result.Result<DocumentSnapshot.DocumentSnapshot<C> & Extra, Firestore.FirestoreError> =>
   Result.map(
@@ -160,7 +162,7 @@ const operations = <ReadOptions, Extra extends object>(target: Target<ReadOption
 
   return {
     getDoc: <C extends Collection.Any>(
-      ref: Collection.DocumentReference<C>,
+      ref: DocumentReference.DocumentReference<C>,
       options?: ReadOptions,
     ) =>
       Effect.flatMap(target.getDoc(ref.path, options), (read) =>
@@ -178,7 +180,7 @@ const operations = <ReadOptions, Extra extends object>(target: Target<ReadOption
           },
 
     setDoc: <C extends Collection.Any>(
-      ref: Collection.DocumentReference<C>,
+      ref: DocumentReference.DocumentReference<C>,
       data: Firestore.Create<C>,
     ) =>
       Effect.flatMap(encodeCreate(ref.collection, data), (encoded) =>
@@ -186,7 +188,7 @@ const operations = <ReadOptions, Extra extends object>(target: Target<ReadOption
       ).pipe(span("setDoc")),
 
     updateDoc: <C extends Collection.Any, Mode extends FirestoreModel.UpdateMode = "checked">(
-      ref: Collection.DocumentReference<C>,
+      ref: DocumentReference.DocumentReference<C>,
       data: Firestore.Update<C, Mode>,
       options?: Firestore.UpdateOptions<Mode>,
     ) =>
@@ -194,7 +196,7 @@ const operations = <ReadOptions, Extra extends object>(target: Target<ReadOption
         target.updateDoc(ref.path, encoded),
       ).pipe(span("updateDoc")),
 
-    deleteDoc: <C extends Collection.Any>(ref: Collection.DocumentReference<C>) =>
+    deleteDoc: <C extends Collection.Any>(ref: DocumentReference.DocumentReference<C>) =>
       target.deleteDoc(ref.path).pipe(span("deleteDoc")),
   };
 };
@@ -263,7 +265,7 @@ export const make = <
   });
 
   const addDoc = <C extends Collection.Any>(
-    ref: Collection.CollectionReference<C>,
+    ref: CollectionReference.CollectionReference<C>,
     data: Firestore.Create<C>,
   ) =>
     Effect.flatMap(encodeCreate(ref.collection, data), (encoded) =>
@@ -273,7 +275,7 @@ export const make = <
   // Each read is decoded as it is pulled, so a reader that falls behind only
   // decodes the latest one the hook kept.
   const streamDoc = <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     listenOptions?: ListenOptions,
   ) =>
     Stream.mapEffect(options.streamDoc(ref.path, listenOptions), (read) =>

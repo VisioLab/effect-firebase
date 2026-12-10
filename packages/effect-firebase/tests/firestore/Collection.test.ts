@@ -201,27 +201,6 @@ describe("CollectionReference.Order", () => {
   });
 });
 
-describe("fromPath", () => {
-  it("references the document found at a path", () => {
-    const ref = Option.getOrThrow(
-      Collection.fromPath(Comments, "users/alice/posts/hello/comments/first"),
-    );
-    expect(Equal.equals(ref, Comments.doc(alice, hello, first))).toBe(true);
-  });
-
-  it("refuses a path into another collection", () => {
-    expect(Option.isNone(Collection.fromPath(OrgPosts, "users/alice/posts/hello"))).toBe(true);
-    expect(Option.isNone(Collection.fromPath(Posts, "users/alice"))).toBe(true);
-    expect(Option.isNone(Collection.fromPath(Posts, "users/alice/posts"))).toBe(true);
-    expect(Option.isNone(Collection.fromPath(Users, "users/alice/posts/hello"))).toBe(true);
-  });
-
-  it("refuses an empty id", () => {
-    expect(Option.isNone(Collection.fromPath(Posts, "users//posts/hello"))).toBe(true);
-    expect(Option.isNone(Collection.fromPath(Users, "users/"))).toBe(true);
-  });
-});
-
 describe("contains", () => {
   it("is true for a reference into the collection", () => {
     expect(Posts.contains(Posts.doc(alice, hello))).toBe(true);
@@ -266,7 +245,7 @@ describe("contains", () => {
   });
 });
 
-comparisonLaws<Collection.DocumentReference<typeof Posts>>("DocumentReference", {
+comparisonLaws<DocumentReference.DocumentReference<typeof Posts>>("DocumentReference", {
   schema: FirestoreSchema.DocumentReference(Posts),
   equivalence: DocumentReference.Equivalence,
   order: DocumentReference.Order,
@@ -276,11 +255,12 @@ comparisonLaws<Collection.DocumentReference<typeof Posts>>("DocumentReference", 
 });
 
 type PostsOrComments =
-  | Collection.CollectionReference<typeof Posts>
-  | Collection.CollectionReference<typeof Comments>;
+  | CollectionReference.CollectionReference<typeof Posts>
+  | CollectionReference.CollectionReference<typeof Comments>;
 
-const isComments = (ref: PostsOrComments): ref is Collection.CollectionReference<typeof Comments> =>
-  ref.collection === Comments;
+const isComments = (
+  ref: PostsOrComments,
+): ref is CollectionReference.CollectionReference<typeof Comments> => ref.collection === Comments;
 
 /** Collection references at two depths, so that orders compare paths of different lengths. */
 const collectionReferences = <A extends string>(ids: Schema.Codec<A, unknown>) =>

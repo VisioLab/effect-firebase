@@ -1,10 +1,11 @@
 /**
- * Comparing and recognising typed references to documents.
+ * Typed references to documents.
  *
- * A {@link Collection.DocumentReference} is built from a collection definition
- * with {@link Collection.doc}. This module holds what works on any such
- * reference, whichever collection it points into: a guard, an `Equivalence`
- * and an `Order`, as `DateTime` holds `DateTime.Equivalence` and
+ * A {@link DocumentReference} is built from a collection definition with
+ * {@link Collection.doc}, or from a path string with {@link fromPath}. This
+ * module holds the type and what works on any such reference, whichever
+ * collection it points into: a guard, an `Equivalence` and an `Order`, as
+ * `DateTime` holds `DateTime.DateTime` with `DateTime.Equivalence` and
  * `DateTime.Order`.
  *
  * @example Sorting and deduplicating references
@@ -33,13 +34,60 @@
  * @stability unstable
  * @since 0.4.0
  */
-import type { Equivalence as equivalence, Order as order } from "effect";
+import type {
+  Equal,
+  Equivalence as equivalence,
+  Inspectable,
+  Option,
+  Order as order,
+} from "effect";
 import type * as Collection from "./Collection.ts";
-import * as collection from "./internal/collection.ts";
+import type * as CollectionReference from "./CollectionReference.ts";
+import * as documentReference from "./internal/documentReference.ts";
+
+const TypeId = documentReference.TypeId;
 
 /**
- * Checks whether a value is a {@link Collection.DocumentReference} into any
- * collection.
+ * A typed reference to one document in a collection.
+ *
+ * **Details**
+ *
+ * It knows the {@link Collection.Collection} it was built from, so reads
+ * through it decode with that collection's model and writes encode with it.
+ * Build one with {@link Collection.doc}, {@link CollectionReference.CollectionReference.doc} or
+ * {@link fromPath}. Two references are `Equal` when they have the same path and
+ * come from the same definition, so a `HashSet` or `HashMap` keeps references
+ * from different definitions apart. {@link Equivalence} compares the path
+ * alone.
+ *
+ * @see {@link CollectionReference.CollectionReference} for a reference to a collection
+ * @see {@link CollectionGroup.DocumentReference} for a reference into any collection of a group
+ * @see {@link DocumentPath.DocumentPath} for the untyped path a reference is stored as in a field
+ * @see {@link Equivalence} for comparing references by path alone
+ * @see {@link Order} for sorting references by path
+ * @see {@link isDocumentReference} for checking that a value is one
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.1.0
+ */
+export interface DocumentReference<C extends Collection.Any>
+  extends Inspectable.Inspectable, Equal.Equal {
+  readonly [TypeId]: typeof TypeId;
+  /** The definition of the collection holding it. */
+  readonly collection: C;
+  /** The ids that address its collection, from the root down. */
+  readonly ancestors: Readonly<Collection.Ancestors<C>>;
+  /** The document's own id. */
+  readonly id: Collection.Id<C>;
+  /** The full path, such as `users/alice/posts/hello`. */
+  readonly path: string;
+  /** A reference to the collection holding it. */
+  readonly parent: CollectionReference.CollectionReference<C>;
+}
+
+/**
+ * Checks whether a value is a {@link DocumentReference} into any collection.
  *
  * **When to use**
  *
@@ -72,9 +120,8 @@ import * as collection from "./internal/collection.ts";
  * @category guards
  * @since 0.1.0
  */
-export const isDocumentReference: (
-  u: unknown,
-) => u is Collection.DocumentReference<Collection.Any> = collection.isDocumentReference;
+export const isDocumentReference: (u: unknown) => u is DocumentReference<Collection.Any> =
+  documentReference.isDocumentReference;
 
 /**
  * Checks whether two document references have the same path, whichever
@@ -122,8 +169,8 @@ export const isDocumentReference: (
  * @category instances
  * @since 0.4.0
  */
-export const Equivalence: equivalence.Equivalence<Collection.DocumentReference<Collection.Any>> =
-  collection.DocumentReferenceEquivalence;
+export const Equivalence: equivalence.Equivalence<DocumentReference<Collection.Any>> =
+  documentReference.Equivalence;
 
 /**
  * Orders document references by path, the way Firestore orders document paths.
@@ -170,5 +217,47 @@ export const Equivalence: equivalence.Equivalence<Collection.DocumentReference<C
  * @category ordering
  * @since 0.4.0
  */
-export const Order: order.Order<Collection.DocumentReference<Collection.Any>> =
-  collection.DocumentReferenceOrder;
+export const Order: order.Order<DocumentReference<Collection.Any>> = documentReference.Order;
+
+/**
+ * References the document of `collection` at a path string, such as
+ * `users/alice/posts/hello`, or returns `None` when the path is not in that
+ * collection.
+ *
+ * **When to use**
+ *
+ * Use when a path arrives as a string, such as from a URL, a message or a
+ * stored {@link DocumentPath.DocumentPath}, and you know which collection it
+ * should be in. Use {@link Collection.doc} when you hold the typed ids.
+ *
+ * **Details**
+ *
+ * The path is checked against every segment the collection was defined with,
+ * so a path into another collection returns `None`, even one with the same
+ * last segment. Every id in the path must be non-empty.
+ *
+ * @example Parsing a path
+ * ```ts
+ * import { Collection, DocumentReference, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+ * import { Option, Schema } from "effect";
+ *
+ * class User extends FirestoreModel.Class<User>("User")({ name: Schema.String }) {}
+ * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
+ *
+ * const Users = Collection.make("users", User);
+ * const UserPosts = Users.subcollection("posts", Post);
+ *
+ * Option.isSome(DocumentReference.fromPath(UserPosts, "users/alice/posts/hello")); // true
+ * Option.isSome(DocumentReference.fromPath(UserPosts, "orgs/acme/posts/hello")); // false
+ * ```
+ *
+ * @see {@link Collection.doc} for a reference built from typed ids
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.2.0
+ */
+export const fromPath: <C extends Collection.Any>(
+  collection: C,
+  path: string,
+) => Option.Option<DocumentReference<C>> = documentReference.fromPath;

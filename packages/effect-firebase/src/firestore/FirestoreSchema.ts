@@ -21,6 +21,7 @@
  */
 import type { DateTime, Schema } from "effect";
 import type * as Collection from "./Collection.ts";
+import type * as DocumentReference_ from "./DocumentReference.ts";
 import type * as DocumentPath_ from "./DocumentPath.ts";
 import type * as FieldValue from "./FieldValue.ts";
 import type * as GeoPoint_ from "./GeoPoint.ts";
@@ -193,7 +194,7 @@ export const DocumentPath: DocumentPath = firestoreSchema.DocumentPath;
  *
  * `C` is the collection the reference points into, or a {@link Collection.Key}
  * naming it. Either way the reference reads back as the same
- * {@link Collection.DocumentReference}. Name a key only to annotate a
+ * {@link DocumentReference.DocumentReference}. Name a key only to annotate a
  * `Schema.suspend` field that closes a cycle; see {@link DocumentReference}.
  *
  * @see {@link Collection.Key} for naming a collection before it is defined
@@ -210,8 +211,8 @@ export interface DocumentReference<
 
 // Resolving the key directly in `Schema.declare<...>` is circular for a
 // cyclic model, so it goes through one more interface. For a collection it is
-// identical to `Collection.DocumentReference<C>`.
-interface ResolvedReference<C> extends Collection.DocumentReference<CollectionOf<C>> {}
+// identical to `DocumentReference.DocumentReference<C>`.
+interface ResolvedReference<C> extends DocumentReference_.DocumentReference<CollectionOf<C>> {}
 
 type CollectionOf<C> = C extends { readonly "~collection": infer K extends Collection.Any }
   ? K
@@ -221,7 +222,7 @@ type CollectionOf<C> = C extends { readonly "~collection": infer K extends Colle
 
 /**
  * Schema for a reference to a document in `collection`, held as a typed
- * {@link Collection.DocumentReference}.
+ * {@link DocumentReference.DocumentReference}.
  *
  * **When to use**
  *
