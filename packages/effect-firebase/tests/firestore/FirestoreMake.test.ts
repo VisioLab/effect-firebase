@@ -11,6 +11,8 @@ import {
   type Tracer,
 } from "effect";
 import * as Collection from "../../src/firestore/Collection.ts";
+import type * as DocumentReference from "../../src/firestore/DocumentReference.ts";
+import type * as CollectionReference from "../../src/firestore/CollectionReference.ts";
 import * as CollectionGroup from "../../src/firestore/CollectionGroup.ts";
 import * as DocumentSnapshot from "../../src/firestore/DocumentSnapshot.ts";
 import * as Firestore from "../../src/firestore/Firestore.ts";
@@ -141,7 +143,7 @@ describe("getDoc", () => {
         },
       });
       const getDoc = firestore.getDoc as unknown as (
-        ref: Collection.DocumentReference<typeof Users>,
+        ref: DocumentReference.DocumentReference<typeof Users>,
         options: unknown,
       ) => Effect.Effect<DocumentSnapshot.DocumentSnapshot<typeof Users> & { metadata: unknown }>;
 
@@ -271,7 +273,7 @@ describe("getDocs", () => {
           },
         });
         const getDocs = firestore.getDocs as unknown as (
-          ref: Collection.CollectionReference<typeof UserPosts>,
+          ref: CollectionReference.CollectionReference<typeof UserPosts>,
           options: unknown,
         ) => Effect.Effect<{ readonly metadata: unknown; readonly docs: ReadonlyArray<unknown> }>;
 
@@ -457,7 +459,7 @@ describe("streamDoc", () => {
         },
       });
       const streamDoc = firestore.streamDoc as unknown as (
-        ref: Collection.DocumentReference<typeof Users>,
+        ref: DocumentReference.DocumentReference<typeof Users>,
         options: unknown,
       ) => Stream.Stream<DocumentSnapshot.DocumentSnapshot<typeof Users>>;
 
@@ -516,7 +518,7 @@ describe("streamDocs", () => {
         },
       });
       const streamDocs = firestore.streamDocs as unknown as (
-        ref: Collection.CollectionReference<typeof UserPosts>,
+        ref: CollectionReference.CollectionReference<typeof UserPosts>,
         options: unknown,
       ) => Stream.Stream<QuerySnapshot.QuerySnapshot<typeof UserPosts>>;
 

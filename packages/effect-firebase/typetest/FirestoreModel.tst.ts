@@ -1,4 +1,5 @@
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
+import type * as DocumentReference from "@visiolab/effect-firebase/firestore/DocumentReference";
 import * as FieldValue from "@visiolab/effect-firebase/firestore/FieldValue";
 import * as FirestoreModel from "@visiolab/effect-firebase/firestore/FirestoreModel";
 import * as FirestoreSchema from "@visiolab/effect-firebase/firestore/FirestoreSchema";
@@ -514,7 +515,7 @@ describe("a field holding a Document Reference", () => {
   const post = Schema.decodeSync(FirestoreValue.toCodecFirestore(Post))({});
 
   test("decodes the paths a snapshot holds, typed by collection", () => {
-    expect(post.author).type.toBe<Collection.DocumentReference<typeof Users>>();
+    expect(post.author).type.toBe<DocumentReference.DocumentReference<typeof Users>>();
   });
 });
 

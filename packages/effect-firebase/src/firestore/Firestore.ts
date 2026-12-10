@@ -48,6 +48,8 @@ import { Context, Effect, Layer } from "effect";
 import type { HashMap, Option, Schema, Stream } from "effect";
 import type * as Result from "effect/Result";
 import type * as Collection from "./Collection.ts";
+import type * as DocumentReference from "./DocumentReference.ts";
+import type * as CollectionReference from "./CollectionReference.ts";
 import type * as CollectionGroup from "./CollectionGroup.ts";
 import type * as DocumentSnapshot from "./DocumentSnapshot.ts";
 import type * as FirestoreModel from "./FirestoreModel.ts";
@@ -264,14 +266,14 @@ export interface TransactionBase {
    * Every read must come before the transaction's first write.
    */
   readonly getDoc: <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
   ) => Effect.Effect<DocumentSnapshot.DocumentSnapshot<C>, FirestoreError>;
 
   /**
    * Queues a write of one whole document. Works like {@link With.setDoc}.
    */
   readonly setDoc: <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     data: Create<C>,
   ) => Effect.Effect<
     void,
@@ -286,7 +288,7 @@ export interface TransactionBase {
     C extends Collection.Any,
     Mode extends FirestoreModel.UpdateMode = "checked",
   >(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     data: Update<C, Mode>,
     options?: UpdateOptions<Mode>,
   ) => Effect.Effect<
@@ -301,7 +303,7 @@ export interface TransactionBase {
    * @since 0.4.0
    */
   readonly deleteDoc: <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
   ) => Effect.Effect<void, FirestoreError>;
 }
 
@@ -412,7 +414,7 @@ export interface With<
    * ```
    */
   readonly getDoc: <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     ...options: OptionsParameter<ReadOptions>
   ) => Effect.Effect<DocumentSnapshot.DocumentSnapshot<C> & Extra, FirestoreError>;
 
@@ -460,7 +462,7 @@ export interface With<
    */
   readonly getDocs: {
     <C extends Collection.Any>(
-      ref: Collection.CollectionReference<C>,
+      ref: CollectionReference.CollectionReference<C>,
       ...options: OptionsParameter<ReadOptions>
     ): Effect.Effect<QuerySnapshot.QuerySnapshot<C, Extra> & Extra, FirestoreError>;
     <G extends CollectionGroup.Any>(
@@ -517,7 +519,7 @@ export interface With<
    * ```
    */
   readonly streamDoc: <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     ...options: OptionsParameter<ListenOptions>
   ) => Stream.Stream<DocumentSnapshot.DocumentSnapshot<C> & Extra, FirestoreError>;
 
@@ -549,7 +551,7 @@ export interface With<
    */
   readonly streamDocs: {
     <C extends Collection.Any>(
-      ref: Collection.CollectionReference<C>,
+      ref: CollectionReference.CollectionReference<C>,
       ...options: OptionsParameter<ListenOptions>
     ): Stream.Stream<QuerySnapshot.QuerySnapshot<C, Extra> & Extra, FirestoreError>;
     <G extends CollectionGroup.Any>(
@@ -598,7 +600,7 @@ export interface With<
    * ```
    */
   readonly setDoc: <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     data: Create<C>,
   ) => Effect.Effect<
     void,
@@ -638,10 +640,10 @@ export interface With<
    * ```
    */
   readonly addDoc: <C extends Collection.Any>(
-    ref: Collection.CollectionReference<C>,
+    ref: CollectionReference.CollectionReference<C>,
     data: Create<C>,
   ) => Effect.Effect<
-    Collection.DocumentReference<C>,
+    DocumentReference.DocumentReference<C>,
     FirestoreError | Schema.SchemaError,
     Collection.DocumentSchema<C>["create"]["EncodingServices"]
   >;
@@ -697,7 +699,7 @@ export interface With<
     C extends Collection.Any,
     Mode extends FirestoreModel.UpdateMode = "checked",
   >(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     data: Update<C, Mode>,
     options?: UpdateOptions<Mode>,
   ) => Effect.Effect<
@@ -746,7 +748,7 @@ export interface With<
    * @since 0.4.0
    */
   readonly deleteDoc: <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
   ) => Effect.Effect<void, FirestoreError>;
 
   /**

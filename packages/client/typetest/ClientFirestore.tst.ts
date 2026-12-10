@@ -3,6 +3,7 @@ import type * as ClientDocumentSnapshot from "@visiolab/effect-firebase-client/f
 import * as ClientFirestore from "@visiolab/effect-firebase-client/firestore/ClientFirestore";
 import type * as ClientQuerySnapshot from "@visiolab/effect-firebase-client/firestore/ClientQuerySnapshot";
 import * as Collection from "@visiolab/effect-firebase/firestore/Collection";
+import type * as DocumentReference from "@visiolab/effect-firebase/firestore/DocumentReference";
 import * as CollectionGroup from "@visiolab/effect-firebase/firestore/CollectionGroup";
 import type * as DocumentSnapshot from "@visiolab/effect-firebase/firestore/DocumentSnapshot";
 import * as Firestore from "@visiolab/effect-firebase/firestore/Firestore";
@@ -184,7 +185,7 @@ describe("ClientFirestore", () => {
 
   test("leaves Firestore reading a document without read options", () => {
     expect<Parameters<Firestore.Firestore["getDoc"]>>().type.toBe<
-      [ref: Collection.DocumentReference<Collection.Any>]
+      [ref: DocumentReference.DocumentReference<Collection.Any>]
     >();
   });
 

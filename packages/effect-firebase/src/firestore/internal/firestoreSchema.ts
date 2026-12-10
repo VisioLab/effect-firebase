@@ -10,12 +10,14 @@ import {
   SchemaTransformation,
 } from "effect";
 import type * as Collection from "../Collection.ts";
+import type * as DocumentReference_ from "../DocumentReference.ts";
 import type * as DocumentPath_ from "../DocumentPath.ts";
 import type * as FieldValue from "../FieldValue.ts";
 import type * as FirestoreSchema from "../FirestoreSchema.ts";
 import type * as GeoPoint_ from "../GeoPoint.ts";
 import * as collection_ from "./collection.ts";
 import * as documentPath from "./documentPath.ts";
+import * as documentReference from "./documentReference.ts";
 import * as fieldValue from "./fieldValue.ts";
 import * as firestoreValue from "./firestoreValue.ts";
 import * as geoPoint from "./geoPoint.ts";
@@ -89,24 +91,24 @@ export const DocumentReference = <C extends Collection.Any>(
   const pattern = collection_.pattern(collection);
   // The public type resolves a Collection Key to its collection, which the
   // compiler cannot follow for a generic `C`; for a collection it is the same.
-  const schema = Schema.declare<Collection.DocumentReference<C>>(
-    (u): u is Collection.DocumentReference<C> =>
-      collection_.isDocumentReference(u) && u.collection === collection,
+  const schema = Schema.declare<DocumentReference_.DocumentReference<C>>(
+    (u): u is DocumentReference_.DocumentReference<C> =>
+      documentReference.isDocumentReference(u) && u.collection === collection,
     {
       representation: {
         id: "@visiolab/effect-firebase/firestore/DocumentReference",
         payload: null,
       },
       expected: `a reference to a document in ${pattern}`,
-      toEquivalence: () => collection_.DocumentReferenceEquivalence,
+      toEquivalence: () => documentReference.Equivalence,
       // Firestore stores the path alone, so reading one back checks it against
       // `collection`'s segments and builds `collection`'s own reference.
       toCodecFirestore: () =>
-        Schema.link<Collection.DocumentReference<C>>()(
+        Schema.link<DocumentReference_.DocumentReference<C>>()(
           DocumentPath.annotate({ expected: `a reference to a document in ${pattern}` }),
           {
             decode: SchemaGetter.transformEffect((value: DocumentPath_.DocumentPath, options) =>
-              Effect.fromOption(collection_.fromPath(collection, value.path)).pipe(
+              Effect.fromOption(documentReference.fromPath(collection, value.path)).pipe(
                 Effect.mapError(
                   () =>
                     new SchemaIssue.InvalidValue(
@@ -117,7 +119,7 @@ export const DocumentReference = <C extends Collection.Any>(
                 ),
               ),
             ),
-            encode: SchemaGetter.transform((ref: Collection.DocumentReference<C>) =>
+            encode: SchemaGetter.transform((ref: DocumentReference_.DocumentReference<C>) =>
               documentPath.makeUnchecked(ref.path),
             ),
           },
@@ -125,7 +127,7 @@ export const DocumentReference = <C extends Collection.Any>(
       // JSON is checked by a pattern instead, so the JSON Schema states the
       // rule and decoding only builds the reference.
       toCodecJson: () =>
-        Schema.link<Collection.DocumentReference<C>>()(
+        Schema.link<DocumentReference_.DocumentReference<C>>()(
           Schema.String.check(
             Schema.isPattern(collection_.pathRegExp(collection), {
               message: `Expected a path to a document in ${pattern}`,
@@ -136,9 +138,11 @@ export const DocumentReference = <C extends Collection.Any>(
           }),
           {
             decode: SchemaGetter.transform((path: string) =>
-              collection_.fromPathUnchecked(collection, path),
+              documentReference.fromPathUnchecked(collection, path),
             ),
-            encode: SchemaGetter.transform((ref: Collection.DocumentReference<C>) => ref.path),
+            encode: SchemaGetter.transform(
+              (ref: DocumentReference_.DocumentReference<C>) => ref.path,
+            ),
           },
         ),
     },

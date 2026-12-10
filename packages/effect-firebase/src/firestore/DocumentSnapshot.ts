@@ -40,6 +40,7 @@
  */
 import type { Effect, Inspectable, Schema } from "effect";
 import type * as Collection from "./Collection.ts";
+import type * as DocumentReference from "./DocumentReference.ts";
 import * as documentSnapshot from "./internal/documentSnapshot.ts";
 
 const TypeId = documentSnapshot.TypeId;
@@ -84,7 +85,7 @@ export interface Existing<C extends Collection.Any> extends Inspectable.Inspecta
   readonly [TypeId]: typeof TypeId;
   readonly _tag: "Existing";
   /** The reference the document was read at. */
-  readonly ref: Collection.DocumentReference<C>;
+  readonly ref: DocumentReference.DocumentReference<C>;
   /** The document's own id, the same as `ref.id`. */
   readonly id: Collection.Id<C>;
   /**
@@ -129,7 +130,7 @@ export interface Missing<C extends Collection.Any> extends Inspectable.Inspectab
   readonly [TypeId]: typeof TypeId;
   readonly _tag: "Missing";
   /** The reference the document was read at. */
-  readonly ref: Collection.DocumentReference<C>;
+  readonly ref: DocumentReference.DocumentReference<C>;
   /** The document's own id, the same as `ref.id`. */
   readonly id: Collection.Id<C>;
 }
@@ -249,11 +250,11 @@ export const isMissing: <C extends Collection.Any>(
  */
 export const make: {
   <C extends Collection.Any>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     data: unknown,
   ): DocumentSnapshot<C>;
   <C extends Collection.Any, E extends object>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     data: unknown,
     extra: E,
   ): DocumentSnapshot<C> & E;
@@ -276,9 +277,12 @@ export const make: {
  * @since 0.2.0
  */
 export const existing: {
-  <C extends Collection.Any>(ref: Collection.DocumentReference<C>, data: unknown): Existing<C>;
+  <C extends Collection.Any>(
+    ref: DocumentReference.DocumentReference<C>,
+    data: unknown,
+  ): Existing<C>;
   <C extends Collection.Any, E extends object>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     data: unknown,
     extra: E,
   ): Existing<C> & E;
@@ -300,9 +304,9 @@ export const existing: {
  * @since 0.2.0
  */
 export const missing: {
-  <C extends Collection.Any>(ref: Collection.DocumentReference<C>): Missing<C>;
+  <C extends Collection.Any>(ref: DocumentReference.DocumentReference<C>): Missing<C>;
   <C extends Collection.Any, E extends object>(
-    ref: Collection.DocumentReference<C>,
+    ref: DocumentReference.DocumentReference<C>,
     extra: E,
   ): Missing<C> & E;
 } = documentSnapshot.missing;

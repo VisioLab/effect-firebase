@@ -3,6 +3,7 @@ import type * as Collection from "../Collection.ts";
 import type * as CollectionGroup from "../CollectionGroup.ts";
 import { UndefinedCollectionError } from "./firestoreError.ts";
 import * as collection from "./collection.ts";
+import * as documentReference from "./documentReference.ts";
 
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/firestore/CollectionGroup";
@@ -74,7 +75,7 @@ export const documentAt = <G extends CollectionGroup.Any>(
   // The members are read as `Collection.Any`, so the reference found in one is
   // typed back by the member it was found in.
   for (const member of group.members) {
-    const ref = collection.fromPath(member, path);
+    const ref = documentReference.fromPath(member, path);
     if (Option.isSome(ref))
       return Result.succeed(ref.value as CollectionGroup.DocumentReference<G>);
   }

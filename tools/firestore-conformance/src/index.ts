@@ -32,6 +32,7 @@ import {
 import {
   Collection,
   CollectionGroup,
+  type DocumentReference,
   DocumentSnapshot,
   FieldValue,
   FirestoreModel,
@@ -1392,7 +1393,7 @@ const fresh = (n: number) =>
     return firestore;
   });
 
-const valueOf = Effect.fn(function* (ref: Collection.DocumentReference<typeof Counts>) {
+const valueOf = Effect.fn(function* (ref: DocumentReference.DocumentReference<typeof Counts>) {
   const firestore = yield* Firestore;
   const snapshot = yield* firestore.getDoc(ref);
   return DocumentSnapshot.isExisting(snapshot) ? (yield* snapshot.data).n : undefined;

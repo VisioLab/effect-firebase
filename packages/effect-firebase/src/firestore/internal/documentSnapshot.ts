@@ -1,5 +1,6 @@
 import { Effect, Inspectable, Predicate, Schema } from "effect";
 import type * as Collection from "../Collection.ts";
+import type * as DocumentReference from "../DocumentReference.ts";
 import type * as DocumentSnapshot from "../DocumentSnapshot.ts";
 import * as firestoreValue from "./firestoreValue.ts";
 import { attach, extraToJson, type WithExtra } from "./snapshotExtra.ts";
@@ -39,7 +40,7 @@ interface ExistingImpl extends WithExtra {
 }
 
 interface MissingImpl extends WithExtra {
-  readonly ref: Collection.DocumentReference<Collection.Any>;
+  readonly ref: DocumentReference.DocumentReference<Collection.Any>;
   readonly id: string;
 }
 
@@ -84,7 +85,7 @@ const MissingProto = {
 
 /** @internal */
 export const existing = <C extends Collection.Any>(
-  ref: Collection.DocumentReference<C>,
+  ref: DocumentReference.DocumentReference<C>,
   data: unknown,
   extra?: object,
 ): DocumentSnapshot.Existing<C> => {
@@ -98,7 +99,7 @@ export const existing = <C extends Collection.Any>(
 
 /** @internal */
 export const missing = <C extends Collection.Any>(
-  ref: Collection.DocumentReference<C>,
+  ref: DocumentReference.DocumentReference<C>,
   extra?: object,
 ): DocumentSnapshot.Missing<C> => {
   const self: MissingImpl = Object.assign(Object.create(MissingProto) as typeof MissingProto, {
@@ -110,7 +111,7 @@ export const missing = <C extends Collection.Any>(
 
 /** @internal */
 export const make = <C extends Collection.Any>(
-  ref: Collection.DocumentReference<C>,
+  ref: DocumentReference.DocumentReference<C>,
   data: unknown,
   extra?: object,
 ): DocumentSnapshot.DocumentSnapshot<C> =>
