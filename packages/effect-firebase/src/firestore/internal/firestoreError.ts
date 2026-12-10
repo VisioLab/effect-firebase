@@ -6,14 +6,6 @@ export class FirestoreError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("FirestoreError", {
   message: Schema.String,
-  /**
-   * The code the SDK reported, where it reported one it can be named by.
-   *
-   * The client SDK names every failure, such as `permission-denied`. The Admin
-   * SDK answers for Firestore over gRPC, which numbers its statuses rather than
-   * naming them, so there this is often absent even where something went wrong
-   * at the database.
-   */
   code: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {}
@@ -23,8 +15,6 @@ export class UndefinedCollectionError extends Schema.TaggedError<
   UndefinedCollectionError,
   { readonly brand: unique symbol }
 >()("UndefinedCollectionError", {
-  /** The full path of the document no collection of the group defines. */
   path: Schema.String,
-  /** The collection id of the group that was read. */
   collectionId: Schema.String,
 }) {}
