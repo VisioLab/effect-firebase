@@ -22,6 +22,7 @@ import * as firestoreSchema from "./firestoreSchema.ts";
 import * as firestoreValue from "./firestoreValue.ts";
 import * as firestoreValueWalk from "./firestoreValueWalk.ts";
 import * as patch from "./patch.ts";
+import * as schemaAST from "./schemaAST.ts";
 
 const Variants = VariantSchema.make({
   variants: ["read", "create", "update"],
@@ -189,19 +190,13 @@ const variantSchema = (
 const updateSchema = (field: unknown): Schema.Top | undefined =>
   VariantSchema.isStruct(field) ? undefined : variantSchema(field, "update");
 
-const replaceContext = (
-  SchemaAST as unknown as {
-    readonly replaceContext: <A extends SchemaAST.AST>(ast: A, context: SchemaAST.Context) => A;
-  }
-).replaceContext;
-
 const withoutConstructorDefault = (schema: Schema.Top): Schema.Top => {
   const context = schema.ast.context;
   if (context?.constructorDefault === undefined) {
     return schema;
   }
   return Schema.make(
-    replaceContext(
+    schemaAST.replaceContext(
       schema.ast,
       new SchemaAST.Context(context.isOptional, context.isMutable, undefined, context.annotations),
     ),
@@ -214,7 +209,7 @@ const withoutOptionalKey = (schema: Schema.Top): Schema.Top => {
     return schema;
   }
   return Schema.make(
-    replaceContext(
+    schemaAST.replaceContext(
       schema.ast,
       new SchemaAST.Context(
         false,

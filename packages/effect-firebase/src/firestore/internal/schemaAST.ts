@@ -9,6 +9,7 @@ interface Internals {
     link: SchemaAST.Link,
     f: (ast: SchemaAST.AST) => SchemaAST.AST,
   ) => SchemaAST.Link;
+  readonly replaceContext: <A extends SchemaAST.AST>(ast: A, context: SchemaAST.Context) => A;
   readonly replaceContextLastLink: <A extends SchemaAST.AST>(
     ast: A,
     context: SchemaAST.Context,
@@ -24,6 +25,8 @@ const internals = SchemaAST as unknown as Internals;
 export const replaceEncoding = internals.replaceEncoding;
 
 export const mapLink = internals.mapLink;
+
+export const replaceContext = internals.replaceContext;
 
 export const replaceContextLastLink = internals.replaceContextLastLink;
 
