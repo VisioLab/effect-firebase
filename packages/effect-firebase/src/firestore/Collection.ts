@@ -75,44 +75,20 @@ type Join<S extends ReadonlyArray<string>> = S extends readonly [
     : `${Head}/${Join<Tail>}`
   : never;
 
-/** The last link of the chain, or any of its links where its length is not known. */
 type Leaf<L extends Levels> = L extends readonly [...ReadonlyArray<Level>, infer T extends Level]
   ? T
   : L[number];
 
-/** The segments of a chain, as a tuple. */
 type SegmentsOf<L extends Levels> = { readonly [K in keyof L]: L[K][0] };
 
-/**
- * Document ids are branded with the collection's path, so an id only ever fits
- * the collection it came from. Two collections that share a segment - `posts`
- * under `users` and `posts` under `orgs` - still get distinct ids, because the
- * brand is the whole path rather than the last segment.
- */
 type IdOf<L extends Levels> = string & Brand.Brand<Join<SegmentsOf<L>>>;
 
-/**
- * One id per ancestor, ordered from the root down. A root collection needs
- * none, which is why the recursion bottoms out at the empty tuple.
- *
- * The parent chain is matched inline rather than looked up through an alias, so
- * that the recursion stays deferred until `L` is a concrete chain. Going
- * through an alias makes it eager, and the compiler gives up on the depth.
- */
 type AncestorsOf<L extends Levels> = L extends readonly [...infer I, Level]
   ? I extends Levels
     ? [...AncestorsOf<I>, IdOf<I>]
     : []
   : [];
 
-/**
- * What {@link Collection.contains} narrows each member of `V` to: the members
- * already in `C` are kept, the ones in another collection are dropped, and one
- * whose collection is left open is narrowed to `C`.
- *
- * Every branch is `V` or an intersection with it, which is what lets the
- * compiler see the result is assignable to `V`, as a type predicate must be.
- */
 type Contained<V, C extends Any> =
   V extends DocumentReference.DocumentReference<Any>
     ? NarrowTo<V, DocumentReference.DocumentReference<C>>
@@ -122,14 +98,8 @@ type Contained<V, C extends Any> =
         ? NarrowTo<V, DocumentSnapshot.Missing<C>>
         : never;
 
-/**
- * `V` when it is `T`, and `never` when it is not. A `V` whose collection is
- * left open, such as one in {@link Any}, may be in `T`'s collection or not, so
- * it is narrowed by intersecting it with `T` instead.
- */
 type NarrowTo<V, T> = Levels extends LevelsOf<V> ? V & T : V extends T ? V : never;
 
-/** The chain of the collection a reference or snapshot is in. */
 type LevelsOf<V> =
   V extends DocumentReference.DocumentReference<Collection<infer L>>
     ? L
@@ -182,8 +152,6 @@ export interface IdSchema<T extends string> extends Schema.Codec<T, string> {
  */
 export interface Collection<L extends Levels> extends Inspectable.Inspectable {
   readonly [CollectionTypeId]: typeof CollectionTypeId;
-  // `L` appears nowhere else in an inferrable position, so without it
-  // `C extends Collection<infer L>` has nothing to infer from.
   /** The chain this collection was built from. Only read at the type level. */
   readonly "~levels": L;
   /** The path segments, from the root collection down, such as `["users", "posts"]`. */
@@ -337,8 +305,6 @@ export type Any = Collection<Levels>;
  * @since 0.4.0
  */
 export interface Key<C extends Any> {
-  // Held in a member, not checked against `Collection`, so naming a key does
-  // not ask for the collection's type until a reference through it is used.
   /** The collection this key names. Only read at the type level. */
   readonly "~collection": C;
 }

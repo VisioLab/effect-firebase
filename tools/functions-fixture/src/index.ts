@@ -1,9 +1,3 @@
-/**
- * The functions module the Functions emulator serves to the tests.
- *
- * The root `firebase.json` points its `functions` source at this package, and
- * `vp run emulator` bundles it into `dist` before it starts the emulator.
- */
 import { appendFileSync } from "node:fs";
 import {
   Array as Array_,
@@ -65,7 +59,6 @@ import {
 } from "./contract.ts";
 import { consoleLog, serverLog, spansLog, triggersLog } from "./records.ts";
 
-/** Answers with the message it was sent. */
 export const echo = onCall<{ readonly message: string }>((request) => ({
   echoed: request.data.message,
 }));
@@ -80,7 +73,6 @@ export const { greet } = Functions.make(
   ),
 );
 
-/** How often the Layer of `layerBuilds` was built in this process. */
 let builds = 0;
 
 export const { layerBuilds } = Functions.make(
@@ -122,10 +114,8 @@ export const { accounts } = Functions.group(
   ),
 );
 
-/** How often the Layer of `workers` was built in this process. */
 let workerBuilds = 0;
 
-/** One Layer for both members, which records the function it was built for. */
 const WorkersLive = Layer.unwrap(
   Effect.sync(() => {
     workerBuilds += 1;
@@ -139,7 +129,6 @@ const WorkersLive = Layer.unwrap(
 
 export const { workers } = Functions.group(Workers, WorkersLive);
 
-/** A span that writes itself to {@link spansLog} when it ends. */
 class RecordedSpan extends Tracer.NativeSpan {
   override end(endTime: bigint, exit: Exit.Exit<unknown, unknown>) {
     super.end(endTime, exit);
@@ -163,13 +152,11 @@ class RecordedSpan extends Tracer.NativeSpan {
   }
 }
 
-/** The test Tracer: a `Live` that provides it has its spans recorded. */
 const SpanRecorder = Layer.succeed(
   Tracer.Tracer,
   Tracer.make({ span: (options) => new RecordedSpan(options) }),
 );
 
-/** Opens a span tagged with the call's id, as an app's handler would open its own. */
 const handleTraced = ({ callId }: { readonly callId: string }) =>
   Effect.void.pipe(Effect.withSpan("fixture.handler", { attributes: { callId } }));
 
@@ -198,7 +185,6 @@ const ServerLogLive = Logger.layer([
   }),
 ]);
 
-/** The handler of `fail`, in no group and in `failing`. */
 const failWith = ({ with: failure }: Callable.Payload<typeof Fail>) => {
   switch (failure) {
     case "NameTaken":
@@ -227,13 +213,8 @@ export const { fail } = Functions.make(
 
 export const { failing } = Functions.group(Failing, Callable.toLayer(Failing, "fail", failWith));
 
-/** How often the connection of `flaky` was built in this process. */
 let connectionBuilds = 0;
 
-/**
- * A service the handler of `flaky` needs, whose first build fails, as a
- * database connection might while the database starts up.
- */
 class Connection extends Context.Service<Connection, { readonly builds: number }>()(
   "fixture/Connection",
 ) {}
@@ -275,8 +256,6 @@ export const { whoAmI } = Functions.make(
   ),
 );
 
-// Copies every console line to `consoleLog`, so the tests can read what the
-// Cloud Logging logger wrote.
 for (const method of ["log", "error"] as const) {
   const write = console[method].bind(console);
   console[method] = (...args: Array<unknown>) => {
@@ -315,11 +294,6 @@ export const { brokenBuild } = Functions.make(
   Callable.toLayer(BrokenBuild, Effect.fail(new LayerBroke({ message: "The Layer broke" }))),
 );
 
-/**
- * Tags the call's span and logs with the call's id from the raw data, logs
- * the trace header and the caller's address from the call's HTTP request, and
- * logs "Rejected" when the call it wraps fails.
- */
 const AuditLive = Layer.succeed(Audit, (effect) =>
   Effect.gen(function* () {
     const { data, rawRequest } = yield* CallableRequest.CallableRequest;
@@ -363,23 +337,16 @@ export const { sleep } = Functions.make(
   Callable.toLayer(Sleep, ({ millis }) => Effect.sleep(millis)),
 );
 
-/** A decoded post as the triggers record it, with `publishedAt` as ISO. */
 const recordedPost = (post: Post) => ({
   title: post.title,
   publishedAt: DateTime.formatIso(post.publishedAt),
 });
 
-/** One side of a change as recorded: the decoded post, or `null` when missing. */
 const recordedSide = (snapshot: DocumentSnapshot.DocumentSnapshot<typeof Posts>) =>
   DocumentSnapshot.isExisting(snapshot)
     ? Effect.map(snapshot.data, recordedPost)
     : Effect.succeed(null);
 
-/**
- * Appends what every trigger records of an event under `trigger`, with the
- * function target the emulator runs it as, and `fields`, to the triggers log,
- * and tags the event's span with the post's path.
- */
 const recordEvent = (
   trigger: string,
   event: DocumentTrigger.BaseEvent<typeof Posts>,
@@ -402,7 +369,6 @@ const recordEvent = (
     }),
   );
 
-/** Records a `created` event of a post under `trigger`. */
 const recordPostCreated =
   (trigger: string) => (event: DocumentTrigger.Event<typeof OnPostCreated>) =>
     Effect.flatMap(event.snapshot.data, (post) =>
@@ -458,13 +424,8 @@ export const { onPostWritten } = Functions.make(
 
 class TaskFailed extends Data.TaggedError("TaskFailed")<{ readonly message: string }> {}
 
-/** How often `onTaskCreated` received the event of each task in this process, by task id. */
 const taskAttempts = new Map<string, number>();
 
-/**
- * Records each attempt at a task, tags the event's span and logs with the
- * task's id, and ends the first attempt the way the task asks.
- */
 export const { onTaskCreated } = Functions.make(
   OnTaskCreated,
   Layer.mergeAll(

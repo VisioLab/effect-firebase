@@ -10,7 +10,6 @@ import * as FirestoreValue from "../../src/firestore/FirestoreValue.ts";
 import * as GeoPoint from "../../src/firestore/GeoPoint.ts";
 import * as Timestamp from "../../src/firestore/Timestamp.ts";
 
-/** Stands in for an SDK's own sentinel, which a read never hands back. */
 class SdkSentinel {}
 
 const toFirestore = <S extends Schema.Top>(schema: S) =>
@@ -233,7 +232,6 @@ describe("DocumentReference", () => {
     const isPost = Schema.is(Post);
     expect(isPost(hello)).toBe(true);
     expect(isPost(elsewhere)).toBe(false);
-    // What Firestore stores is decoded, not narrowed.
     expect(isPost(DocumentPath.makeUnsafe(hello.path))).toBe(false);
   });
 
@@ -280,7 +278,6 @@ describe("DocumentReference", () => {
     expect(Schema.toEquivalence(Post)).toBe(DocumentReference.Equivalence);
     const Clip = Schema.Struct({ post: Post });
     const equivalence = Schema.toEquivalence(Clip);
-    // A separately built definition with the same path: not Equal, but one document.
     const OtherPosts = Collection.make("users", Member).subcollection("posts", Article);
     const other = OtherPosts.doc(Users.id.make("alice"), Posts.id.make("hello"));
     expect(Equal.equals(hello, other)).toBe(false);

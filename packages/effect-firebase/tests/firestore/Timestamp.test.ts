@@ -4,7 +4,6 @@ import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import * as Timestamp from "../../src/firestore/Timestamp.ts";
 import { comparisonLaws } from "./laws.ts";
 
-/** The shape an SDK hands back, which is not one of ours. */
 const native = (seconds: number, nanoseconds: number) => ({ seconds, nanoseconds });
 
 describe("makeUnsafe", () => {
@@ -153,7 +152,6 @@ comparisonLaws("Timestamp", {
 });
 
 describe("comparisons", () => {
-  // Same millisecond, one nanosecond apart.
   const earlier = Timestamp.makeUnsafe(1_700_000_000, 123_456_788);
   const later = Timestamp.makeUnsafe(1_700_000_000, 123_456_789);
   const same = Timestamp.makeUnsafe(1_700_000_000, 123_456_789);

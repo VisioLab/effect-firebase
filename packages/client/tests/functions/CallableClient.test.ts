@@ -8,12 +8,9 @@ import { Banned, Fail, Greet, NameTaken, Unexplained } from "@visiolab/functions
 import { FunctionsError } from "firebase/functions";
 import { emulator } from "./emulator.ts";
 
-// The project the emulator serves the fixture under. A named app keeps this
-// suite apart from the others in the package.
 const AppLive = App.layer({ projectId: "demo-effect-firebase" }, "callable-client");
 const FunctionsLive = ClientFunctions.layer({ emulator }).pipe(Layer.provide(AppLive));
 
-/** The `CallableError` reason a call to `fail` ends with. */
 const reasonOf = <A, E>(effect: Effect.Effect<A, E | CallableError.CallableError>) =>
   Effect.flip(effect).pipe(
     Effect.map((error) => (error instanceof CallableError.CallableError ? error.reason : error)),
@@ -100,8 +97,6 @@ describe("CallableClient", () => {
 
   it.effect("fails with a DecodeError when the details don't match the declared error", () =>
     Effect.gen(function* () {
-      // The client's contract has drifted from the server's: same tag and
-      // code, different fields.
       class SkewedNameTaken extends Schema.TaggedError<
         SkewedNameTaken,
         { readonly brand: unique symbol }
@@ -132,7 +127,6 @@ describe("CallableClient", () => {
 
   it.effect("fails with a ResponseError of code deadline-exceeded when the server sends it", () =>
     Effect.gen(function* () {
-      // An answer with that code arrived, so it isn't the SDK's own timeout.
       const Undeclared = Callable.make("fail", { payload: Fail.payload });
       const { fail } = yield* CallableClient.make(Undeclared);
       const reason = yield* reasonOf(fail({ with: "TooSlow" }));
@@ -145,15 +139,11 @@ describe("CallableClient", () => {
       const { greet } = yield* CallableClient.make(Greet);
       const reason = yield* reasonOf(greet({ name: "Ada", at: new Date() }));
       assert.instanceOf(reason, CallableError.TransportError);
-      // The client tells a network failure from a server's `internal` only by
-      // the HTTP status 0 the SDK appends to the message. This pins that, so a
-      // change in the SDK fails here.
       const { cause } = reason;
       assert.instanceOf(cause, FunctionsError);
       expect(cause.code).toBe("functions/internal");
       expect(cause.message).toMatch(/ \[0\]$/);
     }).pipe(
-      // Nothing listens on port 1.
       Effect.provide(
         ClientFunctions.layer({ emulator: { host: "127.0.0.1", port: 1 } }).pipe(
           Layer.provide(App.layer({ projectId: "demo-effect-firebase" }, "callable-transport")),

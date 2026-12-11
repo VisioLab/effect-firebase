@@ -40,7 +40,6 @@
  */
 import type { Context, Effect, Schema, Types } from "effect";
 import type * as Callable from "./Callable.ts";
-// Only the documentation links to it.
 // oxlint-disable-next-line no-unused-vars
 import type * as CallableRequest from "./CallableRequest.ts";
 import * as internal from "./internal/callableMiddleware.ts";

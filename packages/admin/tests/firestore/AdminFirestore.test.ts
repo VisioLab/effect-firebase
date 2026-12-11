@@ -12,8 +12,6 @@ import * as App from "../../src/app/App.ts";
 import * as AdminFirestore from "../../src/firestore/AdminFirestore.ts";
 import { clear } from "./emulator.ts";
 
-// A named app keeps each run independent of whatever the default app is, and of
-// the apps the other suites register.
 const layer = AdminFirestore.layer().pipe(
   Layer.provide(App.layer({ projectId: "demo-firestore" }, "firestore")),
 );
@@ -42,9 +40,6 @@ describe("Firestore", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  // The SDK memoizes a database on the app and refuses to reopen one under
-  // settings that disagree, which is what makes it observable from here whether
-  // the options reached it at all.
   const opened = (name: string, options: AdminFirestore.Options) =>
     Effect.fn(function* (app: App.App) {
       return yield* Effect.provide(
@@ -70,11 +65,9 @@ describe("Firestore", () => {
       const app = Admin.initializeApp({ projectId: "demo-fs-database" }, "fs-database");
       initializeFirestore(app, { preferRest: true }, "other");
 
-      // The default database was never opened, so settings of its own are fine.
       const byDefault = yield* opened("default", { preferRest: false })(app);
       expect(byDefault).not.toBeInstanceOf(Error);
 
-      // The named one was, under settings that disagree with these.
       const named = yield* opened("named", { preferRest: false, databaseId: "other" })(app);
       expect(String(named)).toContain("already been called");
 
@@ -86,8 +79,6 @@ describe("Firestore", () => {
     Effect.gen(function* () {
       const firestore = yield* Firestore.Firestore;
 
-      // `NaN` is not a number Firestore stores, so this never reaches the
-      // database: encoding happens first and is where it stops.
       const write = firestore.setDoc(Posts.doc(hello), { title: "Hello", views: Number.NaN });
 
       const error = yield* Effect.flip(write);
@@ -122,10 +113,6 @@ describe("Firestore", () => {
       const firestore = yield* Firestore.Firestore;
       const ref = Places.doc(Places.id.make("a"));
 
-      // Neither of these reaches the database, so the test needs neither the
-      // emulator nor credentials. What tells the modes apart is why encoding
-      // stops: checked refuses a patch into an optional struct at all, while
-      // unchecked takes it and only stops at the `NaN` it carries.
       const patch = { billing: { zip: Number.NaN } };
 
       const checked = yield* Effect.flip(firestore.updateDoc(ref, patch as never));
@@ -143,9 +130,6 @@ describe("Firestore", () => {
       const deleted = Admin.initializeApp({ projectId: "demo-deleted-firestore" }, "deleted-fs");
       yield* Effect.promise(() => Admin.deleteApp(deleted));
 
-      // Reaching for Firestore on a dead app is a wiring mistake, so it stays
-      // out of the error channel that `FirestoreError` reserves for failed
-      // calls.
       const defect = yield* Effect.provide(
         Firestore.Firestore,
         AdminFirestore.layer().pipe(Layer.provide(Layer.succeed(App.App, deleted))),
@@ -170,7 +154,6 @@ describe("AdminFirestore, against the emulator", () => {
 
       expect(admin).toBe(firestore);
 
-      // Portable code and admin code talk to the same database.
       yield* firestore.setDoc(Posts.doc(hello), { title: "Hello", views: 1 });
       expect((yield* admin.getDoc(Posts.doc(hello)))._tag).toBe("Existing");
     }).pipe(Effect.provide(adminLayer)),

@@ -12,7 +12,6 @@ import type { QuerySnapshot } from "@visiolab/effect-firebase/firestore";
 import { Context, Effect, Layer, Schema, SchemaGetter, type Stream } from "effect";
 import { describe, expect, test } from "tstyche";
 
-/** A service a document schema might encode through. */
 interface Secrets {
   readonly seal: (value: string) => string;
 }
@@ -357,11 +356,6 @@ interface RichTransaction extends Firestore.Transaction {
   readonly getDocs: Firestore.Firestore["getDocs"];
 }
 const RichTransaction = Context.Service<RichTransaction>("RichTransaction");
-/**
- * A transaction service whose type extends TransactionBase, so that a body
- * asking for it is told apart from one asking for Transaction. Its key holds a
- * Transaction too.
- */
 interface AuditedTransaction extends Firestore.TransactionBase {
   readonly getDocs: Firestore.Firestore["getDocs"];
 }
@@ -372,37 +366,26 @@ const AuditedTransaction = Context.Service<
 
 declare const richHooks: Firestore.MakeOptions<ReadOptions, ListenOptions>;
 
-/** An SDK's own transaction object, as `transactionFromCallback` is handed it. */
 interface SdkTransaction {
   readonly id: string;
 }
 declare const run: Firestore.TransactionFromCallbackOptions<SdkTransaction>["run"];
 declare const onError: (cause: unknown) => Firestore.FirestoreError;
-/** An SDK that runs a callback in a transaction, as `transactionFromCallback`'s `run` calls it. */
 declare const sdk: {
   readonly runTransaction: <A>(
     callback: (transaction: SdkTransaction) => Promise<A>,
     options?: { readonly maxAttempts?: number },
   ) => Promise<A>;
 };
-/**
- * The operations of a backend that reads many over `transaction`. A hook that
- * builds them inline, as the tests below do, is context-sensitive, which is
- * what made inference depend on where `operations` stood.
- */
 declare const readsManyOver: (
   transaction: SdkTransaction,
 ) => Required<Firestore.TransactionOperations>;
-/** The operations of a backend that can read many documents in a transaction. */
 declare const readsMany: Required<Firestore.TransactionOperations>;
-/** The operations of a backend that reads one document at a time in a transaction. */
 declare const readsOne: Omit<Firestore.TransactionOperations, "getDocs">;
 
-/** What a backend knows about each read beyond the portable snapshot. */
 interface Meta {
   readonly metadata: { readonly fromCache: boolean };
 }
-/** Another backend's extra. */
 interface Other {
   readonly origin: string;
 }
@@ -799,10 +782,6 @@ describe("make", () => {
   });
 });
 
-/**
- * An SDK backend's richer Firestore, as Admin and client Firestore are: a
- * {@link Firestore.With} with a type id of its own.
- */
 interface RichFirestore extends Firestore.With<{ readonly source: "cache" }> {
   readonly "~RichFirestore": "~RichFirestore";
 }

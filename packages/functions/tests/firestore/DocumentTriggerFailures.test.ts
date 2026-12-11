@@ -44,7 +44,6 @@ interface ConsoleLine {
   readonly line: string;
 }
 
-/** A Cloud Logging entry the functions wrote, or none for other console output. */
 const entryOf = ({ method, line }: ConsoleLine): Option.Option<Record<string, unknown>> => {
   try {
     const entry = JSON.parse(line) as unknown;
@@ -56,11 +55,9 @@ const entryOf = ({ method, line }: ConsoleLine): Option.Option<Record<string, un
   }
 };
 
-/** Waits for the first Cloud Logging entry that `match` accepts. */
 const waitForEntry = (match: (entry: Record<string, unknown>) => boolean) =>
   waitForPick(consoleLog, (line: ConsoleLine) => Option.filter(entryOf(line), match));
 
-/** The server span of the event about the task `taskId`, once it has ended. */
 const waitForTaskSpan = (taskId: string, timeout?: Duration.Input) =>
   waitForLine<RecordedSpan>(
     spansLog,
@@ -68,10 +65,6 @@ const waitForTaskSpan = (taskId: string, timeout?: Duration.Input) =>
     timeout,
   );
 
-/**
- * The Firestore of the project the Functions emulator registered the fixture's
- * triggers for. Writes to another project fire nothing.
- */
 const firestore = () =>
   getFirestore(
     pipe(
@@ -83,7 +76,6 @@ const firestore = () =>
 const create = (path: string, data: Record<string, unknown>) =>
   Effect.promise(() => firestore().doc(path).create(data));
 
-/** Creates a task whose first attempt ends as `firstAttempt` asks, and returns its id. */
 const createTask = (firstAttempt: "succeed" | "fail" | "die" | "interrupt") =>
   Effect.gen(function* () {
     const id = `task-${randomUUID()}`;
@@ -91,12 +83,6 @@ const createTask = (firstAttempt: "succeed" | "fail" | "die" | "interrupt") =>
     return id;
   });
 
-/**
- * Creates a task whose first attempt ends as `firstAttempt` asks, and waits for
- * the span of its event. Creates another task when no span comes: the Functions
- * emulator kills the worker of a function that failed, and can hand the next
- * event to that worker while it dies, which drops the event for good.
- */
 const runTask = (firstAttempt: "succeed" | "fail" | "die" | "interrupt") =>
   Effect.gen(function* () {
     const id = yield* createTask(firstAttempt);
@@ -106,12 +92,10 @@ const runTask = (firstAttempt: "succeed" | "fail" | "die" | "interrupt") =>
 
 class Thing extends FirestoreModel.Class<Thing>("Thing")({ name: Schema.String }) {}
 
-/** A trigger the tests deploy in process, outside the fixture. */
 const OnThingCreated = DocumentTrigger.created("onThingCreated", Collection.make("things", Thing));
 
 class LayerBroke extends Data.TaggedError("LayerBroke")<{ readonly message: string }> {}
 
-/** What `onDocumentCreated` hands the handler for the thing `id`, as the SDK builds it. */
 const thingCreated = (id: string) =>
   ({
     id: randomUUID(),
@@ -158,8 +142,6 @@ describe("DocumentTrigger failures", () => {
     () =>
       Effect.gen(function* () {
         const { id } = yield* runTask("fail");
-        // The Functions emulator never delivers an event again, even with
-        // `retry`, so any second attempt would be the library's own.
         yield* Effect.sleep("2 seconds");
         const attempts = Array.filter(
           readLines<TaskAttempt>(triggersLog),
@@ -176,8 +158,6 @@ describe("DocumentTrigger failures", () => {
         Effect.sync(() => vi.spyOn(console, "error").mockImplementation(() => {})),
         (spy) => Effect.sync(() => spy.mockRestore()),
       );
-      // In process: the Functions emulator replaces a worker whose function
-      // threw, so every event after a failure meets a Layer not built yet.
       let builds = 0;
       const handled: Array<{ readonly id: string; readonly builds: number }> = [];
       const { onThingCreated } = Functions.make(
@@ -220,7 +200,6 @@ describe("DocumentTrigger failures", () => {
     const live = DocumentTrigger.toLayer(OnThingCreated, () => Effect.void);
     const options = { database: "other", namespace: "tenant", document: "elsewhere/{id}" };
     const { onThingCreated } = Functions.make(OnThingCreated, live, options as never);
-    // What firebase-tools reads from the export to deploy it.
     expect(onThingCreated.__endpoint.eventTrigger).toMatchObject({
       eventFilters: { database: "(default)", namespace: "(default)" },
       eventFilterPathPatterns: { document: "things/{id0}" },
@@ -232,7 +211,6 @@ describe("DocumentTrigger failures", () => {
     const retried = Functions.make(OnThingCreated, live, { retry: true }).onThingCreated;
     const dropped = Functions.make(OnThingCreated, live).onThingCreated;
     const off = Functions.make(OnThingCreated, live, { retry: false }).onThingCreated;
-    // What firebase-tools reads from each export to deploy it.
     expect(retried.__endpoint.eventTrigger?.retry).toBe(true);
     expect(dropped.__endpoint.eventTrigger?.retry).toBe(false);
     expect(off.__endpoint.eventTrigger?.retry).toBe(false);

@@ -24,8 +24,6 @@ class User extends FirestoreModel.Class<User>("User")({
   displayName: Schema.String,
   signupSource: FirestoreModel.Immutable(Schema.String),
   plan: FirestoreModel.FieldOnly(["read"])(Schema.Literals(["free", "paid"])),
-  // Stamped when the document is added and not moved after. Written out by
-  // hand, since there is no named field for the shape yet.
   createdAt: FirestoreModel.Field({
     read: FirestoreSchema.Timestamp,
     create: FirestoreSchema.ServerTimestampOr(FirestoreSchema.Timestamp),
@@ -33,17 +31,12 @@ class User extends FirestoreModel.Class<User>("User")({
   updatedAt: FirestoreModel.Timestamp(FirestoreSchema.Timestamp),
 }) {}
 
-/** A model's update in either mode, for a test that holds for both. */
 const modes = <M extends FirestoreModel.Any>(model: M) =>
   [
     { mode: "update", update: model.update as M["update"] },
     { mode: "updateUnchecked", update: model.updateUnchecked as M["updateUnchecked"] },
   ] as const;
 
-// Input the types refuse is cast `as never` below, to check that the runtime
-// refuses it too. typetest/FirestoreModel.tst.ts pins the type rule.
-
-/** The shape a snapshot hands back, which is only ever known at runtime. */
 const read = (overrides?: Partial<Record<string, unknown>>): unknown => ({
   displayName: "alice",
   signupSource: "web",
@@ -62,8 +55,6 @@ describe("Class", () => {
       "signupSource",
       "updatedAt",
     ]);
-    // What is only ever read is not written, and what is written once is not
-    // written again.
     expect(Array.sort(Struct.keys(User.create.fields), String_.Order)).toEqual([
       "createdAt",
       "displayName",
@@ -198,7 +189,6 @@ describe("fields", () => {
 });
 
 describe("a field written either way", () => {
-  /** Reads as a timestamp, and is written as one or left to the server. */
   class Event extends FirestoreModel.Class<Event>("Event")({
     name: Schema.String,
     occurredAt: FirestoreModel.Timestamp(FirestoreSchema.Timestamp),
@@ -270,7 +260,6 @@ describe("a field written either way", () => {
 });
 
 describe("Number", () => {
-  /** Reads as a number, and is written as one or moved by the server. */
   class Page extends FirestoreModel.Class<Page>("Page")({
     slug: Schema.String,
     visits: FirestoreModel.Number(Schema.Int),
@@ -313,17 +302,11 @@ describe("Number", () => {
   );
 
   it("refuses a move where only a number is read", () => {
-    expect(
-      () =>
-        // a document holds the sum rather than the request to add
-        new Page({ slug: "home", visits: FieldValue.increment(1) } as never),
-    ).toThrow();
+    expect(() => new Page({ slug: "home", visits: FieldValue.increment(1) } as never)).toThrow();
   });
 
   it.effect("holds the schema it was handed in every variant", () =>
     Effect.gen(function* () {
-      // `Schema.Int` is the caller's, so a fraction is refused reading a
-      // document and writing one alike - the write as early as the constructor.
       expect(
         yield* Effect.flip(Schema.decodeEffect(Page)({ slug: "a", visits: 1.5 })),
       ).toBeDefined();
@@ -349,7 +332,6 @@ describe("Number", () => {
 });
 
 describe("Array", () => {
-  /** Reads as an array, and is written as one or grown and shrunk by the server. */
   class Article extends FirestoreModel.Class<Article>("Article")({
     name: Schema.String,
     tags: FirestoreModel.Array(Schema.String),
@@ -374,7 +356,6 @@ describe("Array", () => {
 
   it("refuses a sentinel where a document is written whole", () => {
     expect(() =>
-      // growing an array that is not there yet is writing it
       Article.create.make({
         name: "a",
         tags: FieldValue.arrayUnion("news"),
@@ -455,7 +436,6 @@ describe("Array", () => {
 });
 
 describe("Optional", () => {
-  /** A profile that may go without a nickname or a time last seen. */
   class Profile extends FirestoreModel.Class<Profile>("Profile")({
     name: Schema.String,
     nickname: FirestoreModel.Optional(Schema.String),
@@ -494,7 +474,6 @@ describe("Optional", () => {
 
   it("refuses the sentinel where a document is written whole", () => {
     expect(() =>
-      // `set` removes a field by leaving it out
       Profile.create.make({ name: "alice", nickname: FieldValue.deleteField } as never),
     ).toThrow();
   });
@@ -550,7 +529,6 @@ describe("an update reaching into a struct", () => {
     name: Schema.String,
     visits: FirestoreModel.Number(Schema.Int),
     address: Address,
-    // A plain struct is a value, written whole.
     tags: Schema.Struct({ primary: Schema.String }),
   }) {}
 
@@ -631,7 +609,6 @@ describe("an update reaching into a struct", () => {
 
   it("refuses to replace a struct holding a field no update writes", () => {
     expect(() =>
-      // replacing the address would write `country`, which is written once
       Place.update.make({
         address: Patch.replace({
           city: "Paris",
@@ -663,7 +640,6 @@ describe("a struct a document may go without", () => {
     nickname: FirestoreModel.Optional(Schema.String),
     verifiedAt: FirestoreModel.Timestamp(FirestoreSchema.Timestamp),
     geo: Geo,
-    // Every field optional, so only a replacement writes it empty.
     notes: FirestoreModel.Struct({ text: FirestoreModel.Optional(Schema.String) }),
   });
 
@@ -672,7 +648,6 @@ describe("a struct a document may go without", () => {
     address: FirestoreModel.Optional(Address),
   }) {}
 
-  /** An address the way `set` would write it. */
   const address = {
     city: "Berlin",
     verifiedAt: FieldValue.serverTimestamp,
@@ -733,10 +708,7 @@ describe("a struct a document may go without", () => {
   );
 
   it("refuses a patch, which would create a missing struct holding only the patch", () => {
-    expect(() =>
-      // a missing address would be created holding only `city`
-      Place.update.make({ address: { city: "Berlin" } } as never),
-    ).toThrow();
+    expect(() => Place.update.make({ address: { city: "Berlin" } } as never)).toThrow();
   });
 
   it.effect("rejects encoding one too", () =>
@@ -750,7 +722,6 @@ describe("a struct a document may go without", () => {
 
   it("refuses a replacement that is not a whole struct", () => {
     expect(() =>
-      // a replacement is written whole, so it needs `verifiedAt`, `geo` and `notes`
       Place.update.make({ address: Patch.replace({ city: "Berlin" }) } as never),
     ).toThrow();
   });
@@ -780,11 +751,9 @@ describe("a struct a document may go without", () => {
 
   it("refuses the removal and the replacement where a document is written whole", () => {
     expect(() =>
-      // `set` removes a map by leaving it out
       Place.create.make({ name: "a", address: FieldValue.deleteField } as never),
     ).toThrow();
     expect(() =>
-      // `set` writes every map whole already
       Place.create.make({ name: "a", address: Patch.replace(address) } as never),
     ).toThrow();
   });
@@ -842,10 +811,7 @@ describe("a struct a document may go without, inside one every document holds", 
   );
 
   it("is not patched", () => {
-    expect(() =>
-      // a missing address would be created holding only `city`
-      User.update.make({ profile: { address: { city: "Berlin" } } } as never),
-    ).toThrow();
+    expect(() => User.update.make({ profile: { address: { city: "Berlin" } } } as never)).toThrow();
   });
 });
 
@@ -861,13 +827,9 @@ describe("a struct holding a field no update writes", () => {
 
   it("is only removed, since replacing it would write that field", () => {
     expect(() =>
-      // `country` is written once
       Shop.update.make({ address: Patch.replace({ city: "Berlin", country: "DE" }) } as never),
     ).toThrow();
-    expect(() =>
-      // a missing address would be created holding only `city`
-      Shop.update.make({ address: { city: "Berlin" } } as never),
-    ).toThrow();
+    expect(() => Shop.update.make({ address: { city: "Berlin" } } as never)).toThrow();
     Shop.update.make({ address: FieldValue.deleteField });
   });
 
@@ -889,14 +851,12 @@ describe("a struct holding a field no set writes", () => {
   class Doc extends FirestoreModel.Class<Doc>("Doc")({
     entry: FirestoreModel.Struct({
       name: Schema.String,
-      // Kept up by updates alone, so a replacement written as `set` would drop it.
       rank: FirestoreModel.FieldOnly(["read", "update"])(Schema.Finite),
     }),
   }) {}
 
   it("is not replaced, since the replacement would drop that field", () => {
     expect(() =>
-      // `rank` is never written by `set`
       Doc.update.make({ entry: Patch.replace({ name: "a", rank: 1 }) } as never),
     ).toThrow();
   });
@@ -1125,13 +1085,11 @@ describe("a geopoint field", () => {
   );
 });
 
-/** How a key is written, as a service a key schema takes. */
 interface Casing {
   readonly encode: (key: string) => string;
 }
 const Casing = Context.Service<Casing>("Casing");
 
-/** A key written in upper case, read in lower case. */
 const Upper = Schema.String.pipe(
   Schema.decodeTo(Schema.String, {
     decode: SchemaGetter.transform((s: string) => String_.toLowerCase(s)),
@@ -1164,7 +1122,6 @@ describe("Record", () => {
     }),
   }) {}
 
-  /** A poll the way a snapshot hands it back. */
   const snapshot = {
     title: "lunch",
     votes: { pizza: 2, sushi: 1 },
@@ -1206,7 +1163,6 @@ describe("Record", () => {
 
   it("refuses the removal of a key where a document is written whole", () => {
     expect(() =>
-      // `set` removes a key by leaving it out
       Poll.create.make({
         ...snapshot,
         seenAt: {},
@@ -1300,7 +1256,6 @@ describe("Record", () => {
 
   it("refuses a patch into a struct at one key, which may be missing", () => {
     expect(() =>
-      // a missing member would be created holding only `badges`
       Poll.update.make({ members: { m1: { badges: FieldValue.arrayUnion("early") } } } as never),
     ).toThrow();
   });
@@ -1328,10 +1283,7 @@ describe("Record", () => {
   );
 
   it("refuses the removal of a Record every document holds", () => {
-    expect(() =>
-      // only an optional Record is removed whole
-      Poll.update.make({ votes: FieldValue.deleteField } as never),
-    ).toThrow();
+    expect(() => Poll.update.make({ votes: FieldValue.deleteField } as never)).toThrow();
   });
 
   it.effect.each(["a.b", ""])("fails to encode a key no path can name (%j)", (key) =>
@@ -1394,31 +1346,31 @@ describe("Record", () => {
     }),
   );
 
-  it.effect("encodes a key with the services it takes", () =>
-    Effect.gen(function* () {
-      class Lookup extends FirestoreModel.Class<Lookup>("Lookup")({
-        byCode: FirestoreModel.Record(
-          Schema.String.pipe(
-            Schema.decodeTo(Schema.String, {
-              decode: SchemaGetter.passthrough(),
-              encode: SchemaGetter.transformEffect((s: string) =>
-                Effect.map(Effect.service(Casing), (casing) => casing.encode(s)),
-              ),
+  it.effect(
+    "encodes a key with the services it takes, at a path where the Record is never written whole",
+    () =>
+      Effect.gen(function* () {
+        class Lookup extends FirestoreModel.Class<Lookup>("Lookup")({
+          byCode: FirestoreModel.Record(
+            Schema.String.pipe(
+              Schema.decodeTo(Schema.String, {
+                decode: SchemaGetter.passthrough(),
+                encode: SchemaGetter.transformEffect((s: string) =>
+                  Effect.map(Effect.service(Casing), (casing) => casing.encode(s)),
+                ),
+              }),
+            ),
+            FirestoreModel.Struct({
+              id: FirestoreModel.Immutable(Schema.String),
+              name: Schema.String,
             }),
           ),
-          // A struct holding a field written once, so the Record is never
-          // written whole, and no schema of it but its paths names the key.
-          FirestoreModel.Struct({
-            id: FirestoreModel.Immutable(Schema.String),
-            name: Schema.String,
-          }),
-        ),
-      }) {}
-      const encoded = yield* Schema.encodeEffect(Lookup.updateUnchecked)({
-        byCode: { de: { name: "Germany" } },
-      });
-      expect(encoded).toStrictEqual({ "byCode.DE.name": "Germany" });
-    }).pipe(Effect.provideService(Casing, { encode: String_.toUpperCase })),
+        }) {}
+        const encoded = yield* Schema.encodeEffect(Lookup.updateUnchecked)({
+          byCode: { de: { name: "Germany" } },
+        });
+        expect(encoded).toStrictEqual({ "byCode.DE.name": "Germany" });
+      }).pipe(Effect.provideService(Casing, { encode: String_.toUpperCase })),
   );
 });
 
@@ -1506,7 +1458,6 @@ describe("a Record keyed by literals", () => {
 
   it("refuses the removal of a key every document holds", () => {
     expect(() =>
-      // `yes` is a key every survey holds
       Survey.update.make({ counts: { yes: FieldValue.deleteField } } as never),
     ).toThrow();
   });
@@ -1553,10 +1504,7 @@ describe("a Record a document may go without", () => {
   );
 
   it("is not patched where its keys are literals, which a missing Record would lack", () => {
-    expect(() =>
-      // a missing Record would be created holding only `yes`
-      Tally.update.make({ counts: { yes: 1 } } as never),
-    ).toThrow();
+    expect(() => Tally.update.make({ counts: { yes: 1 } } as never)).toThrow();
     expect(Tally.updateUnchecked.make({ counts: { yes: 1 } })).toStrictEqual({
       counts: { yes: 1 },
     });
@@ -1659,7 +1607,6 @@ describe("a union field", () => {
     Effect.gen(function* () {
       const error = yield* Schema.decodeUnknownEffect(Job)({
         name: "a",
-        // `done` without what a done job holds.
         state: { status: "done" },
       }).pipe(Effect.flip);
       expect(Schema.isSchemaError(error)).toBe(true);
@@ -1707,10 +1654,7 @@ describe("a union field", () => {
 
   it.effect("refuses a patch into one member under `checked`, in the type and the encoding", () =>
     Effect.gen(function* () {
-      expect(() =>
-        // a pending job holds no `uri`
-        Job.update.make({ state: { uri: "gs://y" } } as never),
-      ).toThrow();
+      expect(() => Job.update.make({ state: { uri: "gs://y" } } as never)).toThrow();
       const exit = yield* Schema.encodeUnknownEffect(Job.update)({
         state: { uri: "gs://y" },
       }).pipe(Effect.exit);
@@ -1722,10 +1666,7 @@ describe("a union field", () => {
     "refuses the removal where every document holds it ($mode)",
     ({ update }) =>
       Effect.gen(function* () {
-        expect(() =>
-          // every document holds the state
-          update.make({ state: FieldValue.deleteField } as never),
-        ).toThrow();
+        expect(() => update.make({ state: FieldValue.deleteField } as never)).toThrow();
         const exit = yield* Schema.encodeUnknownEffect(update)({
           state: FieldValue.deleteField,
         }).pipe(Effect.exit);
@@ -1765,10 +1706,7 @@ describe("a union field a document may go without", () => {
     "refuses a patch into it under `checked`, which would create it holding only the patch",
     () =>
       Effect.gen(function* () {
-        expect(() =>
-          // a patch would create it holding only the `uri`
-          Job.update.make({ state: { uri: "gs://y" } } as never),
-        ).toThrow();
+        expect(() => Job.update.make({ state: { uri: "gs://y" } } as never)).toThrow();
         const exit = yield* Schema.encodeUnknownEffect(Job.update)({
           state: { uri: "gs://y" },
         }).pipe(Effect.exit);
@@ -1814,7 +1752,6 @@ describe("a union field with a member holding a field no update writes", () => {
     ({ update }) =>
       Effect.gen(function* () {
         expect(() =>
-          // `author` is written once
           update.make({ state: Patch.replace({ status: "draft", author: "bob" }) } as never),
         ).toThrow();
         const exit = yield* Schema.encodeUnknownEffect(update)({
@@ -1841,7 +1778,6 @@ describe("a union field with a member holding a field no update writes", () => {
       }),
     }) {}
     expect(() =>
-      // a replacement could rewrite a draft's `author`
       Doc.update.make({
         post: Patch.replace({ title: "t", state: { status: "published", url: "/p" } }),
       } as never),
@@ -1859,7 +1795,6 @@ describe("a union field where no member may be replaced", () => {
     author: FirestoreModel.Immutable(Schema.String),
   });
 
-  // Nor is either patched: the members share no field an update writes.
   class Post extends FirestoreModel.Class<Post>("Post")({
     title: Schema.String,
     state: FirestoreModel.Union([Draft, Locked]),
@@ -1950,7 +1885,6 @@ describe("a union field patched at its Shared Fields", () => {
   it.effect("refuses the literal the members are told apart by, in the type and the encoding", () =>
     Effect.gen(function* () {
       expect(() =>
-        // the members hold no `status` in common
         Job.update.make({
           state: { status: "done" },
         } as never),
@@ -1965,7 +1899,6 @@ describe("a union field patched at its Shared Fields", () => {
   it.effect("refuses a key some member goes without, in the type and the encoding", () =>
     Effect.gen(function* () {
       expect(() =>
-        // a pending job holds no `uri`
         Job.update.make({
           state: { uri: "gs://x" },
         } as never),
@@ -2046,7 +1979,6 @@ describe("a union field patched at its Shared Fields", () => {
     it.effect("refuses a key some member's struct goes without, in the type and the encoding", () =>
       Effect.gen(function* () {
         expect(() =>
-          // a returned order holds no `carrier`
           Order.update.make({
             state: { meta: { carrier: "ups" } },
           } as never),
@@ -2105,13 +2037,11 @@ describe("a union field patched at its Shared Fields", () => {
       ({ update }) =>
         Effect.gen(function* () {
           expect(() =>
-            // a frozen profile's `seenAt` is no server timestamp
             update.make({
               state: { seenAt: FieldValue.serverTimestamp },
             } as never),
           ).toThrow();
           expect(() =>
-            // a frozen profile always holds a `motto`
             update.make({
               state: { motto: FieldValue.deleteField },
             } as never),
@@ -2139,7 +2069,6 @@ describe("a union field patched at its Shared Fields", () => {
     it.effect("refuses any patch under `checked`, in the type and the encoding", () =>
       Effect.gen(function* () {
         expect(() =>
-          // the patch would create it holding only the title
           Doc.update.make({
             state: { title: "t" },
           } as never),
@@ -2229,7 +2158,6 @@ describe("a union field patched into one member, unchecked", () => {
   it.effect("refuses it under `checked`, in the type and the encoding", () =>
     Effect.gen(function* () {
       expect(() =>
-        // a pending job holds no `completedAt`
         Job.update.make({
           state: { completedAt: FieldValue.serverTimestamp },
         } as never),
@@ -2316,7 +2244,6 @@ describe("a union field patched into one member, unchecked", () => {
     it.effect("refuses it under `checked`, in the type and the encoding", () =>
       Effect.gen(function* () {
         expect(() =>
-          // a draft holds no `note`
           Doc.update.make({
             state: { note: "ok" },
           } as never),
@@ -2408,8 +2335,6 @@ describe("a document that is a union", () => {
   it("is what a collection holds, a subcollection's included", () => {
     const Tasks = Collection.make("tasks", Task);
     const Subtasks = Tasks.subcollection("subtasks", Task);
-    // Assignment, not `expectTypeOf(...).toEqualTypeOf(...)`: a deep structural
-    // comparison of two whole schemas costs millions of type instantiations.
     const schema: typeof Task = Tasks.schema;
     const subschema: typeof Task = Subtasks.schema;
     expect(schema).toBe(Task);
@@ -2461,7 +2386,6 @@ describe("a document that is a union", () => {
   it.effect("refuses a key one member holds under `checked`, in the type and the encoding", () =>
     Effect.gen(function* () {
       expect(() =>
-        // a first-version task holds no `priority`
         Task.update.make({
           priority: 2,
         } as never),
@@ -2568,7 +2492,6 @@ describe("a union held at a key by every member of a union", () => {
       );
       expect(encoded).toStrictEqual({ "state.uri": "gs://x" });
       expect(() =>
-        // a pending state holds no `uri`
         Task.update.make({
           state: { uri: "gs://x" },
         } as never),
@@ -2636,7 +2559,6 @@ describe("a union held at a key by every member of a union", () => {
     it.effect("refuses a patch under `checked`, in the type and the encoding", () =>
       Effect.gen(function* () {
         expect(() =>
-          // the patch would create it holding only the note
           Doc.update.make({
             state: { note: "n" },
           } as never),
@@ -2688,7 +2610,6 @@ describe("a union held at a key by every member of a union", () => {
       "patches the Shared Fields of every member of every union ($mode)",
       ({ update }) =>
         Effect.gen(function* () {
-          // A failed state takes no note this long.
           const error = yield* Schema.encodeUnknownEffect(update)({
             state: { note: "too long" },
           }).pipe(Effect.flip);

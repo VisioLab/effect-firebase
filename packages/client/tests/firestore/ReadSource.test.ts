@@ -40,7 +40,6 @@ describe("ClientFirestore, read source", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
-  // Not being cached is not the same as not existing.
   it.effect("fails a document the cache has never seen as unavailable", () =>
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);
@@ -65,14 +64,10 @@ describe("ClientFirestore, read source", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
-  // Unlike a document, a collection read from the cache never fails for what
-  // the cache lacks.
   it.effect("reads a collection with nothing cached as empty, from the cache", () =>
     Effect.gen(function* () {
       const firestore = yield* fresh(projectId);
 
-      // Written by another client, so that the server holds a document this
-      // one's cache has never seen.
       yield* Effect.flatMap(ClientFirestore.ClientFirestore, (other) =>
         other.setDoc(Places.doc(Places.id.make("home")), { name: "Home" }),
       ).pipe(Effect.provide(otherClient(projectId, "read-source-other")));

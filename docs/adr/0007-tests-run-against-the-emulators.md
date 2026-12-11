@@ -1,0 +1,15 @@
+# Tests run against the emulators, each suite in a project of its own
+
+The SDK packages are tested against the Firebase emulators, never a real project and never a mock of the database. A mock would only check what we believe the SDKs do; the emulators show what they do. To make a real project unreachable, each package's `vite.config.ts` sets the emulator hosts in `test.env` rather than leaving them to the shell: `FIRESTORE_EMULATOR_HOST` for the Admin SDK, which reads it from the environment, and in `packages/client` and `packages/functions` also `FUNCTIONS_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST`. The client SDK takes an emulator per database or per Functions instance rather than from the environment, so the client tests read these variables and connect each instance themselves. `packages/functions` also sets `GCLOUD_PROJECT`, the project the Cloud Logging logger names in its trace field, as Cloud Functions sets it.
+
+The emulators are started and stopped outside the tests, by `vp run emulator` from the root or `firebase emulators:exec` in CI. Each package's `tests/emulator.ts` is a `globalSetup` that only asks whether the emulators it needs answer, and stops the run before it starts when one does not. Without it, every test that reaches an emulator would fail on its own, each after a timeout of its own.
+
+The emulator keeps each project's data apart, and that is what lets the suites run side by side. So:
+
+- Every suite keeps to a project of its own and initializes a named app of its own, which keeps it independent of whatever the default app is and of the apps the other suites register (`Auth.test.ts`, `AdminFirestore.test.ts`, `ClientFirestore.test.ts`, the group reads in `AdminTransaction.test.ts`, which see only what those tests write, and the `CallableClient*` suites, whose Auth stays apart from the others' too).
+- A suite clears its project before each test, not after, so a failed test leaves its documents behind to look at. `tests/firestore/emulator.ts` in both packages deletes every document in the default database of a project; `Codec.test.ts`, `ClientFirestore.test.ts` and both `Conformance.test.ts` clear there, the conformance layers each time the layer is built, which is before each test.
+
+## Consequences
+
+- A test that needs a real project, or credentials, cannot be written in these packages. Tests that need no network at all still run under the same config: an empty uid that the SDK rejects before reaching the network (`Auth.test.ts`), a patch that encoding stops before it is sent (`AdminFirestore.test.ts`, where a `NaN` shows checked and unchecked updates stopping for different reasons), and `update` on a batch, which validates synchronously and sends nothing until a commit (`FirestoreModel.test.ts`). `AdminFirestoreValue.test.ts` and `ClientFirestoreValue.test.ts` only build values and references, so their database is never connected.
+- Where a test needs a failure the emulator never produces, it stands in for the SDK instead (see `docs/testing.md`).

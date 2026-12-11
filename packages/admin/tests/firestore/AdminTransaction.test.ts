@@ -27,7 +27,6 @@ const seat = (id: string) => Seats.doc(Seats.id.make(id));
 const byId: Order.Order<string | undefined> = (a, b) =>
   pipe(a ?? "", String.localeCompare(b ?? ""));
 
-/** A database holding a seat for each of `ids`, none of them taken. */
 const fresh = (...ids: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     yield* clear(projectId);
@@ -42,7 +41,6 @@ const isTaken = Effect.fn(function* (id: string) {
   return DocumentSnapshot.isExisting(snapshot) ? (yield* snapshot.data).taken : undefined;
 });
 
-/** The ids of the seats nobody has taken, as the transaction reads them. */
 const freeSeats = Effect.gen(function* () {
   const tx = yield* AdminFirestore.AdminTransaction;
   const snapshot = yield* tx.getDocs(Seats.collection());
@@ -53,7 +51,6 @@ const freeSeats = Effect.gen(function* () {
   return Array.sort(free, byId);
 });
 
-/** Takes a seat through the portable Transaction alone. */
 const take = (id: string) =>
   Effect.gen(function* () {
     const tx = yield* Firestore.Transaction;
@@ -99,11 +96,9 @@ describe("AdminTransaction.getDocs", () => {
           { concurrency: "unbounded" },
         );
 
-        // Each one decided from a collection no other had changed under it.
         expect(Array.sort(taken, byId)).toEqual(ids);
         for (const id of ids) expect(yield* isTaken(id)).toBe(true);
       }).pipe(Effect.provide(layer)),
-    // The SDK backs off between attempts, on timers of its own.
     { timeout: 20_000 },
   );
 
@@ -116,9 +111,6 @@ describe("AdminTransaction.getDocs", () => {
         const read = yield* Latch.make();
         const readers = yield* Ref.make(0);
 
-        // Each one reads the seats, then waits for the other to have read them
-        // too before taking one, so on the first try both write what the
-        // other read.
         const takeFirst = firestore.runTransaction(
           Effect.gen(function* () {
             const run = yield* Ref.updateAndGet(runs, (n) => n + 1);
@@ -135,7 +127,6 @@ describe("AdminTransaction.getDocs", () => {
 
         const taken = yield* Effect.all([takeFirst, takeFirst], { concurrency: "unbounded" });
 
-        // Had neither run again, both would have taken "a".
         expect(Array.sort(taken, byId)).toEqual(["a", "b"]);
         expect(yield* Ref.get(runs)).toBeGreaterThan(2);
       }).pipe(Effect.provide(layer)),
@@ -202,7 +193,6 @@ describe("AdminTransaction", () => {
   );
 });
 
-// A project of its own, so the group reads see only what these tests write.
 const groupProjectId = "demo-admin-transaction-groups";
 
 const groupLayer = AdminFirestore.layer().pipe(
@@ -216,7 +206,6 @@ const Venues = Collection.make("venues", Venue);
 const VenueBookings = Venues.subcollection("bookings", Booking);
 const AllVenueBookings = CollectionGroup.make(VenueBookings);
 
-/** A `bookings` at the root, which the group does not define. */
 const RootBookings = Collection.make("bookings", Booking);
 
 const hall = Venues.id.make("hall");
@@ -224,7 +213,6 @@ const park = Venues.id.make("park");
 const booking = (venue: typeof hall, id: string) =>
   VenueBookings.doc(venue, VenueBookings.id.make(id));
 
-/** A database holding an unconfirmed booking at the hall and one at the park. */
 const freshBookings = Effect.gen(function* () {
   yield* clear(groupProjectId);
   const firestore = yield* AdminFirestore.AdminFirestore;

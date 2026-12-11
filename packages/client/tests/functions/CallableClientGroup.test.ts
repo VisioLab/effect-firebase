@@ -14,7 +14,6 @@ import {
 } from "@visiolab/functions-fixture/contract";
 import { emulator } from "./emulator.ts";
 
-/** Functions in `region`, under a named app of its own. */
 const functionsIn = (region?: string) =>
   ClientFunctions.layer({ emulator, regionOrCustomDomain: region }).pipe(
     Layer.provide(
@@ -25,7 +24,6 @@ const functionsIn = (region?: string) =>
 const FunctionsLive = functionsIn();
 const EuropeLive = functionsIn("europe-west1");
 
-/** The code of the `ResponseError` an Effect fails with, or else its error. */
 const responseCode = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.flip,

@@ -16,12 +16,7 @@ import type * as Timestamp from "../Timestamp.ts";
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/firestore/Timestamp";
 
-/**
- * From `0001-01-01T00:00:00Z`, the earliest instant Firestore addresses, to
- * `9999-12-31T23:59:59Z`, the latest.
- *
- * @internal
- */
+/** @internal */
 export const secondsRange = { minimum: -62_135_596_800, maximum: 253_402_300_799 } as const;
 
 /** @internal */
@@ -29,7 +24,6 @@ export const nanosecondsRange = { minimum: 0, maximum: 999_999_999 } as const;
 
 const nanosecondsPerMillisecond = 1_000_000;
 
-/** Kept apart from the guards below, which narrow a `number` to `never`. */
 const inSecondsRange = (n: number): boolean =>
   Number.isInteger(n) && n >= secondsRange.minimum && n <= secondsRange.maximum;
 
@@ -47,12 +41,7 @@ export const isTimestamp = (u: unknown): u is Timestamp.Timestamp =>
   inSecondsRange(u.seconds) &&
   inNanosecondsRange(u.nanoseconds);
 
-/**
- * The same instant, at full precision. `===` counts `-0` seconds as `0`, which
- * `Hash.number` hashes alike.
- *
- * @internal
- */
+/** @internal */
 export const Equivalence: equivalence.Equivalence<Timestamp.Timestamp> = (self, that) =>
   self.seconds === that.seconds && self.nanoseconds === that.nanoseconds;
 
@@ -76,11 +65,7 @@ const Proto: Omit<Timestamp.Timestamp, "seconds" | "nanoseconds"> = {
   },
 };
 
-/**
- * Builds the value without checking its fields, for ones already checked.
- *
- * @internal
- */
+/** @internal */
 export const makeUnchecked = (seconds: number, nanoseconds: number): Timestamp.Timestamp =>
   Object.assign(Object.create(Proto) as typeof Proto, { seconds, nanoseconds });
 
@@ -105,7 +90,6 @@ export const make = (seconds: number, nanoseconds: number): Option.Option<Timest
     ? Option.some(makeUnchecked(seconds, nanoseconds))
     : Option.none();
 
-/** Splits milliseconds into the second and the fraction of it Firestore stores. */
 const partsOfMillis = (millis: number): readonly [seconds: number, nanoseconds: number] => {
   const seconds = Math.floor(millis / 1000);
   return [seconds, Math.floor((millis - seconds * 1000) * nanosecondsPerMillisecond)];
@@ -207,8 +191,6 @@ export const clamp: {
 
 /** @internal */
 export const formatIso = (self: Timestamp.Timestamp): string => {
-  // `toISOString` writes years 1 to 9999 with four digits; only the
-  // milliseconds it prints need replacing by the nanoseconds.
   const wholeSeconds = String_.slice(
     0,
     -"000Z".length,

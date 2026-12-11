@@ -28,7 +28,6 @@
  */
 import { Context, Effect, Layer, Schema } from "effect";
 import type * as Client from "firebase/app";
-// Only the module's documentation links to it.
 // oxlint-disable-next-line no-unused-vars
 import type * as ClientFirestore from "../firestore/ClientFirestore.ts";
 import * as internalApp from "./internal/app.ts";

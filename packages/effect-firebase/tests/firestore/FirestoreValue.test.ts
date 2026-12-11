@@ -26,7 +26,6 @@ class MoneyValue {
   }
 }
 
-/** A declaration that only knows its JSON form, as a string of whole units. */
 const Money = Schema.declare((u): u is MoneyValue => u instanceof MoneyValue, {
   toCodecJson: () =>
     Schema.link<MoneyValue>()(Schema.String, {
@@ -332,8 +331,6 @@ describe("toCodecFirestore", () => {
 
   it.effect("runs user transformations before the derived encoding", () =>
     Effect.gen(function* () {
-      // A DateTime.Utc the model itself stores as seconds: its own transformation
-      // runs first, so it reaches Firestore as a number, not a timestamp.
       const DateTimeFromSeconds = Schema.Int.pipe(
         Schema.decodeTo(Schema.DateTimeUtc, {
           decode: SchemaGetter.transform((seconds: number) => DateTime.makeUnsafe(seconds * 1000)),

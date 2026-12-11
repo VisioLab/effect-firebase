@@ -44,13 +44,11 @@ describe("Order", () => {
     );
 
   it("compares segment by segment, so a shorter segment sorts first", () => {
-    // A string compare puts `a-b/x` first, since `-` sorts before `/`.
     expect(sorted("a-b/x", "a/x")).toStrictEqual(["a/x", "a-b/x"]);
     expect(sorted("a/y", "a/x/c/z", "a/x")).toStrictEqual(["a/x", "a/x/c/z", "a/y"]);
   });
 
   it("compares each segment by code point, so characters beyond U+FFFF sort last", () => {
-    // A string compare puts U+1F600 first: its UTF-16 code units start at U+D83D.
     expect(sorted("c/\u{1F600}", "c/\uFFFF", "c/\uE000")).toStrictEqual([
       "c/\uE000",
       "c/\uFFFF",
@@ -80,8 +78,6 @@ comparisonLaws("DocumentPath", {
   schema: FirestoreSchema.DocumentPath,
   equivalence: DocumentPath.Equivalence,
   order: DocumentPath.Order,
-  // Segments that share prefixes, and the characters around U+FFFF, so that
-  // two paths often tie on a segment and differ on the next.
   clustered: Arbitrary.map(
     Arbitrary.schema(
       Schema.NonEmptyArray(

@@ -8,15 +8,12 @@ import * as ClientFunctions from "../../src/functions/ClientFunctions.ts";
 import { WhoAmI } from "@visiolab/functions-fixture/contract";
 import { emulator } from "./emulator.ts";
 
-// The project the emulator serves the fixture under. A named app keeps this
-// suite apart from the others in the package, and its Auth apart from theirs.
 const AppLive = App.layer(
   { apiKey: "demo", projectId: "demo-effect-firebase" },
   "callable-client-middleware",
 );
 const FunctionsLive = ClientFunctions.layer({ emulator }).pipe(Layer.provideMerge(AppLive));
 
-/** The app's Auth, pointed at the Auth emulator once. */
 const auth = Effect.map(Effect.service(App.App), (app) => {
   const auth = getAuth(app);
   if (auth.emulatorConfig === null) {

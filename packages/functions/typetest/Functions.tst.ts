@@ -1,5 +1,3 @@
-// The tests pass Layers with requirements left on purpose, to check they are
-// type errors; the language service would flag each of them a second time.
 // @effect-diagnostics missingLayerContext:off
 import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import {

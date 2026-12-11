@@ -262,7 +262,6 @@ export const make: (
   return internalFirestore.fromDatabase(firestore, AdminTransaction);
 });
 
-/** The one service, under both its own tag and the portable one. */
 const both = (service: AdminFirestore & Firestore.Firestore) =>
   Context.make(AdminFirestore, service).pipe(Context.add(Firestore.Firestore, service));
 

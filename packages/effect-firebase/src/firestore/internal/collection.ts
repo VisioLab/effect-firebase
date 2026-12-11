@@ -14,7 +14,6 @@ export const isCollection = (u: unknown): u is Collection.Any =>
 
 const encoder = new TextEncoder();
 
-/** Rejects the segments Firestore cannot address, before they reach a path. */
 const validateSegment = (segment: string): void => {
   const reject = (reason: string): never => {
     throw new Error(`Invalid Firestore collection id "${segment}": ${reason}`);
@@ -26,26 +25,10 @@ const validateSegment = (segment: string): void => {
   if (encoder.encode(segment).length > 1500) reject("it must be at most 1500 bytes");
 };
 
-/**
- * Brands an id schema with the path addressing it.
- *
- * The path is only known at runtime, and `Schema.brand` rejects an open `string`
- * key. Narrowing the key to a placeholder literal keeps the real path on the
- * annotation: the static brand is erased where `makeCollection` takes the schema
- * as `Schema.Top`, and the public id types are built above it.
- */
 const brandId = (path: ReadonlyArray<string>) =>
   Schema.String.pipe(Schema.brand(Array.join(path, "/") as "~firestore/collection-path"));
 
-/**
- * The untyped shape behind {@link Collection.Collection}.
- *
- * Everything works on plain segments and ids. The public types are what make a
- * path only buildable out of the ids that address it, so the runtime has no
- * work left to do beyond joining strings.
- *
- * @internal
- */
+/** @internal */
 export interface CollectionImpl {
   readonly path: Array.NonEmptyReadonlyArray<string>;
   readonly segment: string;
@@ -82,12 +65,6 @@ const CollectionProto = {
   },
 };
 
-/**
- * The target is asserted as the prototype rather than as the finished shape, so
- * that the result type is inferred from the fields below. The return annotation
- * then catches a field that is missing, misspelled or of the wrong type -
- * asserting the finished shape up front would check none of the three.
- */
 const makeCollection = (
   path: Array.NonEmptyReadonlyArray<string>,
   schema: FirestoreModel.Any,
@@ -100,9 +77,6 @@ const makeCollection = (
       segment: Array.lastNonEmpty(path),
       schema,
       id,
-      // An own closure rather than a method on the prototype, so that it can be
-      // passed on unbound, as in `docs.filter(Posts.contains)`. The definition
-      // is compared by reference, as references compare theirs in `Equal`.
       contains: (value: unknown): boolean =>
         documentReference.isDocumentReference(value)
           ? value.collection === self
@@ -124,12 +98,7 @@ export const make = <const Segment extends string, S extends FirestoreModel.Any>
   >;
 };
 
-/**
- * The path a document in `collection` is found at, with `{id}` standing in for
- * each id: `users/{id}/posts/{id}`.
- *
- * @internal
- */
+/** @internal */
 export const pattern = (collection: Collection.Any): string =>
   pipe(
     (collection as unknown as CollectionImpl).path,
@@ -137,16 +106,7 @@ export const pattern = (collection: Collection.Any): string =>
     Array.join("/"),
   );
 
-/**
- * Matches the path of a document in `collection`, as `documentReference.fromPath`
- * reads it: each segment literally, each id non-empty.
- *
- * Effect's `RegExp.escape` rather than the native one, which only exists from
- * Node 24; its escapes are valid under the `u` flag, which `Schema.isPattern`
- * needs to export the regex to JSON Schema.
- *
- * @internal
- */
+/** @internal */
 export const pathRegExp = (collection: Collection.Any): RegExp => {
   const segments = (collection as unknown as CollectionImpl).path;
   return new RegExp(

@@ -193,8 +193,6 @@ export const Auth = Context.Service<Auth>("@visiolab/effect-firebase-admin/auth/
 export const make = Effect.gen(function* () {
   const app = yield* App.App;
 
-  // `getAuth` memoizes the service on the app itself, so there is nothing to
-  // release here.
   const auth = Admin.getAuth(app);
 
   const call = <A>(
@@ -203,8 +201,6 @@ export const make = Effect.gen(function* () {
     f: (auth: Admin.Auth) => PromiseLike<A> | A,
   ): Effect.Effect<A, AuthError> =>
     Effect.tryPromise({
-      // `Promise.resolve` covers the calls that hand back a plain value, and
-      // keeps a synchronous throw on the `catch` path rather than the die one.
       try: () => Promise.resolve(f(auth)),
       catch: authError(message),
     }).pipe(Effect.withSpan(`Auth.${span}`));

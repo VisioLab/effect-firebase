@@ -287,6 +287,9 @@ importers:
       '@effect/tsgo':
         specifier: 'catalog:'
         version: 0.74.1
+      '@visiolab/lint-plugin':
+        specifier: workspace:^
+        version: link:tools/lint-plugin
       firebase-functions:
         specifier: 'catalog:'
         version: 7.4.0(firebase-admin@14.5.1(@firebase/app-compat@0.5.19)(@firebase/app@0.16.3)(supports-color@7.2.0))(supports-color@7.2.0)
@@ -512,6 +515,22 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@astrojs/compiler-rs@0.5.2)(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/ui@5.1.1)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
+
+  tools/lint-plugin:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.0
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@astrojs/compiler-rs@0.5.2)(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/ui@5.1.1)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.2.0)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)'
 
 packages:
 

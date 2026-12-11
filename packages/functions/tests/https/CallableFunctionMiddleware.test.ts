@@ -12,10 +12,6 @@ const parts = String.split(process.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:
 const host = pipe(parts, Array.initNonEmpty, Array.join(":"));
 const port = Array.lastNonEmpty(parts);
 
-/**
- * Calls the function `name` signed out, with a plain `httpsCallable`, and
- * answers the `FunctionsError` it fails with.
- */
 const failureOf = (name: string, data: unknown) =>
   Effect.gen(function* () {
     const functions = yield* Effect.acquireRelease(

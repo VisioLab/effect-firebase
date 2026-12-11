@@ -1,11 +1,3 @@
-/**
- * The API reference, read from the packages' own declarations.
- *
- * Each package's public modules are compiled to declaration files in memory.
- * A module's page is built from its declaration file: an export's JSDoc gives
- * its description and tags, and the export's declaration is its signature, so
- * the signature reads exactly as a consumer's editor shows it.
- */
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -13,10 +5,6 @@ import { format } from "vite-plus/fmt";
 import ts from "typescript";
 import { packageRoot, packageVersion, packages, publicModules } from "./packages.ts";
 
-/**
- * Rendered Markdown, with its code blocks kept apart so the page renders them
- * the way it renders every other code block.
- */
 export type Rich = ReadonlyArray<
   | { readonly kind: "html"; readonly html: string }
   | { readonly kind: "code"; readonly code: string; readonly lang: string }
@@ -25,21 +13,17 @@ export type Rich = ReadonlyArray<
 export interface Doc {
   readonly body: Rich;
   readonly since: string | undefined;
-  /** Whether `since` is newer than the package's last release. */
   readonly unreleased: boolean;
   readonly stability: string | undefined;
-  /** Tags rendered as sections of their own, such as `@see` and `@deprecated`. */
   readonly sections: ReadonlyArray<{ readonly title: string; readonly body: Rich }>;
   readonly examples: ReadonlyArray<Example>;
 }
 
-/** An `@example`: its code, under the title written after the tag, if any. */
 export interface Example {
   readonly title: string | undefined;
   readonly code: string;
 }
 
-/** A documented member of an interface or class, such as `Firestore.With`'s `getDoc`. */
 export interface Member {
   readonly name: string;
   readonly anchor: string;
@@ -64,7 +48,6 @@ export interface Category {
 }
 
 export interface Module {
-  /** The module's path as it is imported, `firestore/Collection`. */
   readonly path: string;
   readonly name: string;
   readonly doc: Doc | undefined;
@@ -86,9 +69,6 @@ export const packagePath = (pkg: { readonly dir: string }) =>
 export const modulePath = (pkg: { readonly dir: string }, module: { readonly path: string }) =>
   `${packagePath(pkg)}${module.path}/`;
 
-// Parsing -------------------------------------------------------------------
-
-/** A JSDoc comment split into its description and its block tags. */
 interface RawDoc {
   readonly description: string;
   readonly tags: ReadonlyArray<{ readonly tag: string; readonly text: string }>;
@@ -106,7 +86,6 @@ const parseJsDoc = (raw: string): RawDoc => {
   for (const line of lines) {
     if (line.trimStart().startsWith("```")) fenced = !fenced;
     const tag = fenced ? null : /^@(\w+)\s?(.*)$/.exec(line);
-    // Both groups always take part in a match, as empty strings at least.
     if (tag !== null) tags.push({ tag: tag[1] ?? "", lines: [tag[2] ?? ""] });
     else (tags.at(-1)?.lines ?? description).push(line);
   }
@@ -151,7 +130,6 @@ const declarationOf = (node: ts.Statement): { name: string; kind: string } | und
     : { name: name.text, kind };
 };
 
-/** The names an `export { … } from "…"` re-exports, as they are exported. */
 const reexported = (statement: ts.Statement): ReadonlyArray<ts.ExportSpecifier> =>
   ts.isExportDeclaration(statement) &&
   !statement.isTypeOnly &&
@@ -163,12 +141,6 @@ const reexported = (statement: ts.Statement): ReadonlyArray<ts.ExportSpecifier> 
 
 const printer = ts.createPrinter({ removeComments: true });
 
-/**
- * Prints a declaration the way a consumer reads it. A class that extends a
- * base the compiler declared beside it, such as the `FirestoreError_base` of a
- * `Schema.TaggedError`, is printed after that base, which is where its fields
- * are.
- */
 const printDeclaration = (statement: ts.Statement, file: ts.SourceFile): string => {
   const printed = printer
     .printNode(ts.EmitHint.Unspecified, statement, file)
@@ -210,7 +182,6 @@ interface RawModule {
   readonly declarations: ReadonlyArray<RawDeclaration>;
 }
 
-/** Where each export starts in the module's source, by name, in order. */
 const sourceLines = (file: string): Map<string, Array<number>> => {
   const source = ts.createSourceFile(
     file,
@@ -231,11 +202,6 @@ const sourceLines = (file: string): Map<string, Array<number>> => {
   return lines;
 };
 
-/**
- * The members of an interface or class that carry a JSDoc comment of their
- * own, each with the signature it is declared with. Overloads of a member are
- * one member with several signatures, documented by the first.
- */
 const membersOf = (statement: ts.Statement, text: string, file: ts.SourceFile) => {
   if (!ts.isInterfaceDeclaration(statement) && !ts.isClassDeclaration(statement)) return [];
   const members: Array<RawMember> = [];
@@ -258,13 +224,8 @@ const membersOf = (statement: ts.Statement, text: string, file: ts.SourceFile) =
   return members;
 };
 
-/** Reads a module's emitted declaration file, by the path of its source. */
 type DeclarationReader = (sourceFile: string) => string | undefined;
 
-/**
- * The declaration a re-export stands for, read from the module it comes from,
- * as the module that re-exports it names it.
- */
 const reexportTarget = (
   specifier: ts.ExportSpecifier,
   from: string,
@@ -299,9 +260,6 @@ const readModule = (
   const file = ts.createSourceFile("module.d.ts", declarationText, ts.ScriptTarget.Latest, true);
   const lines = sourceLines(sourceFile);
   const first = file.statements[0];
-  // The module's own comment opens the file. Above an import it can only be
-  // the module's; above a declaration, it is the module's only when the
-  // declaration has a comment of its own after it.
   const opening = first === undefined ? [] : jsDocRanges(declarationText, first);
   const moduleComment =
     first !== undefined && (ts.isImportDeclaration(first) || opening.length > 1)
@@ -311,8 +269,6 @@ const readModule = (
   const declarations: Array<RawDeclaration> = [];
   const occurrenceOf = (name: string) => declarations.filter((d) => d.name === name).length;
   for (const statement of file.statements) {
-    // A re-export is documented where it is re-exported, and declared where it
-    // comes from.
     for (const specifier of reexported(statement)) {
       const from = (statement as ts.ExportDeclaration).moduleSpecifier as ts.StringLiteral;
       const target = reexportTarget(specifier, from.text, sourceFile, readDeclarations);
@@ -330,7 +286,6 @@ const readModule = (
     if (declaration === undefined) continue;
     const signature = printDeclaration(statement, file);
     const previous = declarations.at(-1);
-    // Overloads are one declaration with several signatures.
     if (previous?.name === declaration.name && previous.kind === declaration.kind) {
       declarations[declarations.length - 1] = {
         ...previous,
@@ -355,7 +310,6 @@ const readModule = (
   };
 };
 
-/** Compiles the package's public modules to declaration files in memory. */
 const readPackage = (dir: string): ReadonlyArray<RawModule> => {
   const root = packageRoot(dir);
   const config = ts.getParsedCommandLineOfConfigFile(resolve(root, "tsconfig.json"), undefined, {
@@ -377,8 +331,6 @@ const readPackage = (dir: string): ReadonlyArray<RawModule> => {
     },
   );
   const emitted = new Map<string, string>();
-  // Type errors do not stop declaration emit, and the packages' own checks
-  // guard them.
   program.emit(undefined, (name, text) => emitted.set(name, text), undefined, true);
   return modules.map(({ path, sourceFile }) =>
     readModule(
@@ -390,16 +342,12 @@ const readPackage = (dir: string): ReadonlyArray<RawModule> => {
   );
 };
 
-// Rendering -----------------------------------------------------------------
-
 const markdown = await createMarkdownProcessor();
 
 const renderMarkdown = async (source: string): Promise<string> =>
   source.trim() === "" ? "" : (await markdown.render(source)).code;
 
 const renderRich = async (source: string): Promise<Rich> => {
-  // Splitting on a fence with a capture group alternates prose and code:
-  // prose, lang, code, prose, lang, code, ..., prose.
   const parts = source.split(/^```(\w*)\n([\s\S]*?)^```$/m);
   const blocks: Array<Rich[number]> = [];
   for (let index = 0; index < parts.length; index += 3) {
@@ -417,16 +365,11 @@ const renderRich = async (source: string): Promise<Rich> => {
   return blocks;
 };
 
-/** Wraps a signature to the width of the page's code blocks. */
 const formatSignature = async (signature: string): Promise<string> => {
   const { code, errors } = await format("signature.ts", signature, { printWidth: 80 });
   return errors.length === 0 ? code.trimEnd() : signature;
 };
 
-/**
- * Wraps a member's signature as {@link formatSignature} does a declaration's,
- * formatting it inside an interface, since a member alone does not parse.
- */
 const formatMemberSignature = async (signature: string): Promise<string> => {
   const { code, errors } = await format("signature.ts", `interface _ {\n${signature}\n}`, {
     printWidth: 82,
@@ -457,14 +400,9 @@ const metadataTags = new Set(["since", "stability", "category", "example"]);
 
 type LinkResolver = (target: string) => string | undefined;
 
-/**
- * Turns `{@link target}`, `{@link target | text}` and `{@link target text}`
- * into Markdown links, or into code where the target is not documented.
- */
 const resolveLinks = (source: string, resolveLink: LinkResolver) =>
   source.replace(
     /\{@link(?:code|plain)?\s+([^\s|}]+)\s*(?:\|\s*)?([^}]*)\}/g,
-    // Both groups always take part in a match, as empty strings at least.
     (_: string, target: string, text: string) => {
       const label = text.trim() === "" ? `\`${target}\`` : text.trim();
       const href = resolveLink(target);
@@ -472,7 +410,6 @@ const resolveLinks = (source: string, resolveLink: LinkResolver) =>
     },
   );
 
-/** Whether `version` comes after `release`, comparing `major.minor.patch`. */
 const isAfter = (version: string, release: string) => {
   const right = release.split(".").map(Number);
   for (const [i, part] of version.split(".").map(Number).entries()) {
@@ -506,7 +443,6 @@ const sourceUrl = (dir: string, path: string) =>
 
 const memberAnchor = (anchor: string, member: string) => `${anchor}.${member}`;
 
-/** Splits `a.b.c` into `a` and `b.c`. */
 const splitFirst = (name: string): [string, string | undefined] => {
   const dot = name.indexOf(".");
   return dot === -1 ? [name, undefined] : [name.slice(0, dot), name.slice(dot + 1)];
@@ -517,21 +453,15 @@ const slugify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-")
 const compareCategories = (left: string, right: string) =>
   Number(left === "Other") - Number(right === "Other") || left.localeCompare(right);
 
-/**
- * Reads the API reference of every package afresh. Every package at once,
- * since a `{@link}` may point into any of them.
- */
 export const readApiReference = async (): Promise<ReadonlyArray<PackageReference>> => {
   const raw = packages.map((pkg) => ({ pkg, modules: readPackage(pkg.dir) }));
 
-  // Anchors first, so a link can point at any module before it is rendered.
   const anchors = new Map<RawModule, Map<RawDeclaration, string>>();
   for (const { modules } of raw) {
     for (const module of modules) {
       const taken = new Set<string>();
       const moduleAnchors = new Map<RawDeclaration, string>();
       for (const declaration of module.declarations) {
-        // A type and a value may share a name; the second takes its kind.
         const anchor = taken.has(declaration.name)
           ? `${declaration.name}-${declaration.kind}`
           : declaration.name;
@@ -541,7 +471,6 @@ export const readApiReference = async (): Promise<ReadonlyArray<PackageReference
       anchors.set(module, moduleAnchors);
     }
   }
-  // `With.getDoc` names a member of `With`, which has an anchor of its own.
   const anchorOf = (module: RawModule, name: string) => {
     const [owner, member] = splitFirst(name);
     const found = [...(anchors.get(module) ?? [])].find(
@@ -577,9 +506,10 @@ export const readApiReference = async (): Promise<ReadonlyArray<PackageReference
     raw.map(async (current) => {
       const { pkg, modules } = current;
       const release = packageVersion(pkg.dir);
-      const readme = readFileSync(resolve(packageRoot(pkg.dir), "README.md"), "utf8")
-        // The page has the package's name as its title already.
-        .replace(/^# .*\n/, "");
+      const readme = readFileSync(resolve(packageRoot(pkg.dir), "README.md"), "utf8").replace(
+        /^# .*\n/,
+        "",
+      );
       return {
         dir: pkg.dir,
         name: pkg.name,

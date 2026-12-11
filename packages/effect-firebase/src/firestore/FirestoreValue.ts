@@ -24,7 +24,6 @@ import type * as Timestamp from "./Timestamp.ts";
 
 declare module "effect/Schema" {
   namespace Annotations {
-    // The augmentation has to repeat Effect's type parameters, `T` included.
     // oxlint-disable-next-line no-unused-vars
     interface Declaration<T, TypeParameters extends ReadonlyArray<Constraint> = readonly []> {
       /**
@@ -89,9 +88,6 @@ export type FirestoreValue =
  */
 export const isFirestoreValue: (u: unknown) => u is FirestoreValue =
   firestoreValue.isFirestoreValue;
-
-// The walk the SDK packages map Firestore Values with. Not API: they reach it
-// here because a package can only import another's public modules.
 
 /** @internal */
 export type FieldPath = firestoreValueWalk.FieldPath;

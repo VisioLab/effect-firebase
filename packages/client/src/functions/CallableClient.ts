@@ -76,19 +76,10 @@ export type Members<T extends Callable.Any | FunctionGroup.Any> = T extends Func
   ? FunctionGroup.Members<T, Callable.Any>
   : T;
 
-/** The ` [<status>]` the SDK appends to the message of an error built from an answer. */
 const statusSuffix = / \[(\d+)\]$/;
 
-/**
- * The messages of the SDK's errors for an answer it can't read: not a JSON
- * object, or one without `data` or `error`.
- */
 const malformedAnswer = /Response is (?:not valid JSON object|missing data field)\.$/;
 
-/**
- * The client function of `callable`, served as `deployment`. `errors` are the
- * schemas of every error it can be answered with, its middleware's included.
- */
 const method = (
   functions: Sdk.Functions,
   callable: Callable.Any,
@@ -121,23 +112,14 @@ const method = (
     );
   });
 
-  /**
-   * Turns what the SDK threw into the declared error it carries, or into a
-   * `CallableError`. The types of the declared errors are erased here, and
-   * {@link Method} restores them.
-   */
   const decodeFailure = (
     error: unknown,
   ): Effect.Effect<never, CallableError.CallableError | Types.unhandled> => {
     if (!(error instanceof Sdk.FunctionsError)) {
       return Effect.fail(fail(new CallableError.TransportError({ cause: error })));
     }
-    // The SDK appends the HTTP status to the message of an error built from
-    // an answer, and status 0 to a network failure. The errors it makes
-    // itself, such as its timeout or a cancellation, carry no status.
     const status = statusSuffix.exec(error.message)?.[1];
     if (status === undefined || status === "0") {
-      // An answer arrived, but not one the SDK could read.
       if (malformedAnswer.test(error.message)) {
         return Effect.fail(fail(new CallableError.DecodeError({ cause: error })));
       }
@@ -272,8 +254,6 @@ export const make = <T extends Callable.Any | FunctionGroup.Any>(
 ): Effect.Effect<Client<T>, never, ClientFunctions.ClientFunctions> =>
   Effect.map(Effect.service(ClientFunctions.ClientFunctions), ({ instance }) => {
     if (!FunctionGroup.isFunctionGroup(target)) {
-      // TypeScript cannot narrow the generic `T` by excluding `FunctionGroup.Any`,
-      // so the cast is needed; the rule checks against `T`'s constraint and misses that.
       // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
       const callable = target as Callable.Any;
       return {
@@ -287,7 +267,6 @@ export const make = <T extends Callable.Any | FunctionGroup.Any>(
     }
     const client: Record<string, ReturnType<typeof method>> = {};
     for (const [name, member] of Record_.toEntries(target.functions)) {
-      // Only Callables are called by a client.
       if (member.kind !== "Callable") continue;
       client[name] = method(
         instance,

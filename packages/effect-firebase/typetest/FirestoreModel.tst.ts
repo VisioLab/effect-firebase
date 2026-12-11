@@ -204,7 +204,6 @@ describe("an update reaching into a struct", () => {
     name: Schema.String,
     visits: FirestoreModel.Number(Schema.Int),
     address: Address,
-    // A plain struct is a value, written whole.
     tags: Schema.Struct({ primary: Schema.String }),
   }) {}
 
@@ -281,7 +280,6 @@ describe("a struct a document may go without", () => {
     nickname: FirestoreModel.Optional(Schema.String),
     verifiedAt: FirestoreModel.Timestamp(FirestoreSchema.Timestamp),
     geo: Geo,
-    // Every field optional, so only a replacement writes it empty.
     notes: FirestoreModel.Struct({ text: FirestoreModel.Optional(Schema.String) }),
   });
 
@@ -290,7 +288,6 @@ describe("a struct a document may go without", () => {
     address: FirestoreModel.Optional(Address),
   }) {}
 
-  /** An address the way `set` would write it. */
   const address = {
     city: "Berlin",
     verifiedAt: FieldValue.serverTimestamp,
@@ -488,7 +485,6 @@ describe("a struct holding a field no set writes", () => {
   class Doc extends FirestoreModel.Class<Doc>("Doc")({
     entry: FirestoreModel.Struct({
       name: Schema.String,
-      // Kept up by updates alone, so a replacement written as `set` would drop it.
       rank: FirestoreModel.FieldOnly(["read", "update"])(Schema.Finite),
     }),
   }) {}
@@ -521,7 +517,6 @@ describe("a field holding a Document Reference", () => {
   });
 });
 
-/** How a key is written, as a service a key schema takes. */
 interface Casing {
   readonly encode: (key: string) => string;
 }
@@ -562,8 +557,6 @@ describe("Record", () => {
           ),
         }),
       ),
-      // A struct holding a field written once, so the Record is never
-      // written whole, and no schema of it but its paths names the key.
       FirestoreModel.Struct({
         id: FirestoreModel.Immutable(Schema.String),
         name: Schema.String,
@@ -948,7 +941,6 @@ describe("a union field where no member may be replaced", () => {
     author: FirestoreModel.Immutable(Schema.String),
   });
 
-  // Nor is either patched: the members share no field an update writes.
   class Post extends FirestoreModel.Class<Post>("Post")({
     title: Schema.String,
     state: FirestoreModel.Union([Draft, Locked]),
@@ -1376,7 +1368,6 @@ describe("a document that is a union", () => {
       readonly title?: string;
       readonly updatedAt?: Timestamp.Timestamp | FieldValue.ServerTimestamp;
       readonly priority?: number;
-      // A union one member holds, by the rule a union field is written by.
       readonly state?:
         | { readonly uri?: string }
         | Patch.Replace<

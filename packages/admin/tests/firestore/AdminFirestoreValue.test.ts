@@ -4,11 +4,8 @@ import { DocumentPath, FieldValue, GeoPoint, Timestamp } from "@visiolab/effect-
 import * as Admin from "firebase-admin/firestore";
 import * as AdminFirestoreValue from "../../src/firestore/AdminFirestoreValue.ts";
 
-// Never reaches a server: building values and references is all it is for.
 const firestore = new Admin.Firestore({ projectId: "demo-firestore-value", databaseId: "other" });
 
-// The shapes the SDK values below come back in, so each is read typed. The SDK
-// hides the constructors of these two, so they are checked with `instanceof`.
 const FieldValueSchema = Schema.declare(
   (u): u is Admin.FieldValue => u instanceof Admin.FieldValue,
 );
@@ -51,7 +48,6 @@ describe("toAdmin", () => {
     expect(out["a.b"][1].at.isEqual(new Admin.GeoPoint(3, 4))).toBe(true);
     expect(out.ref).toBeInstanceOf(Admin.DocumentReference);
     expect(out.ref.path).toBe("posts/hello");
-    // Built against the database it was handed, so it points into that one.
     expect(out.ref.firestore.databaseId).toBe("other");
     expect(out.bytes).toEqual(new Uint8Array([1]));
     expect(out.views.isEqual(Admin.FieldValue.increment(2))).toBe(true);

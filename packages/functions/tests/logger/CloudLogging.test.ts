@@ -16,7 +16,6 @@ import * as CloudLogging from "../../src/logger/CloudLogging.ts";
 
 const project = "demo-effect-firebase";
 
-/** Runs `effect` with the Cloud Logging logger, and returns what it wrote to each console method. */
 const captured = <A, E>(effect: Effect.Effect<A, E>) =>
   Effect.gen(function* () {
     const value = yield* effect;
@@ -29,7 +28,6 @@ const captured = <A, E>(effect: Effect.Effect<A, E>) =>
     };
   }).pipe(Effect.provide(Layer.merge(CloudLogging.layer, TestConsole.layer)));
 
-/** Runs an Effect with the environment variables `vars` set, or unset when `undefined`. */
 const withEnv =
   (vars: Readonly<Record<string, string | undefined>>) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -152,7 +150,6 @@ describe("CloudLogging", () => {
         ),
       );
       expect(log).toHaveLength(6);
-      // Interleaved, so a trace read from shared state would show up here.
       expect(
         pipe(
           log,

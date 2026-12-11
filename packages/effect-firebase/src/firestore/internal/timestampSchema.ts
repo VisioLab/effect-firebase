@@ -1,17 +1,8 @@
-/**
- * Apart from the other Firestore schemas, so that deriving `toCodecFirestore`,
- * which writes instants as timestamps, need not import the schemas that
- * derive it in turn.
- */
 import { Schema, SchemaGetter } from "effect";
 import type * as FirestoreSchema from "../FirestoreSchema.ts";
 import type * as Timestamp_ from "../Timestamp.ts";
 import * as timestamp from "./timestamp.ts";
 
-/**
- * Writes a timestamp as JSON without losing the digits finer than a
- * millisecond, checked as `Timestamp.make` checks its fields.
- */
 const TimestampJson = Schema.Struct({
   seconds: Schema.Int.check(
     Schema.isBetween(timestamp.secondsRange, {

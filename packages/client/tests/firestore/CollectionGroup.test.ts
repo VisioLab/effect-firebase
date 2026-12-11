@@ -5,9 +5,6 @@ import * as App from "../../src/app/App.ts";
 import * as ClientFirestore from "../../src/firestore/ClientFirestore.ts";
 import { emulator, fresh } from "./emulator.ts";
 
-// The portable Collection Group tests live in the conformance suite; this file
-// keeps what only the client has, Snapshot Metadata.
-
 const projectId = "demo-client-collection-group";
 
 const layer = ClientFirestore.layer({ emulator }).pipe(

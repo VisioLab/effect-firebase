@@ -9,7 +9,6 @@ import {
 import type { Firestore } from "@visiolab/effect-firebase/firestore";
 import * as Admin from "firebase-admin/firestore";
 
-/** How the Admin SDK writes each kind of Firestore Value into `firestore`. */
 const writer = (firestore: Admin.Firestore): FirestoreValue.Writer => ({
   bytes: (bytes) => bytes,
   timestamp: (ts) => new Admin.Timestamp(ts.seconds, ts.nanoseconds),
@@ -28,17 +27,14 @@ export const toAdmin = (
   firestore: Admin.Firestore,
 ): unknown => FirestoreValue.toSdk(value, writer(firestore));
 
-/** The sentinels' names, as the Admin SDK keeps them. */
 interface AdminSentinel {
   readonly methodName?: string;
   readonly operand?: number;
   readonly elements?: ReadonlyArray<unknown>;
 }
 
-/** How the Admin SDK's own values read back as Firestore Values. */
 const reader: FirestoreValue.Reader = (u, { walk, fail }) => {
   if (u instanceof Uint8Array) {
-    // The Admin SDK reads bytes as a Node `Buffer`.
     return u.constructor === Uint8Array ? u : new Uint8Array(u.buffer, u.byteOffset, u.length);
   }
   if (u instanceof Admin.Timestamp) return Timestamp.makeUnsafe(u.seconds, u.nanoseconds);
@@ -63,8 +59,6 @@ const reader: FirestoreValue.Reader = (u, { walk, fail }) => {
           return FieldValue.arrayRemove(...Array.map(sentinel.elements, walk));
         break;
       case undefined:
-        // A sentinel without a method name; one added to the SDK since falls
-        // through the switch the same way.
         break;
     }
     return fail(`the sentinel ${sentinel.methodName ?? u.constructor.name}`);
@@ -78,12 +72,7 @@ export const fromAdmin = (
 ): Result.Result<FirestoreValue.FirestoreValue, Firestore.FirestoreError> =>
   FirestoreValue.fromSdk(value, reader);
 
-/**
- * What the Admin SDK read for the document at `path`, as Firestore Values, or
- * `undefined` for a document that is not there.
- *
- * @internal
- */
+/** @internal */
 export const readDocument = (
   path: string,
   data: Admin.DocumentData | undefined,

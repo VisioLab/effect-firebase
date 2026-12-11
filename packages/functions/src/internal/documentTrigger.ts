@@ -1,9 +1,4 @@
-/**
- * The Document Trigger kind's runtime: serves one Document Trigger as an
- * `onDocument*` export.
- *
- * @internal
- */
+/** @internal */
 import { Cause, Effect, Exit, type Layer, Option } from "effect";
 import { AdminFirestoreValue } from "@visiolab/effect-firebase-admin/firestore";
 import {
@@ -17,11 +12,6 @@ import * as Firestore from "firebase-functions/v2/firestore";
 import * as Member from "./member.ts";
 import * as Runtime from "./runtime.ts";
 
-/**
- * The typed reference of the document an event is about, from its path
- * relative to the database's `documents/`. A path outside the trigger's
- * collection can't come from its own path pattern, so it is a defect.
- */
 const refOf = (trigger: DocumentTrigger.Any, path: string) =>
   Option.match(DocumentReference.fromPath(trigger.collection, path), {
     onNone: () =>
@@ -33,11 +23,6 @@ const refOf = (trigger: DocumentTrigger.Any, path: string) =>
     onSome: Effect.succeed,
   });
 
-/**
- * An existing Document Snapshot at `ref` of the Admin SDK's snapshot, its
- * data read into Firestore Values as a read does. Data that isn't a Firestore
- * Value, such as a vector, is a defect.
- */
 const existingOf = (
   ref: DocumentReference.DocumentReference<Collection.Any>,
   snapshot: Firestore.DocumentSnapshot | undefined,
@@ -49,29 +34,17 @@ const existingOf = (
         (raw) => DocumentSnapshot.existing(ref, raw),
       );
 
-/**
- * The document of an event that hands over one, as an existing Document
- * Snapshot: the created one, or the deleted one as it was just before.
- */
 const snapshotOf = (
   ref: DocumentReference.DocumentReference<Collection.Any>,
   snapshot: Firestore.QueryDocumentSnapshot | undefined,
 ) => Effect.map(existingOf(ref, snapshot), (snapshot) => ({ snapshot }));
 
-/**
- * A Document Snapshot at `ref` of a side of a write: `Missing` for the side
- * that doesn't exist, as the Admin SDK marks it with `exists`.
- */
 const sideOf = (
   ref: DocumentReference.DocumentReference<Collection.Any>,
   snapshot: Firestore.DocumentSnapshot,
 ): Effect.Effect<DocumentSnapshot.DocumentSnapshot<Collection.Any>> =>
   snapshot.exists ? existingOf(ref, snapshot) : Effect.succeed(DocumentSnapshot.missing(ref));
 
-/**
- * Both sides of a change, each read with `side`: both existing for an update,
- * and either one missing for a write. An event without its change is a defect.
- */
 const changeOf =
   <S, A>(
     side: (
@@ -87,12 +60,6 @@ const changeOf =
       ? Effect.die(new Error(`The event of "${ref.path}" carries no change`))
       : Effect.all({ before: side(ref, change.before), after: side(ref, change.after) });
 
-/**
- * The conversion of what an `onDocument*` provider hands over into the core
- * event of a trigger: `read` reads the event's data at the document's typed
- * reference, and `make` builds the core event from that and the CloudEvent's
- * `id` and `time`.
- */
 const conversion =
   <Data, Fields>(
     read: (
@@ -113,36 +80,18 @@ const deletedEvent = conversion(snapshotOf, DocumentTrigger.deletedEvent);
 const updatedEvent = conversion(changeOf(existingOf), DocumentTrigger.updatedEvent);
 const writtenEvent = conversion(changeOf(sideOf), DocumentTrigger.writtenEvent);
 
-/**
- * Logs the Cause of a failed event or Layer build in the event's span.
- */
 const logFailure = (message: string) => (cause: Cause.Cause<unknown>) =>
   Effect.logError(message, cause);
 
-/** What `DocumentTrigger.serve` of one trigger serves each event with. */
 type Serve = (event: unknown) => Effect.Effect<void, unknown>;
 
-/**
- * What an `onDocument*` provider returns, by the change it runs on.
- *
- * @internal
- */
+/** @internal */
 export type Export =
   | ReturnType<typeof Firestore.onDocumentCreated>
   | ReturnType<typeof Firestore.onDocumentUpdated>
   | ReturnType<typeof Firestore.onDocumentWritten>;
 
-/**
- * The export of `trigger` in `group`, or in no group: the `onDocument*`
- * export of its change (`onDocumentCreated`, `onDocumentDeleted`,
- * `onDocumentUpdated` or `onDocumentWritten`) on the `(default)` database, at
- * the path pattern of the trigger's collection, that converts each event and
- * runs it through `DocumentTrigger.serve`. It builds `live` on its own first
- * event. A failed event, or a failed build, is logged and thrown, so Firebase
- * delivers it again when `retry` is set.
- *
- * @internal
- */
+/** @internal */
 export const deploy = <R, E>(
   group: FunctionGroup.Any | undefined,
   trigger: DocumentTrigger.Any,
@@ -156,7 +105,6 @@ export const deploy = <R, E>(
     attributes: { "faas.name": deployment.name, "faas.trigger": "datasource" },
     onBuildFailure: logFailure("The Layer of a Document Trigger failed to build"),
   });
-  /** The raw handler that converts each event with `convert` and serves it. */
   const handler =
     <Data>(
       convert: (
@@ -170,14 +118,11 @@ export const deploy = <R, E>(
           Effect.flatMap((handle) =>
             Effect.flatMap(convert(trigger, event), (input) => handle(input)),
           ),
-          // Logged with the services of `live`, so a logger it provides is used.
           Effect.onError(logFailure("A Document Trigger failed")),
         ),
       );
       if (Exit.isFailure(exit)) throw Cause.squash(exit.cause);
     };
-  // After `options`, so a caller that passes event filters past the public
-  // types can't move the trigger to another path, database or namespace.
   const providerOptions = {
     ...options,
     document: deployment.document,
