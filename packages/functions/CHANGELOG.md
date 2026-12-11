@@ -1,5 +1,18 @@
 # @visiolab/effect-firebase-functions
 
+## 0.4.0
+
+### Minor Changes
+
+- [#256](https://github.com/VisioLab/effect-firebase/pull/256) [`5a0f108`](https://github.com/VisioLab/effect-firebase/commit/5a0f108f492bc8263f9b74a4b25792491e71a292) Thanks [@Kaeldehta](https://github.com/Kaeldehta)! - Supports every firebase-functions 7 release: the peer range widens from `^7.4.0` to `^7`, and the firebase-admin range from `^14.5.0` to `^13.5.0 || ^14`. firebase-admin 14 needs firebase-functions 7.3 or later, as firebase-functions declares itself.
+
+### Patch Changes
+
+- [#315](https://github.com/VisioLab/effect-firebase/pull/315) [`478a91d`](https://github.com/VisioLab/effect-firebase/commit/478a91d858f54437d7f265d9b4af0986817dbe05) Thanks [@Kaeldehta](https://github.com/Kaeldehta)! - Every package ships source maps and declaration maps that point at its published `src`, so stack traces, the debugger and "Go to definition" land in the TypeScript source. `@visiolab/effect-firebase` shipped no maps before. The maps no longer embed a copy of the source.
+- Updated dependencies [[`5a0f108`](https://github.com/VisioLab/effect-firebase/commit/5a0f108f492bc8263f9b74a4b25792491e71a292), [`b94fdbd`](https://github.com/VisioLab/effect-firebase/commit/b94fdbd2f39af4f0a247b7d0559b51d9e01b2a01), [`c1a602b`](https://github.com/VisioLab/effect-firebase/commit/c1a602b5d082bf501de6cb6f1da21431d9c69a89), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`b076f38`](https://github.com/VisioLab/effect-firebase/commit/b076f385654c2c1483c0321b80aa02fae4e7390d), [`9976401`](https://github.com/VisioLab/effect-firebase/commit/9976401381140fb3cd0bcdd5f5eca619d59cbfa4), [`3452fb6`](https://github.com/VisioLab/effect-firebase/commit/3452fb6ca5c9310fbc75516d5d49c62c35ec8fdd), [`f35c797`](https://github.com/VisioLab/effect-firebase/commit/f35c797ba4e19b97f95b2ec790140d940f65bc9f), [`3730183`](https://github.com/VisioLab/effect-firebase/commit/37301839c960f11236afd235a3508876ca733a89), [`f0e1c18`](https://github.com/VisioLab/effect-firebase/commit/f0e1c187a53302addcda9c38ea90fc04fa7ecef5), [`478a91d`](https://github.com/VisioLab/effect-firebase/commit/478a91d858f54437d7f265d9b4af0986817dbe05)]:
+  - @visiolab/effect-firebase-admin@0.4.0
+  - @visiolab/effect-firebase@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes
