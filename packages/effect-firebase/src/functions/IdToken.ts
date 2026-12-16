@@ -18,6 +18,8 @@
  * @since 0.4.0
  */
 import { Context, Effect, Layer, type Option } from "effect";
+// oxlint-disable-next-line no-unused-vars
+import type * as IdTokenVerifier from "./IdTokenVerifier.ts";
 import * as internal from "./internal/idToken.ts";
 
 /**

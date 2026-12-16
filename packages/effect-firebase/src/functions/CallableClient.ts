@@ -33,6 +33,10 @@
 import type { Layer } from "effect";
 import type { HttpClient } from "effect/http";
 import type { RpcClient } from "effect/rpc";
+// oxlint-disable-next-line no-unused-vars
+import type * as CallableError from "./CallableError.ts";
+// oxlint-disable-next-line no-unused-vars
+import type * as CallableServer from "./CallableServer.ts";
 import * as internal from "./internal/callableClient.ts";
 
 /**
@@ -53,8 +57,11 @@ import * as internal from "./internal/callableClient.ts";
  * `{ error }` answer fails the call with the declared error its `details`
  * decode to, by `_tag` and whatever its code; an answer whose `details` decode
  * to no declared error, or that has none, is a defect: a
- * `CallableError.ResponseError` carrying the code, message and details. A
- * failed request is an `RpcClientError`.
+ * {@link CallableError.ResponseError} carrying the code, message and details.
+ * An answer that is neither, such as the HTML `404` page of a wrong URL, is a
+ * defect too: a `ResponseError` whose code is Firebase's code for the HTTP
+ * status (`internal` for a `2xx`). A request that gets no answer, such as one
+ * that fails on the network, is an `RpcClientError`.
  *
  * @example Calling a Callable in a region
  * ```ts
@@ -70,6 +77,7 @@ import * as internal from "./internal/callableClient.ts";
  *
  * @see {@link layerEmulator} for calling the emulator or a local server
  * @see {@link CallableServer.toHttpEffect} for serving a Callable
+ * @see `CallableClient.make` in `@visiolab/effect-firebase-client/functions` for calling Callables of the `firebase-functions` stack through the Firebase SDK
  *
  * @stability unstable
  * @category layers

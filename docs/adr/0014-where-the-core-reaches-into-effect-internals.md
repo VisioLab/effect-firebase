@@ -11,6 +11,8 @@ The core package relies on parts of Effect that are not public API, because ther
 - `Variants.Class` defines each variant as a non-configurable property, so the patch `update` is defined on a subclass, shadowing it, rather than written over it. A class built this way is extended by the caller anyway, which is what its `Self` parameter is for.
 - A `FirestoreModel.Union` is rebuilt rather than taken from Effect's own union: Effect builds the same, reading each member as its default variant so a class stays a class, but only Effect can extract that, and its union fixes the variants for good.
 
+**`internal/callableClient.ts`** tells the schema of an Rpc's answer from the other schemas `RpcClient` asks its protocol to encode by the `representation` annotation Effect's `Schema.Exit` carries, `{ id: "effect/schema/Exit" }`, since `RpcClient.Protocol`'s `codecFor` is handed only the schema. The annotation is undocumented; `CallableRoundTrip.test.ts` fails if `Rpc.exitSchema` stops carrying it.
+
 ## Consequences
 
-The two uses in `firestoreModel.ts` could move into `schemaAST.ts`, so that it really is the one place; until they do, an Effect upgrade has to check both modules.
+The two uses in `firestoreModel.ts` could move into `schemaAST.ts`, so that it really is the one place; until they do, an Effect upgrade has to check both modules, and `callableClient.ts` besides.

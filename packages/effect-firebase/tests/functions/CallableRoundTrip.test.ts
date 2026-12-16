@@ -1,13 +1,25 @@
 import { createServer } from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, expect, it } from "@effect/vitest";
-import { Array, Cause, Effect, Exit, Layer, Option, Record, Schema, Tracer } from "effect";
+import {
+  Array,
+  Cause,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Record,
+  Schema,
+  SchemaAST,
+  Tracer,
+} from "effect";
 import {
   FetchHttpClient,
   HttpClient,
   HttpClientRequest,
   HttpClientResponse,
   HttpServer,
+  HttpServerResponse,
 } from "effect/http";
 import { Rpc, RpcClient, RpcClientError, RpcGroup, RpcMiddleware } from "effect/rpc";
 import * as CallableClient from "../../src/functions/CallableClient.ts";
@@ -29,6 +41,15 @@ class UserLocked extends Schema.TaggedError<UserLocked, { readonly brand: unique
   },
 ) {}
 
+class Suspended extends Schema.TaggedError<Suspended, { readonly brand: unique symbol }>()(
+  "Suspended",
+  { until: Schema.String },
+) {}
+
+class Banned extends Schema.TaggedError<Banned, { readonly brand: unique symbol }>()("Banned", {
+  reason: Schema.String,
+}) {}
+
 class Gate extends RpcMiddleware.Service<Gate>()("Gate", {
   error: CallableError.Unauthenticated,
 }) {}
@@ -40,6 +61,10 @@ const Users = RpcGroup.make(
   Rpc.make("lock", { payload: { id: Schema.String }, error: UserLocked }),
   Rpc.make("delete", { payload: { id: Schema.String }, error: CallableError.PermissionDenied }),
   Rpc.make("audit", { payload: { id: Schema.String } }).middleware(Gate),
+  Rpc.make("login", {
+    payload: { id: Schema.String },
+    error: Schema.Union([Suspended, Banned]).annotate({ callableErrorCode: "permission-denied" }),
+  }),
 ).prefix("users-");
 
 const UsersWithNumericIds = RpcGroup.make(
@@ -60,6 +85,7 @@ const UsersLive = Users.toLayer({
   "users-delete": ({ id }) =>
     Effect.fail(new CallableError.PermissionDenied({ message: `May not delete ${id}` })),
   "users-audit": () => Effect.void,
+  "users-login": () => Effect.fail(new Banned({ reason: "spam" })),
 });
 
 const GateLive = Layer.succeed(Gate)(() =>
@@ -73,6 +99,13 @@ const serve = (tag: Rpc.Tag<RpcGroup.Rpcs<typeof Users>>) =>
     const { address } = yield* HttpServer.HttpServer;
     return "port" in address ? address.port : 0;
   }).pipe(Effect.provide([UsersLive, GateLive]));
+
+const serveForeign = (response: HttpServerResponse.HttpServerResponse) =>
+  Effect.gen(function* () {
+    yield* HttpServer.serveEffect()(Effect.succeed(response));
+    const { address } = yield* HttpServer.HttpServer;
+    return "port" in address ? address.port : 0;
+  });
 
 const clientLayer = (port: number) =>
   CallableClient.layerEmulator({
@@ -276,6 +309,49 @@ describe("Callables over Effect RPC", () => {
     }).pipe(Effect.provide(ServerLive)),
   );
 
+  it.live(
+    "answers an error of a union annotated with callableErrorCode with the union's code",
+    () =>
+      Effect.gen(function* () {
+        const port = yield* serve("users-login");
+        expect(yield* post(port, "/", { data: { id: "ada" } })).toEqual({
+          status: 403,
+          body: {
+            error: {
+              status: "PERMISSION_DENIED",
+              message: "Banned",
+              details: { _tag: "Banned", reason: "spam" },
+            },
+          },
+        });
+      }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live(
+    "fails a call answered with a page that isn't JSON, as at a wrong URL, with a defect",
+    () =>
+      Effect.gen(function* () {
+        const port = yield* serveForeign(HttpServerResponse.text("Not Found", { status: 404 }));
+        const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+        const exit = yield* Effect.exit(users["users-get"]({ id: "ada" }));
+        assert(Exit.isFailure(exit));
+        expect(Cause.squash(exit.cause)).toMatchObject({
+          _tag: "ResponseError",
+          code: "not-found",
+        });
+      }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call answered with JSON holding neither result nor error with a defect", () =>
+    Effect.gen(function* () {
+      const port = yield* serveForeign(HttpServerResponse.jsonUnsafe({ data: "hello" }));
+      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+      const exit = yield* Effect.exit(users["users-get"]({ id: "ada" }));
+      assert(Exit.isFailure(exit));
+      expect(Cause.squash(exit.cause)).toMatchObject({ _tag: "ResponseError", code: "internal" });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
   it.live("fails a call no answer arrives for with an RpcClientError", () =>
     Effect.gen(function* () {
       const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(1)));
@@ -328,6 +404,15 @@ describe("Callables over Effect RPC", () => {
       });
     }).pipe(Effect.provide(ServerLive)),
   );
+});
+
+describe("Effect's Exit schema", () => {
+  it("carries the effect/schema/Exit representation the Callable Client finds an Rpc's answer by", () => {
+    const exit = Rpc.exitSchema(Rpc.make("get", { success: Schema.String }));
+    expect(SchemaAST.resolve(exit.ast)?.representation).toMatchObject({
+      id: "effect/schema/Exit",
+    });
+  });
 });
 
 describe("CallableClient.layer", () => {

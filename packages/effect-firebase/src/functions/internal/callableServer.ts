@@ -3,13 +3,9 @@ import { Array, Effect, Option, Schema, Scope } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import type * as CallableError from "../CallableError.ts";
+import type { Options } from "../CallableServer.ts";
 import * as Cors from "./callableCors.ts";
 import * as Protocol from "./callableProtocol.ts";
-
-/** @internal */
-export interface Options {
-  readonly cors?: Cors.CorsOrigin | undefined;
-}
 
 type Served<Rpcs extends Rpc.Any, Tag extends Rpcs["_tag"]> = Extract<Rpcs, { readonly _tag: Tag }>;
 
@@ -51,8 +47,8 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
       );
   };
   const decodePayload = decoder(rpc.payloadSchema);
-  const declaredErrors = Array.map(Protocol.errorMembers(rpc), (ast) => ({
-    code: Protocol.errorCode(ast),
+  const declaredErrors = Array.map(Protocol.errorMembers(rpc), ({ ast, code }) => ({
+    code,
     decode: decoder(Schema.make(ast)),
   }));
   const codeOf = (details: unknown) =>
@@ -80,8 +76,8 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
   };
   const reject = (clientId: number) =>
     respond(clientId, 400, Protocol.errorBody("invalid-argument", "The Payload didn't decode"));
-  const badRequest = (clientId: number) =>
-    respond(clientId, 400, Protocol.errorBody("invalid-argument", "Bad Request"));
+  const badRequestBody = Protocol.errorBody("invalid-argument", "Bad Request");
+  const badRequest = (clientId: number) => respond(clientId, 400, badRequestBody);
   const internal = (clientId: number) =>
     respond(clientId, 500, Protocol.errorBody("internal", "INTERNAL"));
   const fail = (clientId: number, details: unknown) =>
@@ -144,16 +140,17 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
     disableFatalDefects: true,
   }).pipe(Effect.provideService(RpcServer.Protocol, callableProtocol), Effect.forkScoped);
 
-  const badRequestResponse = HttpServerResponse.text(
-    JSON.stringify(Protocol.errorBody("invalid-argument", "Bad Request")),
-    { status: 400, contentType: Protocol.contentType },
-  );
   const envelopeChecked = Effect.flatMap(
     Effect.service(HttpServerRequest.HttpServerRequest),
     (request) =>
       request.method === "POST" && Protocol.isJsonContentType(request.headers["content-type"])
         ? httpEffect
-        : Effect.succeed(badRequestResponse),
+        : Effect.succeed(
+            HttpServerResponse.text(JSON.stringify(badRequestBody), {
+              status: 400,
+              contentType: Protocol.contentType,
+            }),
+          ),
   );
 
   // @effect-diagnostics-next-line returnEffectInGen:off

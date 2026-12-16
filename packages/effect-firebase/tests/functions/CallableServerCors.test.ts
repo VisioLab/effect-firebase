@@ -87,16 +87,30 @@ describe("CallableServer.toHttpEffect's cors option", () => {
     }),
   );
 
-  it.effect("turns CORS off with false, an empty string or an empty array", () =>
+  it.effect("answers a preflight but allows no origin with an empty array", () =>
     Effect.gen(function* () {
-      const answers = yield* Effect.forEach([false, "", []] as const, (cors) =>
+      expect(
+        yield* Effect.all([
+          call({ cors: [] }, "https://app.example.com"),
+          call({ cors: [] }, "https://app.example.com", "OPTIONS"),
+        ]),
+      ).toEqual([
+        { status: 200, allowOrigin: null, vary: "Origin" },
+        { status: 204, allowOrigin: null, vary: "Origin, Access-Control-Request-Headers" },
+      ]);
+    }),
+  );
+
+  it.effect("turns CORS off with false or an empty string", () =>
+    Effect.gen(function* () {
+      const answers = yield* Effect.forEach([false, ""] as const, (cors) =>
         Effect.all([
           call({ cors }, "https://app.example.com"),
           call({ cors }, "https://app.example.com", "OPTIONS"),
         ]),
       );
       expect(answers).toEqual(
-        Array.from({ length: 3 }, () => [
+        Array.from({ length: 2 }, () => [
           { status: 200, allowOrigin: null, vary: null },
           { status: 400, allowOrigin: null, vary: null },
         ]),

@@ -53,6 +53,7 @@ Where the server deliberately differs from `onCall`:
 - A preflight without `Access-Control-Request-Headers` gets an empty `Access-Control-Allow-Headers`, which Effect's `HttpMiddleware.cors` always sets, where the `cors` package sets none. Browsers send that header on every preflight of a callable, as its content type is JSON, so the suite's preflight carries it.
 - A body that isn't JSON is answered with the JSON `Bad Request` error, where the Functions Framework answers its own `400` before `onCall` runs.
 - An interrupted handler is answered `internal`, where the `firebase-functions` stack answers `unavailable`; `onCall` itself has no interrupts.
+- A call `Authenticated` refuses is answered `unauthenticated` with `details` holding the encoded `CallableError.Unauthenticated` (`{ _tag, message }`), where `onCall` sends none: every declared error travels as `details` so the Effect client can decode it by `_tag`, and native SDKs ignore what they don't read. The suite has no case for an invalid `Authorization` header, since the Functions emulator skips verifying ID tokens' signatures and so accepts tokens the server refuses; `CallableAuthenticated.test.ts` in the core covers it in process.
 
 ## Tests that hold on every backend
 
