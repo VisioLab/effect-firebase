@@ -1,4 +1,3 @@
-// @effect-diagnostics missingEffectContext:off
 import { Authenticated, CallableClient, IdToken } from "@visiolab/effect-firebase/functions";
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -17,7 +16,7 @@ describe("Authenticated", () => {
   test("RpcClient.make doesn't compile without Authenticated.layerClient", () => {
     const client = RpcClient.make(Users).pipe(Effect.provide(ProtocolLive), Effect.scoped);
     // @ts-expect-error ForClient
-    void Effect.runPromise(client);
+    void Effect.runPromise(client); // oxlint-disable-line effecttsgo/missing-effect-context
   });
 
   test("RpcClient.make compiles with Authenticated.layerClient", () => {
