@@ -15,7 +15,7 @@
  * @stability unstable
  * @since 0.4.0
  */
-import { Context, Data, Effect, Layer } from "effect";
+import { Context, Data, Effect, Layer, Redacted } from "effect";
 import { SecureRandom, Signature } from "effect/crypto";
 import type { HttpClient } from "effect/http";
 import { Jwks } from "effect/jose";
@@ -56,8 +56,9 @@ export class InvalidIdToken extends Data.TaggedError("InvalidIdToken")<{
  *
  * **Details**
  *
- * `verify` succeeds with the Caller (`uid` from `sub`, the claims as `token`,
- * the token as `rawToken`) or fails with {@link InvalidIdToken}.
+ * `verify` takes the token as a `Redacted<string>`, so it isn't shown in clear
+ * if logged. It succeeds with the Caller (`uid` from `sub`, the claims as
+ * `token`, the token as `rawToken`) or fails with {@link InvalidIdToken}.
  *
  * @see {@link layer} for Firebase Auth's signed tokens
  * @see {@link layerEmulator} for the Auth emulator's unsigned tokens
@@ -69,7 +70,9 @@ export class InvalidIdToken extends Data.TaggedError("InvalidIdToken")<{
 export class IdTokenVerifier extends Context.Service<
   IdTokenVerifier,
   {
-    readonly verify: (token: string) => Effect.Effect<Caller.Caller, InvalidIdToken>;
+    readonly verify: (
+      token: Redacted.Redacted<string>,
+    ) => Effect.Effect<Caller.Caller, InvalidIdToken>;
   }
 >()("@visiolab/effect-firebase/functions/IdTokenVerifier") {}
 
@@ -113,7 +116,7 @@ export const layerEmulator = (options: {
   Layer.succeed(IdTokenVerifier)({
     verify: (token) =>
       Effect.mapError(
-        internal.verifyUnsigned(options.projectId, token),
+        internal.verifyUnsigned(options.projectId, Redacted.value(token)),
         (cause) => new InvalidIdToken({ message: cause.message, cause }),
       ),
   });
@@ -167,8 +170,8 @@ export const layer = (options: {
 }): Layer.Layer<IdTokenVerifier, never, HttpClient.HttpClient> =>
   Layer.effect(IdTokenVerifier)(
     Effect.map(Effect.context<Jwks.Jwks | Signature.Signature>(), (context) => ({
-      verify: (token: string) =>
-        internal.verifySigned(options.projectId, token).pipe(
+      verify: (token: Redacted.Redacted<string>) =>
+        internal.verifySigned(options.projectId, Redacted.value(token)).pipe(
           Effect.provideContext(context),
           Effect.mapError((cause) => new InvalidIdToken({ message: cause.message, cause })),
         ),

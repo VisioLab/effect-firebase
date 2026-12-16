@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Schema, String } from "effect";
+import { Effect, Redacted, Schema, String } from "effect";
 import { Base64Url } from "effect/encoding";
 import * as IdTokenVerifier from "../../src/functions/IdTokenVerifier.ts";
 
@@ -20,9 +20,9 @@ const token = (
 ) => `${Base64Url.encode(JSON.stringify(header))}.${Base64Url.encode(JSON.stringify(claims))}.`;
 
 const verify = (raw: string) =>
-  Effect.flatMap(Effect.service(IdTokenVerifier.IdTokenVerifier), ({ verify }) => verify(raw)).pipe(
-    Effect.provide(IdTokenVerifier.layerEmulator({ projectId })),
-  );
+  Effect.flatMap(Effect.service(IdTokenVerifier.IdTokenVerifier), ({ verify }) =>
+    verify(Redacted.make(raw)),
+  ).pipe(Effect.provide(IdTokenVerifier.layerEmulator({ projectId })));
 
 const rejection = (raw: string) => Effect.map(Effect.flip(verify(raw)), ({ message }) => message);
 
