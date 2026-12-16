@@ -372,6 +372,18 @@ describe("Callables over Effect RPC", () => {
     }),
   );
 
+  it.live("fails a call whose Payload isn't JSON with an RpcClientError, without sending it", () =>
+    Effect.gen(function* () {
+      const Echo = RpcGroup.make(Rpc.make("echo", { payload: Schema.Any }));
+      const circular: Record<string, unknown> = {};
+      circular["self"] = circular;
+      const echo = yield* RpcClient.make(Echo).pipe(Effect.provide(clientLayer(1)));
+      const error = yield* Effect.flip(echo.echo(circular));
+      assert(error instanceof RpcClientError.RpcClientError);
+      expect(error.reason._tag).toBe("RpcClientDefect");
+    }),
+  );
+
   it.live("answers at the root and at any other path", () =>
     Effect.gen(function* () {
       const port = yield* serve("users-get");

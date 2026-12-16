@@ -42,6 +42,14 @@ const transportError = (error: HttpClientError.HttpClientError) =>
     reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(error),
   });
 
+const encodeError = (error: HttpBody.HttpBodyError) =>
+  new RpcClientError.RpcClientError({
+    reason: new RpcClientError.RpcClientDefect({
+      message: "The Payload couldn't be sent as JSON",
+      cause: error,
+    }),
+  });
+
 /** @internal */
 export const layer = (
   baseUrl: string,
@@ -53,15 +61,18 @@ export const layer = (
         Effect.succeed({
           send: (clientId, request) => {
             if (request._tag !== "Request") return Effect.void;
-            const post = HttpClientRequest.post(`${baseUrl}/${request.tag}`).pipe(
+            return HttpClientRequest.post(`${baseUrl}/${request.tag}`).pipe(
               HttpClientRequest.setHeaders(request.headers),
-              HttpClientRequest.setBody(HttpBody.jsonUnsafe({ data: request.payload })),
-            );
-            return client.execute(post).pipe(
-              Effect.flatMap((response) =>
-                Effect.map(response.text, (text) => exitOfAnswer(response.status, text)),
+              HttpClientRequest.bodyJson({ data: request.payload }),
+              Effect.mapError(encodeError),
+              Effect.flatMap((post) =>
+                client.execute(post).pipe(
+                  Effect.flatMap((response) =>
+                    Effect.map(response.text, (text) => exitOfAnswer(response.status, text)),
+                  ),
+                  Effect.mapError(transportError),
+                ),
               ),
-              Effect.mapError(transportError),
               Effect.flatMap((exit) =>
                 writeResponse(clientId, { _tag: "Exit", requestId: request.id, exit }),
               ),
