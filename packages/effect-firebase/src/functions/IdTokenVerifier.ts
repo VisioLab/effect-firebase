@@ -32,7 +32,8 @@ import * as internal from "./internal/idToken.ts";
  *
  * `message` says why, for the server's logs. `Authenticated.layer` logs it and
  * answers the call with `CallableError.Unauthenticated`, which never carries
- * it to the client.
+ * it to the client. `cause` holds the `Schema.SchemaError` or `JoseError` the
+ * token failed with, if it got as far as being decoded or verified.
  *
  * @stability unstable
  * @category errors
@@ -40,6 +41,7 @@ import * as internal from "./internal/idToken.ts";
  */
 export class InvalidIdToken extends Data.TaggedError("InvalidIdToken")<{
   readonly message: string;
+  readonly cause?: unknown;
 }> {}
 
 /**
@@ -112,7 +114,7 @@ export const layerEmulator = (options: {
     verify: (token) =>
       Effect.mapError(
         internal.verifyUnsigned(options.projectId, token),
-        (message) => new InvalidIdToken({ message }),
+        (cause) => new InvalidIdToken({ message: cause.message, cause }),
       ),
   });
 
@@ -168,7 +170,7 @@ export const layer = (options: {
       verify: (token: string) =>
         internal.verifySigned(options.projectId, token).pipe(
           Effect.provideContext(context),
-          Effect.mapError((message) => new InvalidIdToken({ message })),
+          Effect.mapError((cause) => new InvalidIdToken({ message: cause.message, cause })),
         ),
     })),
   ).pipe(

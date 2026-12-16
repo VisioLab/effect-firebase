@@ -1,45 +1,41 @@
 /** @internal */
-import { Clock, Effect, Option, Predicate, Result, Schema, String as String_ } from "effect";
+import { Clock, Effect, Schema, String as String_ } from "effect";
 import type { Signature } from "effect/crypto";
 import { Base64Url } from "effect/encoding";
 import { type Jwks, Jwt } from "effect/jose";
 import type * as Caller from "../Caller.ts";
 
-const reject = (reason: string) => Effect.fail(reason);
-
 const issuerOf = (projectId: string) => `https://securetoken.google.com/${projectId}`;
 
-const Claims = Schema.Record(Schema.String, Schema.Unknown);
+const PastOrNow = (now: number) => Schema.Finite.check(Schema.isLessThanOrEqualTo(now));
 
-const decodeJsonObject = Schema.decodeUnknownOption(Schema.fromJsonString(Claims));
+const signedInFields = (now: number) => ({
+  sub: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+  iat: PastOrNow(now),
+  auth_time: PastOrNow(now),
+});
 
-const decodeSegment = (segment: string) =>
-  Result.match(Base64Url.decodeString(segment), {
-    onFailure: () => Option.none(),
-    onSuccess: decodeJsonObject,
-  });
+const issuedFields = (projectId: string, now: number) => ({
+  ...signedInFields(now),
+  aud: Schema.Literal(projectId),
+  iss: Schema.Literal(issuerOf(projectId)),
+  exp: Schema.Finite.check(Schema.isGreaterThan(now)),
+});
 
-const isPastOrNow = (value: unknown, now: number) => Predicate.isNumber(value) && value <= now;
+const withOtherKeys = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
+  Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)]);
 
-/** @internal */
-export const checkClaims = (
-  projectId: string,
-  claims: Readonly<Record<string, unknown>>,
-  now: number,
-): Effect.Effect<string, string> => {
-  const { sub } = claims;
-  if (claims["aud"] !== projectId) return reject(`The ID token's aud isn't ${projectId}`);
-  if (claims["iss"] !== issuerOf(projectId))
-    return reject(`The ID token's iss isn't ${issuerOf(projectId)}`);
-  if (!Predicate.isString(sub) || sub.length === 0) return reject("The ID token has no sub");
-  if (sub.length > 128) return reject("The ID token's sub is longer than 128 characters");
-  if (!Predicate.isNumber(claims["exp"]) || claims["exp"] <= now)
-    return reject("The ID token has expired");
-  if (!isPastOrNow(claims["iat"], now)) return reject("The ID token's iat isn't in the past");
-  if (!isPastOrNow(claims["auth_time"], now))
-    return reject("The ID token's auth_time isn't in the past");
-  return Effect.succeed(sub);
-};
+const Segment = <S extends Schema.Top>(schema: S) =>
+  Schema.StringFromBase64Url.pipe(Schema.decodeTo(Schema.fromJsonString(schema)));
+
+const UnsignedHeader = Schema.Struct({ alg: Schema.Literal("none") });
+
+const UnsignedToken = (projectId: string, now: number) =>
+  Schema.Tuple([
+    Segment(UnsignedHeader),
+    Segment(withOtherKeys(issuedFields(projectId, now))),
+    Schema.String,
+  ]);
 
 /** @internal */
 export const nowInSeconds: Effect.Effect<number> = Effect.map(Clock.currentTimeMillis, (millis) =>
@@ -47,34 +43,21 @@ export const nowInSeconds: Effect.Effect<number> = Effect.map(Clock.currentTimeM
 );
 
 const callerOf = (
-  projectId: string,
   token: string,
-  claims: Readonly<Record<string, unknown>>,
-): Effect.Effect<Caller.Caller, string> =>
-  Effect.flatMap(nowInSeconds, (now) =>
-    Effect.map(checkClaims(projectId, claims, now), (uid) => ({
-      uid,
-      token: claims,
-      rawToken: token,
-    })),
-  );
+  claims: Readonly<Record<string, unknown>> & { readonly sub: string },
+): Caller.Caller => ({ uid: claims.sub, token: claims, rawToken: token });
 
 /** @internal */
 export const verifyUnsigned = (
   projectId: string,
   token: string,
-): Effect.Effect<Caller.Caller, string> => {
-  const segments = String_.split(token, ".");
-  if (!Predicate.isTupleOf(segments, 3)) return reject("The ID token isn't a JWT");
-  const [header, payload] = segments;
-  return Option.match(Option.all([decodeSegment(header), decodeSegment(payload)]), {
-    onNone: () => reject("The ID token isn't a JWT"),
-    onSome: ([header, claims]) =>
-      header["alg"] !== "none"
-        ? reject(`The ID token is signed with ${String(header["alg"])}, not unsigned`)
-        : callerOf(projectId, token, claims),
-  });
-};
+): Effect.Effect<Caller.Caller, Schema.SchemaError> =>
+  Effect.flatMap(nowInSeconds, (now) =>
+    Effect.map(
+      Schema.decodeUnknownEffect(UnsignedToken(projectId, now))(String_.split(token, ".")),
+      ([, claims]) => callerOf(token, claims),
+    ),
+  );
 
 /** @internal */
 export const googleJwksUrl =
@@ -84,14 +67,17 @@ export const googleJwksUrl =
 export const verifySigned = (
   projectId: string,
   token: string,
-): Effect.Effect<Caller.Caller, string, Jwks.Jwks | Signature.Signature> =>
-  Jwt.verifyWithKeySet(Claims, token, {
-    algorithms: ["RS256"],
-    issuer: issuerOf(projectId),
-    audience: projectId,
-  }).pipe(
-    Effect.mapError(({ message }) => message),
-    Effect.flatMap(({ claims }) => callerOf(projectId, token, claims)),
+): Effect.Effect<Caller.Caller, Jwt.JwtError, Jwks.Jwks | Signature.Signature> =>
+  Effect.flatMap(nowInSeconds, (now) =>
+    Effect.map(
+      Jwt.verifyWithKeySet(withOtherKeys(signedInFields(now)), token, {
+        algorithms: ["RS256"],
+        issuer: issuerOf(projectId),
+        audience: projectId,
+        requiredClaims: ["exp"],
+      }),
+      ({ claims }) => callerOf(token, claims),
+    ),
   );
 
 /** @internal */
