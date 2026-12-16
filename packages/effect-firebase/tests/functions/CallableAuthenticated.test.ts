@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, expect, it } from "@effect/vitest";
 import { Array, Effect, Formatter, Layer, Logger, Option, Schema, Tuple } from "effect";
+import { Base64Url } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 import * as Authenticated from "../../src/functions/Authenticated.ts";
@@ -161,6 +162,30 @@ describe("Authenticated", () => {
         expect.stringMatching(/^Warn: .*Expected "demo-effect-firebase"\n {2}at \[1\]\["aud"\]/),
       );
       expect(answer).toEqual(unauthenticatedAnswer);
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("logs a malformed token's rejection without the token's content", () =>
+    Effect.gen(function* () {
+      const lines: Array<string> = [];
+      const capture = Logger.map(Logger.formatJson, (line) => {
+        lines.push(line);
+      });
+      const port = yield* serve.pipe(Effect.provide(Logger.layer([capture])));
+      const header = Base64Url.encode(JSON.stringify({ alg: "none" }));
+      const undecodable = "eyJzdWIiOiJhZGEifQ!";
+      const notJson = Base64Url.encode("secret-payload-text");
+      const answers = yield* Effect.forEach(
+        [`${header}.${undecodable}.`, `${header}.${notJson}.`, `${undecodable}.${notJson}.`],
+        (token) => post(port, { authorization: `Bearer ${token}` }),
+      );
+      expect(answers).toEqual(Array.makeBy(3, () => unauthenticatedAnswer));
+      expect(lines).toHaveLength(3);
+      const logged = Array.join(lines, "\n");
+      expect(logged).toMatch(/Rejected an unauthenticated call/);
+      expect(logged).not.toContain("eyJzdWIiOiJhZGEifQ");
+      expect(logged).not.toContain(notJson);
+      expect(logged).not.toContain("secret-payload-text");
     }).pipe(Effect.provide(ServerLive)),
   );
 

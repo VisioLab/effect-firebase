@@ -1,5 +1,5 @@
 /** @internal */
-import { Clock, Effect, Schema, String as String_ } from "effect";
+import { Clock, Duration, Effect, Schema, String as String_ } from "effect";
 import type { Signature } from "effect/crypto";
 import { Base64Url } from "effect/encoding";
 import { type Jwks, Jwt } from "effect/jose";
@@ -7,19 +7,21 @@ import type * as Caller from "../Caller.ts";
 
 const issuerOf = (projectId: string) => `https://securetoken.google.com/${projectId}`;
 
-const PastOrNow = (now: number) => Schema.Finite.check(Schema.isLessThanOrEqualTo(now));
+const idTokenLifetime = Duration.hours(1);
 
-const signedInFields = (now: number) => ({
+const firebaseOnlyClaims = (now: number) => ({
   sub: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
-  iat: PastOrNow(now),
-  auth_time: PastOrNow(now),
+  auth_time: Schema.Finite.check(Schema.isLessThanOrEqualTo(now)),
 });
 
-const issuedFields = (projectId: string, now: number) => ({
-  ...signedInFields(now),
+const josePolicyAndFirebaseOnlyClaims = (projectId: string, now: number) => ({
+  ...firebaseOnlyClaims(now),
   aud: Schema.Literal(projectId),
   iss: Schema.Literal(issuerOf(projectId)),
   exp: Schema.Finite.check(Schema.isGreaterThan(now)),
+  iat: Schema.Finite.check(
+    Schema.isBetween({ minimum: now - Duration.toSeconds(idTokenLifetime), maximum: now }),
+  ),
 });
 
 const withOtherKeys = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
@@ -33,7 +35,7 @@ const UnsignedHeader = Schema.Struct({ alg: Schema.Literal("none") });
 const UnsignedToken = (projectId: string, now: number) =>
   Schema.Tuple([
     Segment(UnsignedHeader),
-    Segment(withOtherKeys(issuedFields(projectId, now))),
+    Segment(withOtherKeys(josePolicyAndFirebaseOnlyClaims(projectId, now))),
     Schema.String,
   ]);
 
@@ -70,10 +72,11 @@ export const verifySigned = (
 ): Effect.Effect<Caller.Caller, Jwt.JwtError, Jwks.Jwks | Signature.Signature> =>
   Effect.flatMap(nowInSeconds, (now) =>
     Effect.map(
-      Jwt.verifyWithKeySet(withOtherKeys(signedInFields(now)), token, {
+      Jwt.verifyWithKeySet(withOtherKeys(firebaseOnlyClaims(now)), token, {
         algorithms: ["RS256"],
         issuer: issuerOf(projectId),
         audience: projectId,
+        maxTokenAge: idTokenLifetime,
         requiredClaims: ["exp"],
       }),
       ({ claims }) => callerOf(token, claims),
@@ -96,7 +99,7 @@ export const mintUnsigned = (options: {
       user_id: options.uid,
       auth_time: now,
       iat: now,
-      exp: now + 3600,
+      exp: now + Duration.toSeconds(idTokenLifetime),
       firebase: { identities: {}, sign_in_provider: "custom" },
     };
     return `${Base64Url.encode(JSON.stringify(header))}.${Base64Url.encode(JSON.stringify(claims))}.`;
