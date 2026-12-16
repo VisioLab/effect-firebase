@@ -30,6 +30,22 @@ export * as CallableMiddleware from "./CallableMiddleware.ts";
  */
 export * as CallableRequest from "./CallableRequest.ts";
 /**
+ * Serves one Callable of a Callable Group over Firebase's callable protocol,
+ * as an Effect `HttpEffect` any host can run.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as CallableServer from "./CallableServer.ts";
+/**
+ * The Callable Client: the `RpcClient.Protocol` that calls Callables over
+ * Firebase's callable protocol with Effect's `HttpClient`.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as CallableClient from "./CallableClient.ts";
+/**
  * Document Triggers: server functions that run when a document of a
  * collection changes.
  *

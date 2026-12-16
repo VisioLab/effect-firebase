@@ -1,0 +1,119 @@
+/**
+ * The Callable Client: the `RpcClient.Protocol` that calls Callables over
+ * Firebase's callable protocol with Effect's `HttpClient`, so apps call them
+ * with plain `RpcClient.make(group)` and no Firebase SDK.
+ *
+ * @example Calling a Callable
+ * ```ts
+ * import { Effect, Layer, Schema } from "effect";
+ * import { FetchHttpClient } from "effect/http";
+ * import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
+ * import { CallableClient } from "@visiolab/effect-firebase/functions";
+ *
+ * const Users = RpcGroup.make(
+ *   Rpc.make("get", { payload: { id: Schema.String }, success: Schema.String }),
+ * ).prefix("users-");
+ *
+ * const program = Effect.gen(function* () {
+ *   const users = yield* RpcClient.make(Users);
+ *   return yield* users["users-get"]({ id: "ada" });
+ * }).pipe(
+ *   Effect.scoped,
+ *   Effect.provide(
+ *     CallableClient.layer({ projectId: "my-project", region: "europe-west1" }).pipe(
+ *       Layer.provide(FetchHttpClient.layer),
+ *     ),
+ *   ),
+ * );
+ * ```
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+import type { Layer } from "effect";
+import type { HttpClient } from "effect/http";
+import type { RpcClient } from "effect/rpc";
+import * as internal from "./internal/callableClient.ts";
+
+/**
+ * Calls deployed Callables at
+ * `https://<region>-<projectId>.cloudfunctions.net/<tag>`.
+ *
+ * **When to use**
+ *
+ * Use to call the Callables of a project's region from Effect. Use
+ * {@link layerEmulator} instead to call the Functions emulator or a local
+ * server.
+ *
+ * **Details**
+ *
+ * Each call is one `POST` of `{ data }`, the encoded Payload, through the
+ * `HttpClient` it requires. Every header on the Effect RPC request is sent as
+ * an HTTP header. A `{ result }` answer is decoded as the success value; an
+ * `{ error }` answer is a defect. A failed request is an `RpcClientError`.
+ *
+ * @example Calling a Callable in a region
+ * ```ts
+ * import { Layer } from "effect";
+ * import { FetchHttpClient } from "effect/http";
+ * import { CallableClient } from "@visiolab/effect-firebase/functions";
+ *
+ * const CallablesLive = CallableClient.layer({
+ *   projectId: "my-project",
+ *   region: "europe-west1",
+ * }).pipe(Layer.provide(FetchHttpClient.layer));
+ * ```
+ *
+ * @see {@link layerEmulator} for calling the emulator or a local server
+ * @see {@link CallableServer.toHttpEffect} for serving a Callable
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.4.0
+ */
+export const layer = (options: {
+  readonly projectId: string;
+  readonly region: string;
+}): Layer.Layer<RpcClient.Protocol, never, HttpClient.HttpClient> =>
+  internal.layer(`https://${options.region}-${options.projectId}.cloudfunctions.net`);
+
+/**
+ * Calls Callables served by the Functions emulator, or any local server, at
+ * `http://<host>:<port>/<projectId>/<region>/<tag>`.
+ *
+ * **When to use**
+ *
+ * Use in tests and local development. Use {@link layer} instead to call
+ * deployed Callables.
+ *
+ * **Details**
+ *
+ * Behaves as {@link layer} in every other way.
+ *
+ * @example Calling a Callable in the emulator
+ * ```ts
+ * import { Layer } from "effect";
+ * import { FetchHttpClient } from "effect/http";
+ * import { CallableClient } from "@visiolab/effect-firebase/functions";
+ *
+ * const CallablesLive = CallableClient.layerEmulator({
+ *   projectId: "demo-project",
+ *   region: "europe-west1",
+ *   host: "127.0.0.1",
+ *   port: 5001,
+ * }).pipe(Layer.provide(FetchHttpClient.layer));
+ * ```
+ *
+ * @see {@link layer} for calling deployed Callables
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.4.0
+ */
+export const layerEmulator = (options: {
+  readonly projectId: string;
+  readonly region: string;
+  readonly host: string;
+  readonly port: number;
+}): Layer.Layer<RpcClient.Protocol, never, HttpClient.HttpClient> =>
+  internal.layer(`http://${options.host}:${options.port}/${options.projectId}/${options.region}`);
