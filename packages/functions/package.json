@@ -68,7 +68,7 @@
   "peerDependencies": {
     "@visiolab/effect-firebase": "workspace:^",
     "@visiolab/effect-firebase-admin": "workspace:^",
-    "effect": "~4.1.0",
+    "effect": "~4.2.1",
     "firebase-admin": "^13.5.0 || ^14",
     "firebase-functions": "^7"
   }
