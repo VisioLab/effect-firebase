@@ -47,6 +47,7 @@
     "./firestore/QuerySnapshot": "./src/firestore/QuerySnapshot.ts",
     "./firestore/Timestamp": "./src/firestore/Timestamp.ts",
     "./functions": "./src/functions/index.ts",
+    "./functions/Authenticated": "./src/functions/Authenticated.ts",
     "./functions/Callable": "./src/functions/Callable.ts",
     "./functions/CallableClient": "./src/functions/CallableClient.ts",
     "./functions/CallableError": "./src/functions/CallableError.ts",
@@ -57,6 +58,8 @@
     "./functions/DocumentTrigger": "./src/functions/DocumentTrigger.ts",
     "./functions/FirebaseFunction": "./src/functions/FirebaseFunction.ts",
     "./functions/FunctionGroup": "./src/functions/FunctionGroup.ts",
+    "./functions/IdToken": "./src/functions/IdToken.ts",
+    "./functions/IdTokenVerifier": "./src/functions/IdTokenVerifier.ts",
     "./logger": "./src/logger/index.ts",
     "./logger/CloudLogging": "./src/logger/CloudLogging.ts",
     "./package.json": "./package.json"
@@ -82,6 +85,7 @@
       "./firestore/QuerySnapshot": "./dist/firestore/QuerySnapshot.mjs",
       "./firestore/Timestamp": "./dist/firestore/Timestamp.mjs",
       "./functions": "./dist/functions/index.mjs",
+      "./functions/Authenticated": "./dist/functions/Authenticated.mjs",
       "./functions/Callable": "./dist/functions/Callable.mjs",
       "./functions/CallableClient": "./dist/functions/CallableClient.mjs",
       "./functions/CallableError": "./dist/functions/CallableError.mjs",
@@ -92,6 +96,8 @@
       "./functions/DocumentTrigger": "./dist/functions/DocumentTrigger.mjs",
       "./functions/FirebaseFunction": "./dist/functions/FirebaseFunction.mjs",
       "./functions/FunctionGroup": "./dist/functions/FunctionGroup.mjs",
+      "./functions/IdToken": "./dist/functions/IdToken.mjs",
+      "./functions/IdTokenVerifier": "./dist/functions/IdTokenVerifier.mjs",
       "./logger": "./dist/logger/index.mjs",
       "./logger/CloudLogging": "./dist/logger/CloudLogging.mjs",
       "./package.json": "./package.json"
