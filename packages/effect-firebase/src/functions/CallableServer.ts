@@ -34,6 +34,33 @@ import type { Rpc, RpcGroup } from "effect/rpc";
 import * as internal from "./internal/callableServer.ts";
 
 /**
+ * Options for {@link toHttpEffect}.
+ *
+ * **Details**
+ *
+ * `cors` takes the values `onCall`'s `cors` option takes, with the same
+ * meaning. It defaults to `true`, which allows every origin. A string allows
+ * only that origin, a `RegExp` the origins it matches, and an array the
+ * origins any of its members allows. `false`, `""` or an empty array turns
+ * CORS off, so a preflight `OPTIONS` request is answered `400` as any other
+ * method but `POST`.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.4.0
+ */
+export interface Options {
+  /**
+   * The origins a browser may call the Callable from. Defaults to `true`, any
+   * origin.
+   *
+   * @stability unstable
+   * @since 0.4.0
+   */
+  readonly cors?: boolean | string | RegExp | ReadonlyArray<string | RegExp> | undefined;
+}
+
+/**
  * Starts an Effect RPC server for the one Callable named by `tag` and returns
  * the `HttpEffect` that answers its calls over Firebase's callable protocol.
  *
@@ -51,10 +78,18 @@ import * as internal from "./internal/callableServer.ts";
  * middleware and services of the Callable named by `tag`, and `tag` must be in
  * the group.
  *
- * A request must be a `POST` with a JSON body holding `data`, the encoded
- * Payload. The Payload is decoded before the handler runs:
+ * It answers as `firebase-functions`' `onCall` does, so native Firebase SDK
+ * clients can't tell the two apart. CORS is on for every origin unless
+ * `options.cors` says otherwise, and a preflight `OPTIONS` request is answered
+ * `204`. Any other request must be a `POST` with a JSON content type (a
+ * charset is allowed) and a body holding only `data`, the encoded Payload;
+ * anything else is answered `400` with an `INVALID_ARGUMENT` "Bad Request".
+ * Numbers the iOS and Android SDKs send as `Int64Value` or `UInt64Value`
+ * objects are unwrapped; one that isn't a number is answered `500` `INTERNAL`.
+ * The Payload is decoded before the handler runs:
  *
- * - success is answered `200` with `{ result }`, the encoded success value
+ * - success is answered `200` with `{ result }`, the encoded success value,
+ *   or `null` for none
  * - a Payload that doesn't decode is answered `400` with an
  *   `INVALID_ARGUMENT` error
  * - an error the Callable or its middleware declares is answered with the
@@ -93,6 +128,7 @@ import * as internal from "./internal/callableServer.ts";
 export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
   group: RpcGroup.RpcGroup<Rpcs>,
   tag: Tag,
+  options?: Options,
 ) => Effect.Effect<
   Effect.Effect<
     HttpServerResponse.HttpServerResponse,

@@ -1,5 +1,14 @@
 /** @internal */
-import { Array, pipe, Predicate, Schema, SchemaAST, String as String_ } from "effect";
+import {
+  Array,
+  Option,
+  pipe,
+  Predicate,
+  Record as Record_,
+  Schema,
+  SchemaAST,
+  String as String_,
+} from "effect";
 import { type Rpc, RpcSerialization } from "effect/rpc";
 import type * as CallableError from "../CallableError.ts";
 
@@ -83,12 +92,40 @@ const parseJson = (text: string): unknown => {
 };
 
 /** @internal */
-export const hasData = (body: unknown): body is { readonly data: unknown } =>
-  Predicate.hasProperty(body, "data");
+export const isEnvelope = (body: unknown): body is { readonly data: unknown } =>
+  Predicate.isObject(body) &&
+  body["data"] !== undefined &&
+  Array.every(Record_.keys(body), (key) => key === "data");
+
+/** @internal */
+export const isJsonContentType = (header: string | undefined): boolean =>
+  pipe(header ?? "", String_.toLowerCase, String_.split(";"), Array.headNonEmpty, String_.trim) ===
+  "application/json";
+
+const numberTypes: ReadonlyArray<string> = [
+  "type.googleapis.com/google.protobuf.Int64Value",
+  "type.googleapis.com/google.protobuf.UInt64Value",
+];
+
+/** @internal */
+export const unwrapNumbers = (data: unknown): Option.Option<unknown> => {
+  if (Array.isArray(data)) return Option.all(Array.map(data, unwrapNumbers));
+  if (!Predicate.isObject(data)) return Option.some(data);
+  const type = data["@type"];
+  if (Predicate.isTruthy(type)) {
+    if (!Array.contains(numberTypes, type)) return Option.none();
+    const value = Number.parseFloat(String(data["value"]));
+    return Number.isNaN(value) ? Option.none() : Option.some(value);
+  }
+  return Option.all(Record_.map(data, unwrapNumbers));
+};
+
+/** @internal */
+export const contentType = "application/json; charset=utf-8";
 
 /** @internal */
 export const serialization = RpcSerialization.RpcSerialization.of({
-  contentType: "application/json",
+  contentType,
   includesFraming: false,
   supportsControlMessages: false,
   codecFor,

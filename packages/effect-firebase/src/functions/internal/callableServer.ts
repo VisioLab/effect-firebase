@@ -3,7 +3,13 @@ import { Array, Effect, Option, Schema, Scope } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import type * as CallableError from "../CallableError.ts";
+import * as Cors from "./callableCors.ts";
 import * as Protocol from "./callableProtocol.ts";
+
+/** @internal */
+export interface Options {
+  readonly cors?: Cors.CorsOrigin | undefined;
+}
 
 type Served<Rpcs extends Rpc.Any, Tag extends Rpcs["_tag"]> = Extract<Rpcs, { readonly _tag: Tag }>;
 
@@ -11,6 +17,7 @@ type Served<Rpcs extends Rpc.Any, Tag extends Rpcs["_tag"]> = Extract<Rpcs, { re
 export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
   group: RpcGroup.RpcGroup<Rpcs>,
   tag: Tag,
+  options?: Options,
 ) => Effect.Effect<
   Effect.Effect<
     HttpServerResponse.HttpServerResponse,
@@ -25,6 +32,7 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
 > = Effect.fnUntraced(function* <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
   group: RpcGroup.RpcGroup<Rpcs>,
   tag: Tag,
+  options?: Options,
 ) {
   const rpc = group.requests.get(tag) as unknown as Rpc.AnyWithProps;
   const served = RpcGroup.make(rpc) as unknown as RpcGroup.RpcGroup<Served<Rpcs, Tag>>;
@@ -72,6 +80,8 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
   };
   const reject = (clientId: number) =>
     respond(clientId, 400, Protocol.errorBody("invalid-argument", "The Payload didn't decode"));
+  const badRequest = (clientId: number) =>
+    respond(clientId, 400, Protocol.errorBody("invalid-argument", "Bad Request"));
   const internal = (clientId: number) =>
     respond(clientId, 500, Protocol.errorBody("internal", "INTERNAL"));
   const fail = (clientId: number, details: unknown) =>
@@ -99,20 +109,26 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
             }),
           );
           const body = message.payload;
-          if (!Protocol.hasData(body)) return reject(clientId);
-          return decodePayload(body.data).pipe(
-            Effect.matchEffect({
-              onFailure: () => reject(clientId),
-              onSuccess: () => write(clientId, { ...message, tag, payload: body.data }),
-            }),
-          );
+          if (!Protocol.isEnvelope(body)) return badRequest(clientId);
+          return Option.match(Protocol.unwrapNumbers(body.data), {
+            onNone: () => internal(clientId),
+            onSome: (data) =>
+              decodePayload(data).pipe(
+                Effect.matchEffect({
+                  onFailure: () => reject(clientId),
+                  onSuccess: () => write(clientId, { ...message, tag, payload: data }),
+                }),
+              ),
+          });
         }),
       ),
     send: (clientId, response) => {
       if (response._tag === "Defect") return internal(clientId);
       if (response._tag !== "Exit") return Effect.void;
       const { exit } = response;
-      if (exit._tag === "Success") return respond(clientId, 200, { result: exit.value });
+      if (exit._tag === "Success") {
+        return respond(clientId, 200, { result: exit.value === undefined ? null : exit.value });
+      }
       return Option.match(
         Array.findFirst(exit.cause, (reason) =>
           reason._tag === "Fail" ? Option.some(reason.error) : Option.none(),
@@ -128,6 +144,18 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
     disableFatalDefects: true,
   }).pipe(Effect.provideService(RpcServer.Protocol, callableProtocol), Effect.forkScoped);
 
+  const badRequestResponse = HttpServerResponse.text(
+    JSON.stringify(Protocol.errorBody("invalid-argument", "Bad Request")),
+    { status: 400, contentType: Protocol.contentType },
+  );
+  const envelopeChecked = Effect.flatMap(
+    Effect.service(HttpServerRequest.HttpServerRequest),
+    (request) =>
+      request.method === "POST" && Protocol.isJsonContentType(request.headers["content-type"])
+        ? httpEffect
+        : Effect.succeed(badRequestResponse),
+  );
+
   // @effect-diagnostics-next-line returnEffectInGen:off
-  return httpEffect;
+  return Cors.cors(options?.cors ?? true)(envelopeChecked);
 });
