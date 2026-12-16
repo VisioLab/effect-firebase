@@ -49,8 +49,12 @@ import * as internal from "./internal/callableClient.ts";
  *
  * Each call is one `POST` of `{ data }`, the encoded Payload, through the
  * `HttpClient` it requires. Every header on the Effect RPC request is sent as
- * an HTTP header. A `{ result }` answer is decoded as the success value; an
- * `{ error }` answer is a defect. A failed request is an `RpcClientError`.
+ * an HTTP header. A `{ result }` answer is decoded as the success value. An
+ * `{ error }` answer fails the call with the declared error its `details`
+ * decode to, by `_tag` and whatever its code; an answer whose `details` decode
+ * to no declared error, or that has none, is a defect: a
+ * `CallableError.ResponseError` carrying the code, message and details. A
+ * failed request is an `RpcClientError`.
  *
  * @example Calling a Callable in a region
  * ```ts

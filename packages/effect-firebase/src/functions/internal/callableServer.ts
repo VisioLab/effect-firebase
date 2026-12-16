@@ -1,7 +1,8 @@
 /** @internal */
-import { Effect, Schema, Scope } from "effect";
+import { Array, Effect, Option, Schema, Scope } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
+import type * as CallableError from "../CallableError.ts";
 import * as Protocol from "./callableProtocol.ts";
 
 type Served<Rpcs extends Rpc.Any, Tag extends Rpcs["_tag"]> = Extract<Rpcs, { readonly _tag: Tag }>;
@@ -28,16 +29,37 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
   const rpc = group.requests.get(tag) as unknown as Rpc.AnyWithProps;
   const served = RpcGroup.make(rpc) as unknown as RpcGroup.RpcGroup<Served<Rpcs, Tag>>;
   const services = yield* Effect.context<Rpc.ServicesServer<Served<Rpcs, Tag>>>();
-  const decode = Schema.decodeUnknownEffect(Protocol.codecFor(rpc.payloadSchema));
-  const decodePayload = (data: unknown) =>
-    Effect.provideContext(
-      // @effect-diagnostics-next-line anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off
-      decode(data) as Effect.Effect<
-        unknown,
-        Schema.SchemaError,
-        Rpc.ServicesServer<Served<Rpcs, Tag>>
-      >,
-      services,
+  const decoder = (schema: Schema.Top) => {
+    const decode = Schema.decodeUnknownEffect(Protocol.codecFor(schema));
+    return (input: unknown) =>
+      Effect.provideContext(
+        // @effect-diagnostics-next-line anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off
+        decode(input) as Effect.Effect<
+          unknown,
+          Schema.SchemaError,
+          Rpc.ServicesServer<Served<Rpcs, Tag>>
+        >,
+        services,
+      );
+  };
+  const decodePayload = decoder(rpc.payloadSchema);
+  const declaredErrors = Array.map(Protocol.errorMembers(rpc), (ast) => ({
+    code: Protocol.errorCode(ast),
+    decode: decoder(Schema.make(ast)),
+  }));
+  const codeOf = (details: unknown) =>
+    Effect.findFirst(declaredErrors, ({ decode }) =>
+      decode(details).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      ),
+    ).pipe(
+      Effect.map(
+        Option.match({
+          onNone: (): CallableError.ErrorCode => "internal",
+          onSome: ({ code }) => code,
+        }),
+      ),
     );
   const { httpEffect, protocol } = yield* RpcServer.makeProtocolWithHttpEffect().pipe(
     Effect.provideService(RpcSerialization.RpcSerialization, Protocol.serialization),
@@ -52,6 +74,16 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
     respond(clientId, 400, Protocol.errorBody("invalid-argument", "The Payload didn't decode"));
   const internal = (clientId: number) =>
     respond(clientId, 500, Protocol.errorBody("internal", "INTERNAL"));
+  const fail = (clientId: number, details: unknown) =>
+    Effect.flatMap(codeOf(details), (code) =>
+      respond(clientId, Protocol.httpStatus[code], {
+        error: {
+          status: Protocol.canonicalStatus(code),
+          message: Protocol.errorMessage(details),
+          details,
+        },
+      }),
+    );
 
   const callableProtocol = RpcServer.Protocol.of({
     ...protocol,
@@ -77,12 +109,16 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
         }),
       ),
     send: (clientId, response) => {
-      if (response._tag === "Exit" && response.exit._tag === "Success") {
-        return respond(clientId, 200, { result: response.exit.value });
-      }
-      return response._tag === "Exit" || response._tag === "Defect"
-        ? internal(clientId)
-        : Effect.void;
+      if (response._tag === "Defect") return internal(clientId);
+      if (response._tag !== "Exit") return Effect.void;
+      const { exit } = response;
+      if (exit._tag === "Success") return respond(clientId, 200, { result: exit.value });
+      return Option.match(
+        Array.findFirst(exit.cause, (reason) =>
+          reason._tag === "Fail" ? Option.some(reason.error) : Option.none(),
+        ),
+        { onNone: () => internal(clientId), onSome: (details) => fail(clientId, details) },
+      );
     },
   });
 

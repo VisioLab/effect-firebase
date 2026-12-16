@@ -1,8 +1,82 @@
 /** @internal */
-import { Effect, Layer, Predicate } from "effect";
+import {
+  Array,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Predicate,
+  Record,
+  Schema,
+  SchemaAST,
+  SchemaParser,
+  SchemaTransformation,
+} from "effect";
 import { HttpBody, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
-import { RpcClient, RpcClientError, RpcMessage } from "effect/rpc";
+import { RpcClient, RpcClientError, RpcMessage, type RpcSerialization } from "effect/rpc";
+import * as CallableError from "../CallableError.ts";
 import * as Protocol from "./callableProtocol.ts";
+
+const isExitSchema = (schema: Schema.Top): schema is Schema.Codec<unknown, unknown> => {
+  const representation = SchemaAST.resolve(schema.ast)?.representation;
+  return (
+    SchemaAST.isDeclaration(schema.ast) &&
+    Predicate.hasProperty(representation, "id") &&
+    representation.id === "effect/schema/Exit"
+  );
+};
+
+const errorCodeOf = (status: unknown): CallableError.ErrorCode =>
+  Option.getOrElse(
+    Array.findFirst(
+      Record.keys(Protocol.httpStatus),
+      (code) => Protocol.canonicalStatus(code) === status,
+    ),
+    (): CallableError.ErrorCode => "unknown",
+  );
+
+const undeclaredAnswer = (error: unknown) => {
+  const code = errorCodeOf(Predicate.hasProperty(error, "status") ? error.status : undefined);
+  return Exit.die(
+    new CallableError.ResponseError({
+      code,
+      message:
+        Predicate.hasProperty(error, "message") && Predicate.isString(error.message)
+          ? error.message
+          : code,
+      details: Predicate.hasProperty(error, "details") ? error.details : undefined,
+    }),
+  );
+};
+
+const answerCodec = (exit: Schema.Codec<unknown, unknown>) => {
+  const codec = Protocol.codecFor(exit);
+  const decodeExit = SchemaParser.decodeUnknownEffect(codec);
+  const encodeExit = SchemaParser.encodeUnknownEffect(codec);
+  const decodeError = (error: unknown) =>
+    Predicate.hasProperty(error, "details") && error.details !== undefined
+      ? decodeExit({ _tag: "Failure", cause: [{ _tag: "Fail", error: error.details }] }).pipe(
+          Effect.orElseSucceed(() => undeclaredAnswer(error)),
+        )
+      : Effect.succeed(undeclaredAnswer(error));
+  return Schema.Unknown.pipe(
+    Schema.decodeTo(
+      Schema.toType(exit),
+      SchemaTransformation.transformEffect({
+        decode: (answer, options) =>
+          Predicate.hasProperty(answer, "error")
+            ? decodeError(answer.error)
+            : decodeExit(answer, options),
+        encode: (value, options) => encodeExit(value, options),
+      }),
+    ),
+  );
+};
+
+const codecFor = ((schema: Schema.Top) =>
+  isExitSchema(schema)
+    ? answerCodec(schema)
+    : Protocol.codecFor(schema)) as RpcSerialization.CodecFor;
 
 const transportError = (error: HttpClientError.HttpClientError) =>
   new RpcClientError.RpcClientError({
@@ -14,18 +88,10 @@ const responseDefect = (message: string, cause: unknown) =>
     reason: new RpcClientError.RpcClientDefect({ message, cause }),
   });
 
-const toExit = (body: unknown): RpcMessage.ResponseExitEncoded["exit"] => {
-  if (Predicate.hasProperty(body, "result")) {
-    return { _tag: "Success", value: body.result };
-  }
-  const error = Predicate.hasProperty(body, "error") ? body.error : undefined;
-  const status = Predicate.hasProperty(error, "status") ? String(error.status) : "INTERNAL";
-  const message = Predicate.hasProperty(error, "message") ? String(error.message) : status;
-  return {
-    _tag: "Failure",
-    cause: [{ _tag: "Die", defect: { name: "CallableError", message: `${status}: ${message}` } }],
-  };
-};
+const toExit = (body: unknown): RpcMessage.ResponseExitEncoded["exit"] =>
+  Predicate.hasProperty(body, "result")
+    ? { _tag: "Success", value: body.result }
+    : (body as RpcMessage.ResponseExitEncoded["exit"]);
 
 /** @internal */
 export const layer = (
@@ -60,7 +126,7 @@ export const layer = (
           },
           supportsAck: false,
           supportsTransferables: false,
-          codecFor: Protocol.codecFor,
+          codecFor,
         }),
       );
     }),
