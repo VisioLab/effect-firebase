@@ -161,6 +161,7 @@ export const logger: Logger.Logger<unknown, void> = Logger.make(
  * ```
  *
  * @see {@link logger} for the logger on its own
+ * @see `CloudLogging.layer` in `@visiolab/effect-firebase/logger` for logging the same way on any host, with the project id from an option or `Config`
  *
  * @stability unstable
  * @category layers
