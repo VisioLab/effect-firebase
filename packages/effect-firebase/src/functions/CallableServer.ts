@@ -57,6 +57,10 @@ import * as internal from "./internal/callableServer.ts";
  * - success is answered `200` with `{ result }`, the encoded success value
  * - a Payload that doesn't decode is answered `400` with an
  *   `INVALID_ARGUMENT` error
+ * - an error the Callable or its middleware declares is answered with the
+ *   status of its `callableErrorCode` annotation, or `500` `INTERNAL` without
+ *   one, as `{ error: { status, message, details } }`: `details` is the
+ *   encoded error, `message` its `message` field, else its `_tag`
  * - a defect is answered `500` with an `INTERNAL` error and no details
  *
  * Each call runs in a span named `CallableFunction.<tag>`, with the attribute

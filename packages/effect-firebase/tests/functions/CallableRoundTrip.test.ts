@@ -9,34 +9,70 @@ import {
   HttpClientResponse,
   HttpServer,
 } from "effect/http";
-import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
+import { Rpc, RpcClient, RpcClientError, RpcGroup, RpcMiddleware } from "effect/rpc";
 import * as CallableClient from "../../src/functions/CallableClient.ts";
+import * as CallableError from "../../src/functions/CallableError.ts";
 import * as CallableServer from "../../src/functions/CallableServer.ts";
 
 const User = Schema.Struct({ name: Schema.String, createdAt: Schema.Date });
 
+class UserMissing extends Schema.TaggedError<UserMissing, { readonly brand: unique symbol }>()(
+  "UserMissing",
+  { id: Schema.String, since: Schema.Date },
+  { callableErrorCode: "not-found" },
+) {}
+
+class UserLocked extends Schema.TaggedError<UserLocked, { readonly brand: unique symbol }>()(
+  "UserLocked",
+  {
+    reason: Schema.String,
+  },
+) {}
+
+class Gate extends RpcMiddleware.Service<Gate>()("Gate", {
+  error: CallableError.Unauthenticated,
+}) {}
+
 const Users = RpcGroup.make(
   Rpc.make("get", { payload: { id: Schema.String }, success: User }),
   Rpc.make("crash", { payload: { id: Schema.String } }),
+  Rpc.make("find", { payload: { id: Schema.String }, success: User, error: UserMissing }),
+  Rpc.make("lock", { payload: { id: Schema.String }, error: UserLocked }),
+  Rpc.make("delete", { payload: { id: Schema.String }, error: CallableError.PermissionDenied }),
+  Rpc.make("audit", { payload: { id: Schema.String } }).middleware(Gate),
 ).prefix("users-");
 
 const UsersWithNumericIds = RpcGroup.make(
   Rpc.make("get", { payload: { id: Schema.Finite }, success: User }),
 ).prefix("users-");
 
+const UsersOfAnotherContract = RpcGroup.make(
+  Rpc.make("find", { payload: { id: Schema.String }, success: User }),
+).prefix("users-");
+
 const UsersLive = Users.toLayer({
   "users-get": ({ id }) =>
     Effect.succeed({ name: `user ${id}`, createdAt: new Date("2026-11-06T12:00:00.000Z") }),
   "users-crash": () => Effect.die("boom"),
+  "users-find": ({ id }) =>
+    Effect.fail(new UserMissing({ id, since: new Date("2026-11-06T12:00:00.000Z") })),
+  "users-lock": () => Effect.fail(new UserLocked({ reason: "too many attempts" })),
+  "users-delete": ({ id }) =>
+    Effect.fail(new CallableError.PermissionDenied({ message: `May not delete ${id}` })),
+  "users-audit": () => Effect.void,
 });
 
-const serve = (tag: "users-get" | "users-crash") =>
+const GateLive = Layer.succeed(Gate)(() =>
+  Effect.fail(new CallableError.Unauthenticated({ message: "Signed out" })),
+);
+
+const serve = (tag: Rpc.Tag<RpcGroup.Rpcs<typeof Users>>) =>
   Effect.gen(function* () {
     const httpEffect = yield* CallableServer.toHttpEffect(Users, tag);
     yield* HttpServer.serveEffect()(httpEffect);
     const { address } = yield* HttpServer.HttpServer;
     return "port" in address ? address.port : 0;
-  }).pipe(Effect.provide(UsersLive));
+  }).pipe(Effect.provide([UsersLive, GateLive]));
 
 const clientLayer = (port: number) =>
   CallableClient.layerEmulator({
@@ -104,14 +140,148 @@ describe("Callables over Effect RPC", () => {
     }).pipe(Effect.provide(ServerLive)),
   );
 
-  it.live("fails a call that dies on the server with a defect", () =>
+  it.live("answers an error annotated with callableErrorCode with its code and its encoding", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-find");
+      expect(yield* post(port, "/", { data: { id: "ada" } })).toEqual({
+        status: 404,
+        body: {
+          error: {
+            status: "NOT_FOUND",
+            message: "UserMissing",
+            details: { _tag: "UserMissing", id: "ada", since: "2026-11-06T12:00:00.000Z" },
+          },
+        },
+      });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call with the annotated error's own class", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-find");
+      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+      const error = yield* Effect.flip(users["users-find"]({ id: "ada" }));
+      expect(error).toEqual(
+        new UserMissing({ id: "ada", since: new Date("2026-11-06T12:00:00.000Z") }),
+      );
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("answers an error without callableErrorCode with internal and its encoding", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-lock");
+      expect(yield* post(port, "/", { data: { id: "ada" } })).toEqual({
+        status: 500,
+        body: {
+          error: {
+            status: "INTERNAL",
+            message: "UserLocked",
+            details: { _tag: "UserLocked", reason: "too many attempts" },
+          },
+        },
+      });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call with an error without callableErrorCode in its own class", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-lock");
+      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+      const error = yield* Effect.flip(users["users-lock"]({ id: "ada" }));
+      expect(error).toEqual(new UserLocked({ reason: "too many attempts" }));
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("answers a built-in error with its code and its message", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-delete");
+      expect(yield* post(port, "/", { data: { id: "ada" } })).toEqual({
+        status: 403,
+        body: {
+          error: {
+            status: "PERMISSION_DENIED",
+            message: "May not delete ada",
+            details: { _tag: "PermissionDenied", message: "May not delete ada" },
+          },
+        },
+      });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call with the built-in error's class", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-delete");
+      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+      const error = yield* Effect.flip(users["users-delete"]({ id: "ada" }));
+      expect(error).toEqual(new CallableError.PermissionDenied({ message: "May not delete ada" }));
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("answers an error of the Callable's middleware with its code", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-audit");
+      expect(yield* post(port, "/", { data: { id: "ada" } })).toEqual({
+        status: 401,
+        body: {
+          error: {
+            status: "UNAUTHENTICATED",
+            message: "Signed out",
+            details: { _tag: "Unauthenticated", message: "Signed out" },
+          },
+        },
+      });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call with the middleware error's class", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-audit");
+      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+      const error = yield* Effect.flip(users["users-audit"]({ id: "ada" }));
+      expect(error).toEqual(new CallableError.Unauthenticated({ message: "Signed out" }));
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call answered with an error its contract doesn't declare with a defect", () =>
+    Effect.gen(function* () {
+      const port = yield* serve("users-find");
+      const users = yield* RpcClient.make(UsersOfAnotherContract).pipe(
+        Effect.provide(clientLayer(port)),
+      );
+      const exit = yield* Effect.exit(users["users-find"]({ id: "ada" }));
+      assert(Exit.isFailure(exit));
+      expect(Cause.squash(exit.cause)).toEqual(
+        new CallableError.ResponseError({
+          code: "not-found",
+          message: "UserMissing",
+          details: { _tag: "UserMissing", id: "ada", since: "2026-11-06T12:00:00.000Z" },
+        }),
+      );
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call answered without details with a defect carrying the code", () =>
     Effect.gen(function* () {
       const port = yield* serve("users-crash");
       const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
       const exit = yield* Effect.exit(users["users-crash"]({ id: "ada" }));
       assert(Exit.isFailure(exit));
-      expect(Cause.hasDies(exit.cause)).toBe(true);
+      expect(Cause.squash(exit.cause)).toEqual(
+        new CallableError.ResponseError({
+          code: "internal",
+          message: "INTERNAL",
+          details: undefined,
+        }),
+      );
     }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call no answer arrives for with an RpcClientError", () =>
+    Effect.gen(function* () {
+      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(1)));
+      const error = yield* Effect.flip(users["users-get"]({ id: "ada" }));
+      expect(error).toBeInstanceOf(RpcClientError.RpcClientError);
+    }),
   );
 
   it.live("answers at the root and at any other path", () =>

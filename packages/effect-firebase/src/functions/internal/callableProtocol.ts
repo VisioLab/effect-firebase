@@ -1,7 +1,34 @@
 /** @internal */
-import { Array, Predicate, Schema, String as String_ } from "effect";
-import { RpcSerialization } from "effect/rpc";
+import { Array, pipe, Predicate, Schema, SchemaAST, String as String_ } from "effect";
+import { type Rpc, RpcSerialization } from "effect/rpc";
 import type * as CallableError from "../CallableError.ts";
+
+/** @internal */
+export const errorMembers = (rpc: Rpc.AnyWithProps): ReadonlyArray<SchemaAST.AST> => {
+  const flatten = (ast: SchemaAST.AST): ReadonlyArray<SchemaAST.AST> =>
+    SchemaAST.isUnion(ast) ? Array.flatMap(ast.types, flatten) : [ast];
+  return pipe(
+    Array.fromIterable(rpc.middlewares),
+    Array.map((middleware) => middleware.error.ast),
+    Array.prepend(rpc.errorSchema.ast),
+    Array.flatMap(flatten),
+    Array.filter((ast) => !SchemaAST.isNever(ast)),
+  );
+};
+
+/** @internal */
+export const errorCode = (ast: SchemaAST.AST): CallableError.ErrorCode =>
+  SchemaAST.resolve(ast)?.callableErrorCode ?? "internal";
+
+/** @internal */
+export const errorMessage = (details: unknown): string => {
+  if (Predicate.hasProperty(details, "message") && Predicate.isString(details.message)) {
+    return details.message;
+  }
+  return Predicate.hasProperty(details, "_tag") && Predicate.isString(details._tag)
+    ? details._tag
+    : "INTERNAL";
+};
 
 /** @internal */
 export const httpStatus: Record<CallableError.ErrorCode, number> = {
