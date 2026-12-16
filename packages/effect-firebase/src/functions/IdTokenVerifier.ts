@@ -114,7 +114,7 @@ export class IdTokenVerifier extends Context.Service<
 export const layerEmulator = (options: {
   readonly projectId: string;
 }): Layer.Layer<IdTokenVerifier> =>
-  Layer.succeed(IdTokenVerifier)({
+  Layer.succeed(IdTokenVerifier, {
     verify: (token) =>
       Effect.mapError(
         internal.verifyUnsigned(options.projectId, Redacted.value(token)),
@@ -156,7 +156,7 @@ export const layerEmulator = (options: {
  * const AuthenticatedLive = Authenticated.layer.pipe(
  *   Layer.provide(IdTokenVerifier.layer({ projectId: "my-project" })),
  *   Layer.provide(FetchHttpClient.layer),
- *   Layer.provide(Layer.succeed(FetchHttpClient.RequestInit)({ redirect: "manual" })),
+ *   Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
  * );
  * ```
  *
@@ -169,7 +169,8 @@ export const layerEmulator = (options: {
 export const layer = (options: {
   readonly projectId: string;
 }): Layer.Layer<IdTokenVerifier, never, HttpClient.HttpClient> =>
-  Layer.effect(IdTokenVerifier)(
+  Layer.effect(
+    IdTokenVerifier,
     Effect.map(Effect.context<Jwks.Jwks | Signature.Signature>(), (context) => ({
       verify: (token: Redacted.Redacted<string>) =>
         internal.verifySigned(options.projectId, Redacted.value(token)).pipe(

@@ -132,7 +132,8 @@ const AuthorizationHeader = Schema.Struct({ authorization: BearerToken });
  * @since 0.4.0
  */
 export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVerifier> =
-  Layer.effect(Authenticated)(
+  Layer.effect(
+    Authenticated,
     Effect.gen(function* () {
       const verifier = yield* IdTokenVerifier.IdTokenVerifier;
       const callerOf = (headers: Headers.Headers) =>

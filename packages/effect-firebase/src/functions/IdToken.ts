@@ -9,7 +9,7 @@
  *
  * declare const currentToken: () => Promise<string | undefined>;
  *
- * const IdTokenLive = Layer.succeed(IdToken.IdToken)({
+ * const IdTokenLive = Layer.succeed(IdToken.IdToken, {
  *   get: Effect.promise(currentToken).pipe(Effect.map(Option.fromUndefinedOr)),
  * });
  * ```
@@ -100,4 +100,4 @@ export const layerEmulator = (options: {
   readonly uid: string;
   readonly claims?: Readonly<Record<string, unknown>> | undefined;
 }): Layer.Layer<IdToken> =>
-  Layer.succeed(IdToken)({ get: Effect.asSome(internal.mintUnsigned(options)) });
+  Layer.succeed(IdToken, { get: Effect.asSome(internal.mintUnsigned(options)) });

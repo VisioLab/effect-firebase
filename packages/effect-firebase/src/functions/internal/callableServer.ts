@@ -1,5 +1,5 @@
 /** @internal */
-import { Array, Effect, Option, Schema, Scope } from "effect";
+import { Array, Effect, Match, Option, Predicate, Schema, Scope } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import type * as CallableError from "../CallableError.ts";
@@ -92,7 +92,7 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
     run: (write) =>
       protocol.run((clientId, message) =>
         Effect.withFiber((fiber) => {
-          if (message._tag !== "Request") return write(clientId, message);
+          if (!Predicate.isTagged(message, "Request")) return write(clientId, message);
           HttpEffect.appendPreResponseHandlerUnsafe(fiber.context, (_, response) =>
             Effect.sync(() => {
               const status = statuses.get(clientId) ?? 500;
@@ -114,20 +114,33 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
           });
         }),
       ),
-    send: (clientId, response) => {
-      if (response._tag === "Defect") return internal(clientId);
-      if (response._tag !== "Exit") return Effect.void;
-      const { exit } = response;
-      if (exit._tag === "Success") {
-        return respond(clientId, 200, { result: exit.value === undefined ? null : exit.value });
-      }
-      return Option.match(
-        Array.findFirst(exit.cause, (reason) =>
-          reason._tag === "Fail" ? Option.some(reason.error) : Option.none(),
-        ),
-        { onNone: () => internal(clientId), onSome: (details) => fail(clientId, details) },
-      );
-    },
+    send: (clientId, response) =>
+      Match.valueTags(response, {
+        Exit: ({ exit }) =>
+          Match.valueTags(exit, {
+            Success: ({ value }) =>
+              respond(clientId, 200, { result: value === undefined ? null : value }),
+            Failure: ({ cause }) =>
+              Option.match(
+                Array.findFirst(cause, (reason) =>
+                  Match.valueTags(reason, {
+                    Fail: ({ error }) => Option.some(error),
+                    Die: () => Option.none(),
+                    Interrupt: () => Option.none(),
+                  }),
+                ),
+                {
+                  onNone: () => internal(clientId),
+                  onSome: (details) => fail(clientId, details),
+                },
+              ),
+          }),
+        Defect: () => internal(clientId),
+        Chunk: () => Effect.void,
+        Pong: () => Effect.void,
+        ClientProtocolError: () => Effect.void,
+        Request: () => Effect.void,
+      }),
   });
 
   yield* RpcServer.make(served, {
