@@ -34,8 +34,6 @@ import type { Layer } from "effect";
 import type { HttpClient } from "effect/http";
 import type { RpcClient } from "effect/rpc";
 // oxlint-disable-next-line no-unused-vars
-import type * as CallableError from "./CallableError.ts";
-// oxlint-disable-next-line no-unused-vars
 import type * as CallableServer from "./CallableServer.ts";
 import * as internal from "./internal/callableClient.ts";
 
@@ -55,13 +53,15 @@ import * as internal from "./internal/callableClient.ts";
  * `HttpClient` it requires. Every header on the Effect RPC request is sent as
  * an HTTP header. A `{ result }` answer is decoded as the success value. An
  * `{ error }` answer fails the call with the declared error its `details`
- * decode to, by `_tag` and whatever its code; an answer whose `details` decode
- * to no declared error, or that has none, is a defect: a
- * {@link CallableError.ResponseError} carrying the code, message and details.
- * An answer that is neither, such as the HTML `404` page of a wrong URL, is a
- * defect too: a `ResponseError` whose code is Firebase's code for the HTTP
- * status (`internal` for a `2xx`). A request that gets no answer, such as one
- * that fails on the network, is an `RpcClientError`.
+ * decode to, by `_tag` and whatever its code. `details` that decode to no
+ * declared error are a defect: the `Schema.SchemaError` of their decode. An
+ * `{ error }` answer without `details` is a defect too: an `Error` named
+ * `ResponseError` with the error's message and `{ code }` as its `cause`,
+ * where `code` is Firebase's code for the error's `status`. An answer that is
+ * neither, such as the HTML `404` page of a wrong URL, is the same
+ * `ResponseError` defect, whose code is Firebase's code for the HTTP status
+ * (`internal` for a `2xx`). A request that gets no answer, such as one that
+ * fails on the network, is an `RpcClientError`.
  *
  * @example Calling a Callable in a region
  * ```ts
