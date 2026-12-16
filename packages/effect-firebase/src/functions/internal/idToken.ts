@@ -1,6 +1,8 @@
 /** @internal */
 import { Clock, Effect, Option, Predicate, Result, Schema, String as String_ } from "effect";
+import type { Signature } from "effect/crypto";
 import { Base64Url } from "effect/encoding";
+import { type Jwks, Jwt } from "effect/jose";
 import type * as Caller from "../Caller.ts";
 
 const reject = (reason: string) => Effect.fail(reason);
@@ -66,6 +68,34 @@ export const verifyUnsigned = (
           ),
   });
 };
+
+/** @internal */
+export const googleJwksUrl =
+  "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+
+const Claims = Schema.Record(Schema.String, Schema.Unknown);
+
+/** @internal */
+export const verifySigned = (
+  projectId: string,
+  token: string,
+): Effect.Effect<Caller.Caller, string, Jwks.Jwks | Signature.Signature> =>
+  Jwt.verifyWithKeySet(Claims, token, {
+    algorithms: ["RS256"],
+    issuer: issuerOf(projectId),
+    audience: projectId,
+  }).pipe(
+    Effect.mapError(({ message }) => message),
+    Effect.flatMap(({ claims }) =>
+      Effect.flatMap(nowInSeconds, (now) =>
+        Effect.map(checkClaims(projectId, claims, now), (uid) => ({
+          uid,
+          token: claims,
+          rawToken: token,
+        })),
+      ),
+    ),
+  );
 
 /** @internal */
 export const mintUnsigned = (options: {

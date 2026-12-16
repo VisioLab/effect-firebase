@@ -16,6 +16,9 @@
  * @since 0.4.0
  */
 import { Context, Data, Effect, Layer } from "effect";
+import { SecureRandom, Signature } from "effect/crypto";
+import type { HttpClient } from "effect/http";
+import { Jwks } from "effect/jose";
 import type * as Caller from "./Caller.ts";
 import * as internal from "./internal/idToken.ts";
 
@@ -43,14 +46,16 @@ export class InvalidIdToken extends Data.TaggedError("InvalidIdToken")<{
  *
  * **When to use**
  *
- * Provide it under `Authenticated.layer` with {@link layerEmulator}. Implement
- * it with `Layer.succeed` to verify tokens some other way.
+ * Provide it under `Authenticated.layer` with {@link layer}, or with
+ * {@link layerEmulator} in tests. Implement it with `Layer.succeed` to verify
+ * tokens some other way.
  *
  * **Details**
  *
  * `verify` succeeds with the Caller (`uid` from `sub`, the claims as `token`,
  * the token as `rawToken`) or fails with {@link InvalidIdToken}.
  *
+ * @see {@link layer} for Firebase Auth's signed tokens
  * @see {@link layerEmulator} for the Auth emulator's unsigned tokens
  *
  * @stability unstable
@@ -92,6 +97,7 @@ export class IdTokenVerifier extends Context.Service<
  * ```
  *
  * @see {@link IdToken.layerEmulator} for minting the tokens it accepts
+ * @see {@link layer} for the real, signed tokens of Firebase Auth
  *
  * @stability unstable
  * @category layers
@@ -107,3 +113,67 @@ export const layerEmulator = (options: {
         (message) => new InvalidIdToken({ message }),
       ),
   });
+
+/**
+ * Verifies the signed ID tokens Firebase Auth issues for `projectId`, against
+ * Google's public keys.
+ *
+ * **When to use**
+ *
+ * Use in production, under `Authenticated.layer`, with an `HttpClient` that
+ * can reach `www.googleapis.com`.
+ *
+ * **Details**
+ *
+ * Fetches the key set of `securetoken@system.gserviceaccount.com` on first use
+ * and caches it for ten minutes, refetching sooner for a key id it doesn't
+ * know. Accepts only RS256 tokens signed by a key in that set, and checks the
+ * same claims as {@link layerEmulator}: `aud` is the project id, `iss` is
+ * `https://securetoken.google.com/<projectId>`, `sub` is non-empty and at most
+ * 128 characters, `exp` is in the future, and `iat` and `auth_time` are not.
+ * Anything else, including a key set it can't fetch, fails with
+ * {@link InvalidIdToken}. It doesn't check whether a token was revoked.
+ *
+ * A key set reached through a redirect is rejected. Give it a client that
+ * doesn't follow redirects, such as `FetchHttpClient.layer` with
+ * `FetchHttpClient.RequestInit` set to `{ redirect: "manual" }`, so the
+ * redirected request is never sent.
+ *
+ * @example Verifying Firebase Auth's tokens
+ * ```ts
+ * import { Layer } from "effect";
+ * import { FetchHttpClient } from "effect/http";
+ * import { Authenticated, IdTokenVerifier } from "@visiolab/effect-firebase/functions";
+ *
+ * const AuthenticatedLive = Authenticated.layer.pipe(
+ *   Layer.provide(IdTokenVerifier.layer({ projectId: "my-project" })),
+ *   Layer.provide(FetchHttpClient.layer),
+ *   Layer.provide(Layer.succeed(FetchHttpClient.RequestInit)({ redirect: "manual" })),
+ * );
+ * ```
+ *
+ * @see {@link layerEmulator} for the Auth emulator's unsigned tokens
+ *
+ * @stability unstable
+ * @category layers
+ * @since 0.4.0
+ */
+export const layer = (options: {
+  readonly projectId: string;
+}): Layer.Layer<IdTokenVerifier, never, HttpClient.HttpClient> =>
+  Layer.effect(IdTokenVerifier)(
+    Effect.map(Effect.context<Jwks.Jwks | Signature.Signature>(), (context) => ({
+      verify: (token: string) =>
+        internal.verifySigned(options.projectId, token).pipe(
+          Effect.provideContext(context),
+          Effect.mapError((message) => new InvalidIdToken({ message })),
+        ),
+    })),
+  ).pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.orDie(Jwks.layerRemote({ url: internal.googleJwksUrl })),
+        Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto)),
+      ),
+    ),
+  );
