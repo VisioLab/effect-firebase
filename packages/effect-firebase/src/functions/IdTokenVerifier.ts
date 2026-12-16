@@ -90,8 +90,9 @@ export class IdTokenVerifier extends Context.Service<
  * Accepts only tokens whose header has `alg: "none"`, and checks the same
  * claims Firebase does: `aud` is the project id, `iss` is
  * `https://securetoken.google.com/<projectId>`, `sub` is non-empty and at most
- * 128 characters, `exp` is in the future, and `iat` and `auth_time` are not.
- * Anything else fails with {@link InvalidIdToken}.
+ * 128 characters, `exp` is in the future, `auth_time` is not, and `iat` is
+ * neither in the future nor more than an hour old. Anything else fails with
+ * {@link InvalidIdToken}.
  *
  * @example Serving with the emulator's tokens
  * ```ts
@@ -137,8 +138,8 @@ export const layerEmulator = (options: {
  * know. Accepts only RS256 tokens signed by a key in that set, and checks the
  * same claims as {@link layerEmulator}: `aud` is the project id, `iss` is
  * `https://securetoken.google.com/<projectId>`, `sub` is non-empty and at most
- * 128 characters, `exp` is in the future, and `iat` and `auth_time` are not.
- * Anything else, including a key set it can't fetch, fails with
+ * 128 characters, `exp` is in the future, `auth_time` is not, and `iat` is
+ * neither in the future nor more than an hour old. Anything else, including a key set it can't fetch, fails with
  * {@link InvalidIdToken}. It doesn't check whether a token was revoked.
  *
  * A key set reached through a redirect is rejected. Give it a client that

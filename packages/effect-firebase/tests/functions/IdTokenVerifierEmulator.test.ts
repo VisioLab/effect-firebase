@@ -77,6 +77,12 @@ describe("IdTokenVerifier.layerEmulator", () => {
     }),
   );
 
+  it.effect("rejects a token issued more than an hour ago", () =>
+    Effect.gen(function* () {
+      expect(yield* rejection(token({ ...validClaims, iat: -3601 }))).toMatch(/iat/);
+    }),
+  );
+
   it.effect("rejects what isn't a JWT", () =>
     Effect.gen(function* () {
       expect(yield* rejection("not-a-jwt")).toMatch(/Base64Url/);
