@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { Rpc, RpcGroup } from "effect/rpc";
 import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import {
   Callable,
@@ -98,6 +99,21 @@ export const Fail = Callable.make("fail", {
 });
 
 export const Sleep = Callable.make("sleep", { payload: { millis: Schema.Finite } });
+
+export const RpcCallables = RpcGroup.make(
+  Rpc.make("greet", { payload: Greet.payload, success: Greet.success }),
+  Rpc.make("fail", {
+    payload: Fail.payload,
+    error: Schema.Union([
+      NameTaken,
+      Banned.pipe(Callable.errorCode("permission-denied")),
+      Unexplained,
+      CallableError.NotFound,
+      TooSlow,
+    ]),
+  }),
+  Rpc.make("sleep", { payload: Sleep.payload }),
+);
 
 export const Flaky = Callable.make("flaky", {
   success: Schema.Struct({ builds: Schema.Finite }),
