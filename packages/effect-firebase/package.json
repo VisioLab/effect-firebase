@@ -57,6 +57,8 @@
     "./functions/DocumentTrigger": "./src/functions/DocumentTrigger.ts",
     "./functions/FirebaseFunction": "./src/functions/FirebaseFunction.ts",
     "./functions/FunctionGroup": "./src/functions/FunctionGroup.ts",
+    "./logger": "./src/logger/index.ts",
+    "./logger/CloudLogging": "./src/logger/CloudLogging.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -90,6 +92,8 @@
       "./functions/DocumentTrigger": "./dist/functions/DocumentTrigger.mjs",
       "./functions/FirebaseFunction": "./dist/functions/FirebaseFunction.mjs",
       "./functions/FunctionGroup": "./dist/functions/FunctionGroup.mjs",
+      "./logger": "./dist/logger/index.mjs",
+      "./logger/CloudLogging": "./dist/logger/CloudLogging.mjs",
       "./package.json": "./package.json"
     },
     "access": "public"
