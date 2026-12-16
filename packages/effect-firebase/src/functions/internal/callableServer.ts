@@ -3,8 +3,6 @@ import { Array, Effect, Option, Schema, Scope } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import type * as CallableError from "../CallableError.ts";
-import type { Options } from "../CallableServer.ts";
-import * as Cors from "./callableCors.ts";
 import * as Protocol from "./callableProtocol.ts";
 
 type Served<Rpcs extends Rpc.Any, Tag extends Rpcs["_tag"]> = Extract<Rpcs, { readonly _tag: Tag }>;
@@ -13,7 +11,6 @@ type Served<Rpcs extends Rpc.Any, Tag extends Rpcs["_tag"]> = Extract<Rpcs, { re
 export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
   group: RpcGroup.RpcGroup<Rpcs>,
   tag: Tag,
-  options?: Options,
 ) => Effect.Effect<
   Effect.Effect<
     HttpServerResponse.HttpServerResponse,
@@ -28,7 +25,6 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
 > = Effect.fnUntraced(function* <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
   group: RpcGroup.RpcGroup<Rpcs>,
   tag: Tag,
-  options?: Options,
 ) {
   const rpc = group.requests.get(tag) as unknown as Rpc.AnyWithProps;
   const served = RpcGroup.make(rpc) as unknown as RpcGroup.RpcGroup<Served<Rpcs, Tag>>;
@@ -154,5 +150,5 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
   );
 
   // @effect-diagnostics-next-line returnEffectInGen:off
-  return Cors.cors(options?.cors ?? true)(envelopeChecked);
+  return envelopeChecked;
 });

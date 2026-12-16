@@ -43,13 +43,14 @@ Each SDK memoizes a database on the app and refuses to reopen one under settings
 
 ## The callable conformance suite
 
-`CallableServerConformance.test.ts` in `packages/functions` proves that `CallableServer.toHttpEffect` answers as `onCall` does. Each case sends the same raw HTTP request to the fixture's `onCall` Callable in the Functions emulator (`greet`, `fail`, `sleep`) and to `toHttpEffect` in process, through `HttpEffect.toWebHandler`, serving the Rpc versions of the same Callables (`RpcCallables` in the fixture's contract) with the same handlers. It compares the status, the content type, the CORS headers and the parsed body, and pins the status the emulator answers with, so a case the emulator stops serving fails rather than passes on two matching errors. It lives in `packages/functions` because only that package runs against the Functions emulator.
+`CallableServerConformance.test.ts` in `packages/functions` proves that `CallableServer.toHttpEffect` answers as `onCall` does. Each case sends the same raw HTTP request to the fixture's `onCall` Callable in the Functions emulator (`greet`, `fail`, `sleep`) and to `toHttpEffect` in process, through `HttpEffect.toWebHandler`, serving the Rpc versions of the same Callables (`RpcCallables` in the fixture's contract) with the same handlers. The server applies no CORS, so the suite wraps it in Effect's `HttpMiddleware.cors`, allowing every origin and the `POST` method, as `onCall`'s default `cors: true` does; the CORS cases, the preflight among them, test that composition. It compares the status, the content type, the CORS headers and the parsed body, and pins the status the emulator answers with, so a case the emulator stops serving fails rather than passes on two matching errors. It lives in `packages/functions` because only that package runs against the Functions emulator.
 
-- The emulator turns on `firebase-functions`' `enableCors` debug feature, which allows every origin whatever `cors` says, so the `cors` option is tested in process only, in `CallableServerCors.test.ts` of the core, against the headers the `cors` package sets.
+- The emulator turns on `firebase-functions`' `enableCors` debug feature, which allows every origin whatever `onCall`'s `cors` says, so the suite can compare only the allow-every-origin configuration.
 - Bodies are compared parsed: `onCall` writes `message` before `status`.
 
 Where the server deliberately differs from `onCall`:
 
+- Without `HttpMiddleware.cors` composed, the server sets no CORS headers and answers a preflight `OPTIONS` request `400` `Bad Request`, as any method but `POST`.
 - A preflight without `Access-Control-Request-Headers` gets an empty `Access-Control-Allow-Headers`, which Effect's `HttpMiddleware.cors` always sets, where the `cors` package sets none. Browsers send that header on every preflight of a callable, as its content type is JSON, so the suite's preflight carries it.
 - A body that isn't JSON is answered with the JSON `Bad Request` error, where the Functions Framework answers its own `400` before `onCall` runs.
 - An interrupted handler is answered `internal`, where the `firebase-functions` stack answers `unavailable`; `onCall` itself has no interrupts.
