@@ -262,12 +262,14 @@ export class TransportError extends Schema.TaggedError<
  * `deadline-exceeded` the server sends is one; the client SDK's own timeout,
  * which has the same code, is a {@link TransportError}.
  *
- * With the Effect RPC client of {@link CallableClient.layer}, it is raised as
- * a defect, not a failure: for an `{ error }` answer whose `details` decode to
- * no error the Rpc declares, or that has no `details`, and for an answer that
- * is neither `{ result }` nor `{ error }`, such as a wrong URL's `404` page,
- * whose code then follows the HTTP status. A `status` it doesn't recognise
- * gives the code `unknown`.
+ * The Effect RPC client of {@link CallableClient.layer} never raises it. For
+ * an `{ error }` answer without `details`, and for an answer that is neither
+ * `{ result }` nor `{ error }`, such as a wrong URL's `404` page, it dies with
+ * a plain `Error` named `ResponseError` instead, whose `cause` is `{ code }`.
+ * The code follows the error's `status`, or the HTTP status for an answer
+ * that is neither; a `status` it doesn't recognise gives `unknown`.
+ * `details` that decode to no error the Rpc declares die with the
+ * `Schema.SchemaError` of their decode.
  *
  * @see {@link TransportError} for a call no answer arrived for
  *

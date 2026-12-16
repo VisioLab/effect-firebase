@@ -1,18 +1,7 @@
 import { createServer } from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
 import { assert, describe, expect, it } from "@effect/vitest";
-import {
-  Array,
-  Cause,
-  Effect,
-  Exit,
-  Layer,
-  Option,
-  Record,
-  Schema,
-  SchemaAST,
-  Tracer,
-} from "effect";
+import { Array, Cause, Effect, Exit, Layer, Option, Record, Schema, Tracer } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -275,38 +264,55 @@ describe("Callables over Effect RPC", () => {
     }).pipe(Effect.provide(ServerLive)),
   );
 
-  it.live("fails a call answered with an error its contract doesn't declare with a defect", () =>
-    Effect.gen(function* () {
-      const port = yield* serve("users-find");
-      const users = yield* RpcClient.make(UsersOfAnotherContract).pipe(
-        Effect.provide(clientLayer(port)),
-      );
-      const exit = yield* Effect.exit(users["users-find"]({ id: "ada" }));
-      assert(Exit.isFailure(exit));
-      expect(Cause.squash(exit.cause)).toEqual(
-        new CallableError.ResponseError({
-          code: "not-found",
-          message: "UserMissing",
-          details: { _tag: "UserMissing", id: "ada", since: "2026-11-06T12:00:00.000Z" },
-        }),
-      );
-    }).pipe(Effect.provide(ServerLive)),
+  it.live(
+    "fails a call answered with details its contract doesn't declare with their decode's SchemaError as a defect",
+    () =>
+      Effect.gen(function* () {
+        const port = yield* serve("users-find");
+        const users = yield* RpcClient.make(UsersOfAnotherContract).pipe(
+          Effect.provide(clientLayer(port)),
+        );
+        const exit = yield* Effect.exit(users["users-find"]({ id: "ada" }));
+        assert(Exit.isFailure(exit));
+        expect(Schema.isSchemaError(Cause.squash(exit.cause))).toBe(true);
+      }).pipe(Effect.provide(ServerLive)),
   );
 
-  it.live("fails a call answered without details with a defect carrying the code", () =>
-    Effect.gen(function* () {
-      const port = yield* serve("users-crash");
-      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
-      const exit = yield* Effect.exit(users["users-crash"]({ id: "ada" }));
-      assert(Exit.isFailure(exit));
-      expect(Cause.squash(exit.cause)).toEqual(
-        new CallableError.ResponseError({
-          code: "internal",
-          message: "INTERNAL",
-          details: undefined,
-        }),
-      );
-    }).pipe(Effect.provide(ServerLive)),
+  it.live(
+    "fails a call answered without details with a ResponseError defect carrying the code and message",
+    () =>
+      Effect.gen(function* () {
+        const port = yield* serve("users-crash");
+        const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+        const exit = yield* Effect.exit(users["users-crash"]({ id: "ada" }));
+        assert(Exit.isFailure(exit));
+        const defect = Cause.squash(exit.cause);
+        assert(defect instanceof Error);
+        expect(defect.name).toBe("ResponseError");
+        expect(defect.message).toBe("INTERNAL");
+        expect(defect.cause).toEqual({ code: "internal" });
+      }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live(
+    "takes a ResponseError defect's code from the error's status and message from its message",
+    () =>
+      Effect.gen(function* () {
+        const port = yield* serveForeign(
+          HttpServerResponse.jsonUnsafe(
+            { error: { status: "NOT_FOUND", message: "No user ada" } },
+            { status: 404 },
+          ),
+        );
+        const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+        const exit = yield* Effect.exit(users["users-get"]({ id: "ada" }));
+        assert(Exit.isFailure(exit));
+        const defect = Cause.squash(exit.cause);
+        assert(defect instanceof Error);
+        expect(defect.name).toBe("ResponseError");
+        expect(defect.message).toBe("No user ada");
+        expect(defect.cause).toEqual({ code: "not-found" });
+      }).pipe(Effect.provide(ServerLive)),
   );
 
   it.live(
@@ -335,10 +341,13 @@ describe("Callables over Effect RPC", () => {
         const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
         const exit = yield* Effect.exit(users["users-get"]({ id: "ada" }));
         assert(Exit.isFailure(exit));
-        expect(Cause.squash(exit.cause)).toMatchObject({
-          _tag: "ResponseError",
-          code: "not-found",
-        });
+        const defect = Cause.squash(exit.cause);
+        assert(defect instanceof Error);
+        expect(defect.name).toBe("ResponseError");
+        expect(defect.message).toBe(
+          "The server answered 404 with neither a result nor an error; check the Callable's URL",
+        );
+        expect(defect.cause).toEqual({ code: "not-found" });
       }).pipe(Effect.provide(ServerLive)),
   );
 
@@ -348,7 +357,10 @@ describe("Callables over Effect RPC", () => {
       const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
       const exit = yield* Effect.exit(users["users-get"]({ id: "ada" }));
       assert(Exit.isFailure(exit));
-      expect(Cause.squash(exit.cause)).toMatchObject({ _tag: "ResponseError", code: "internal" });
+      const defect = Cause.squash(exit.cause);
+      assert(defect instanceof Error);
+      expect(defect.name).toBe("ResponseError");
+      expect(defect.cause).toEqual({ code: "internal" });
     }).pipe(Effect.provide(ServerLive)),
   );
 
@@ -404,15 +416,6 @@ describe("Callables over Effect RPC", () => {
       });
     }).pipe(Effect.provide(ServerLive)),
   );
-});
-
-describe("Effect's Exit schema", () => {
-  it("carries the effect/schema/Exit representation the Callable Client finds an Rpc's answer by", () => {
-    const exit = Rpc.exitSchema(Rpc.make("get", { success: Schema.String }));
-    expect(SchemaAST.resolve(exit.ast)?.representation).toMatchObject({
-      id: "effect/schema/Exit",
-    });
-  });
 });
 
 describe("CallableClient.layer", () => {
