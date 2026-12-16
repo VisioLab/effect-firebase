@@ -8,7 +8,7 @@ Each Firebase range starts at the oldest release the emulator tests passed on wh
 - `firebase` `^12.18.0 || ^13`: the Client tells an answer from a failed request by the HTTP status the SDK appends to a Callable error's message, which `@firebase/functions` 0.14, first bundled in firebase 12.18, is the first to add.
 - `firebase-functions` `^7`.
 
-`effect` is `~4.1.0`, patches only, for the reason in ADR 0002.
+`effect` is `~4.2.1`, patches only, for the reason in ADR 0002.
 
 ## Considered Options
 

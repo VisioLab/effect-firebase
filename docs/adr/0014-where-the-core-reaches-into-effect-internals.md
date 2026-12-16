@@ -1,6 +1,6 @@
 # Where the core reaches into Effect internals
 
-The core package relies on parts of Effect that are not public API, because there is no public way to do what it needs. ADR 0002 accepts this for deriving `toCodecFirestore`, and the `effect` peer range, `~4.1.0`, accepts only patch releases of the minor the packages are tested against (ADR 0005), trusting a patch to leave these internals alone. Every reliance is listed here, so that a change of Effect version knows what to check.
+The core package relies on parts of Effect that are not public API, because there is no public way to do what it needs. ADR 0002 accepts this for deriving `toCodecFirestore`, and the `effect` peer range, `~4.2.1`, accepts only patch releases of the minor the packages are tested against (ADR 0005), trusting a patch to leave these internals alone. Every reliance is listed here, so that a change of Effect version knows what to check.
 
 **`internal/schemaAST.ts`** holds the `@internal` `SchemaAST` helpers that deriving a canonical format needs, the same ones Effect uses to derive `toCodecJson`: `replaceEncoding`, `mapLink`, `replaceContextLastLink`, `applyToSelfOrLastLinkEncodingIdempotent` and `parameterFromString`. They exist at runtime but are stripped from Effect's type declarations, so each is typed there by hand. Keeping them together means a public API for canonical formats, should Effect add one, replaces that module alone.
 
