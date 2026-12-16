@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { NodeHttpServer } from "@effect/platform-node";
-import { describe, expect, it } from "@effect/vitest";
-import { Array, Effect, Layer, Logger, Option, Schema } from "effect";
+import { assert, describe, expect, it } from "@effect/vitest";
+import { Array, Effect, Formatter, Layer, Logger, Option, Schema, Tuple } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpServer } from "effect/http";
 import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 import * as Authenticated from "../../src/functions/Authenticated.ts";
@@ -116,10 +116,10 @@ describe("Authenticated", () => {
     Effect.gen(function* () {
       const port = yield* serve;
       const answers = yield* Effect.forEach(
-        ["Basic YWRhOnNlY3JldA==", "Bearer ", "Bearer"],
+        ["Basic YWRhOnNlY3JldA==", "Bearer ", "Bearer   ", "Bearer", "Bearertoken"],
         (authorization) => post(port, { authorization }),
       );
-      expect(answers).toEqual(Array.makeBy(3, () => unauthenticatedAnswer));
+      expect(answers).toEqual(Array.makeBy(5, () => unauthenticatedAnswer));
     }).pipe(Effect.provide(ServerLive)),
   );
 
@@ -134,12 +134,17 @@ describe("Authenticated", () => {
     }).pipe(Effect.provide(ServerLive)),
   );
 
-  it.live("accepts Bearer in any case", () =>
+  it.live("accepts Bearer in any case, followed by one or more spaces", () =>
     Effect.gen(function* () {
       const port = yield* serve;
       const token = yield* mint({ projectId, uid: "ada" });
-      const answer = yield* post(port, { authorization: `bEaReR ${token}` });
-      expect(answer).toMatchObject({ status: 200, body: { result: { uid: "ada" } } });
+      const answers = yield* Effect.forEach(
+        [`bearer ${token}`, `bEaReR ${token}`, `Bearer   ${token}`],
+        (authorization) => post(port, { authorization }),
+      );
+      expect(answers).toMatchObject(
+        Array.makeBy(3, () => ({ status: 200, body: { result: { uid: "ada", rawToken: token } } })),
+      );
     }).pipe(Effect.provide(ServerLive)),
   );
 
@@ -181,6 +186,35 @@ describe("Authenticated", () => {
       const error = yield* Effect.flip(users["users-whoAmI"]());
       expect(error).toEqual(new CallableError.Unauthenticated({ message: "Unauthenticated" }));
       expect(urls).toEqual([]);
+    }),
+  );
+
+  it.effect("sends the ID token in a header that renders redacted", () =>
+    Effect.gen(function* () {
+      const requests: Array<HttpClientRequest.HttpClientRequest> = [];
+      const recordingClient = HttpClient.make((request) => {
+        requests.push(request);
+        return Effect.die("the request is only recorded");
+      });
+      const token = yield* mint({ projectId, uid: "ada" });
+      const users = yield* RpcClient.make(Users).pipe(
+        Effect.provide(
+          Layer.merge(
+            CallableClient.layer({ projectId, region: "europe-west1" }).pipe(
+              Layer.provide(Layer.succeed(HttpClient.HttpClient)(recordingClient)),
+            ),
+            Authenticated.layerClient.pipe(
+              Layer.provide(Layer.succeed(IdToken.IdToken)({ get: Effect.succeedSome(token) })),
+            ),
+          ),
+        ),
+      );
+      yield* Effect.exit(users["users-whoAmI"]());
+      assert(Tuple.isTupleOf(requests, 1));
+      const [request] = requests;
+      expect(request.headers["authorization"]).toBe(`Bearer ${token}`);
+      expect(JSON.stringify(request)).not.toContain(token);
+      expect(Formatter.format(request.headers)).not.toContain(token);
     }),
   );
 

@@ -20,7 +20,7 @@
  * @stability unstable
  * @since 0.4.0
  */
-import { Effect, Layer, Option } from "effect";
+import { Array, Effect, Layer, Option, Schema, SchemaGetter, SchemaTransformation } from "effect";
 import { Headers } from "effect/http";
 import { RpcMiddleware } from "effect/rpc";
 import * as CallableError from "./CallableError.ts";
@@ -72,7 +72,30 @@ export class Authenticated extends RpcMiddleware.Service<
   requiredForClient: true,
 }) {}
 
-const bearer = /^Bearer (.+)$/i;
+const Scheme = Schema.String.pipe(
+  Schema.decodeTo(Schema.String, SchemaTransformation.toLowerCase()),
+  Schema.decodeTo(Schema.Literal("bearer")),
+);
+
+const SchemeSpacesAndToken = Schema.TupleWithRest(Schema.Tuple([Scheme]), [
+  Schema.Literal(""),
+  Schema.NonEmptyString,
+]);
+
+const BearerToken = Schema.String.pipe(
+  Schema.decodeTo(Schema.Array(Schema.String), {
+    decode: SchemaGetter.split({ separator: " " }),
+    encode: SchemaGetter.transform(Array.join(" ")),
+  }),
+  Schema.decodeTo(SchemeSpacesAndToken),
+  Schema.decodeTo(Schema.NonEmptyString, {
+    decode: SchemaGetter.transform(Array.lastNonEmpty),
+    encode: SchemaGetter.transform((token) => ["bearer", token] as const),
+  }),
+  Schema.decodeTo(Schema.RedactedFromValue(Schema.String)),
+);
+
+const AuthorizationHeader = Schema.Struct({ authorization: BearerToken });
 
 /**
  * The server half of {@link Authenticated}: verifies the call's ID token and
@@ -85,11 +108,12 @@ const bearer = /^Bearer (.+)$/i;
  *
  * **Details**
  *
- * Reads `Authorization: Bearer <token>`, with `Bearer` in any case, and
- * verifies the token with the `IdTokenVerifier`. A missing or malformed header
- * or a token that doesn't verify fails the call with
+ * Reads `Authorization: Bearer <token>` as RFC 9110 defines it: `Bearer` in
+ * any case, then one or more spaces, then the token. It hands the token to the
+ * `IdTokenVerifier` as a `Redacted<string>`. A missing or malformed header or
+ * a token that doesn't verify fails the call with
  * `CallableError.Unauthenticated` (401). The reason is logged as a warning and
- * never sent to the client.
+ * never sent to the client. A malformed header is logged without its value.
  *
  * @example Serving with the emulator's tokens
  * ```ts
@@ -112,20 +136,14 @@ export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVer
     Effect.gen(function* () {
       const verifier = yield* IdTokenVerifier.IdTokenVerifier;
       const callerOf = (headers: Headers.Headers) =>
-        Option.match(
-          Option.flatMap(Headers.get(headers, "authorization"), (header) =>
-            Option.fromNullishOr(bearer.exec(header)?.[1]),
+        Schema.decodeUnknownEffect(AuthorizationHeader)(headers).pipe(
+          Effect.mapError(
+            () =>
+              new IdTokenVerifier.InvalidIdToken({
+                message: "The Authorization header isn't Bearer <ID token>",
+              }),
           ),
-          {
-            onNone: () =>
-              Effect.fail(
-                new IdTokenVerifier.InvalidIdToken({
-                  message: "The Authorization header isn't Bearer <ID token>",
-                }),
-              ),
-            onSome: verifier.verify,
-          },
-        ).pipe(
+          Effect.flatMap(({ authorization }) => verifier.verify(authorization)),
           Effect.tapError((error) =>
             Effect.logWarning(`Rejected an unauthenticated call: ${error.message}`),
           ),
@@ -151,7 +169,9 @@ export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVer
  * `Authorization: Bearer <token>`. When the `IdToken` gives `none`, the call
  * fails with `CallableError.Unauthenticated` and no request is sent. An
  * `IdToken` provided around a call takes precedence over the one this layer
- * was built with.
+ * was built with. Effect's `Headers` redact `authorization` when they are
+ * logged, traced or turned into JSON, so the token isn't shown in clear unless
+ * `Headers.CurrentRedactedNames` is set to a list without it.
  *
  * @example Calling as a signed-in user
  * ```ts
