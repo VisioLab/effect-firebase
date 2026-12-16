@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Effect, Layer, Logger, Option, Redacted, Schema, String } from "effect";
 import { SecureRandom, Signature } from "effect/crypto";
+import { Base64Url } from "effect/encoding";
 import { HttpClient, HttpClientResponse, HttpEffect } from "effect/http";
 import { Jwk, Jwt } from "effect/jose";
 import { Rpc, RpcGroup } from "effect/rpc";
@@ -213,6 +214,33 @@ describe("IdTokenVerifier.layer", () => {
       );
       expect(yield* rejection(futureIat, [publicJwk])).toMatch(/iat/);
       expect(yield* rejection(futureAuthTime, [publicJwk])).toMatch(/auth_time/);
+    }).pipe(Effect.provide(CryptoLive)),
+  );
+
+  it.live("rejects a token issued more than an hour ago", () =>
+    Effect.gen(function* () {
+      const { publicJwk, privateKey } = yield* signingKey;
+      const now = yield* nowInSeconds;
+      const token = yield* signed({ ...validClaims(now), iat: now - 3601 }, privateKey);
+      expect(yield* rejection(token, [publicJwk])).toMatch(/iat/);
+    }).pipe(Effect.provide(CryptoLive)),
+  );
+
+  it.live("logs a malformed token's rejection without the token's content", () =>
+    Effect.gen(function* () {
+      const { publicJwk, privateKey } = yield* signingKey;
+      const [header, , signature] = String.split(
+        yield* signed(validClaims(yield* nowInSeconds), privateKey),
+        ".",
+      );
+      const undecodable = "eyJzdWIiOiJhZGEifQ!";
+      const notJson = Base64Url.encode("secret-payload-text");
+      const logged = yield* Effect.forEach(
+        [`${header}.${undecodable}.${signature}`, `${header}.${notJson}.${signature}`],
+        (token) => rejection(token, [publicJwk]),
+      );
+      expect(Array.join(logged, "\n")).not.toMatch(/eyJzdWIiOiJhZGEifQ|secret-payload-text/);
+      expect(Array.join(logged, "\n")).not.toContain(notJson);
     }).pipe(Effect.provide(CryptoLive)),
   );
 });
