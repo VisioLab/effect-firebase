@@ -6,7 +6,7 @@ status: accepted
 
 Callables are built on Effect RPC (`effect/rpc`): the contract, the Callable Handlers and the Callable Middleware are plain Effect RPC, and this library ships the Firebase callable protocol as an `RpcServer.Protocol` and an `RpcClient.Protocol`, plus the middleware and verifiers Firebase needs. The previous stack mirrored Effect RPC one to one, so keeping our own meant maintaining a parallel copy; Effect RPC's `@stability unstable` marking was accepted as the cost.
 
-The protocol is served from an Effect `HttpEffect`, not from `firebase-functions`' `onCall`, so any host can serve it (Cloud Functions, Cloud Run, a plain Node server, tests without the emulator). The library therefore owns what `onCall` did: CORS, Auth token and App Check verification.
+The protocol is served from an Effect `HttpEffect`, not from `firebase-functions`' `onCall`, so any host can serve it (Cloud Functions, Cloud Run, a plain Node server, tests without the emulator). The library therefore owns Auth token and App Check verification, which `onCall` did. CORS is composed by the app with Effect's `HttpMiddleware.cors`, as for any `HttpEffect`, rather than mirrored as an `onCall`-style option on the server.
 
 Compatibility with the native Firebase SDKs is a hard constraint, not a goal: any client built on a Firebase SDK's `httpsCallable` (web, iOS, Android, Flutter), including released app versions, must call a Callable at `https://<region>-<project>.cloudfunctions.net/<name>` unchanged. Where Effect RPC's defaults disagree with the callable protocol, the protocol wins.
 

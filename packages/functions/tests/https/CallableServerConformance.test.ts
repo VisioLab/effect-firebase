@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Array, Effect, Record as Record_ } from "effect";
-import { HttpEffect } from "effect/http";
+import { HttpEffect, HttpMiddleware } from "effect/http";
 import type { Rpc, RpcGroup } from "effect/rpc";
 import { CallableError, CallableServer } from "@visiolab/effect-firebase/functions";
 import {
@@ -67,10 +67,15 @@ const answerOf = (response: Response) =>
     };
   });
 
+const corsAsOnCallByDefault = HttpMiddleware.cors({
+  allowedOrigins: () => true,
+  allowedMethods: ["POST"],
+});
+
 const inProcess = (tag: Tag, init: RequestInit) =>
   Effect.gen(function* () {
     const httpEffect = yield* CallableServer.toHttpEffect(RpcCallables, tag);
-    const handler = HttpEffect.toWebHandler(httpEffect);
+    const handler = HttpEffect.toWebHandler(corsAsOnCallByDefault(httpEffect));
     const response = yield* Effect.promise(() =>
       handler(new Request(`http://localhost/${tag}`, init)),
     );
@@ -242,7 +247,7 @@ const cases: ReadonlyArray<Case> = [
   },
 ];
 
-describe("CallableServer.toHttpEffect, against onCall in the Functions emulator", () => {
+describe("CallableServer.toHttpEffect under HttpMiddleware.cors, against onCall in the Functions emulator", () => {
   for (const { name, tag, init, status } of cases) {
     it.live(`answers ${name} as onCall does`, () =>
       Effect.gen(function* () {
