@@ -20,6 +20,8 @@ import { SecureRandom, Signature } from "effect/crypto";
 import type { HttpClient } from "effect/http";
 import { Jwks } from "effect/jose";
 import type * as Caller from "./Caller.ts";
+// oxlint-disable-next-line no-unused-vars
+import type * as IdToken from "./IdToken.ts";
 import * as internal from "./internal/idToken.ts";
 
 /**

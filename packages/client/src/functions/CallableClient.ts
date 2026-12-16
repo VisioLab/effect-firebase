@@ -244,6 +244,7 @@ const method = (
  * @see {@link ClientFunctions.ClientFunctions} for the region and emulator it calls
  * @see {@link Functions.make} for serving a Callable in no group
  * @see {@link Functions.group} for serving the members of a group
+ * @see `CallableClient.layer` in `@visiolab/effect-firebase/functions` for calling Callables served over Effect RPC with `RpcClient.make` and no Firebase SDK
  *
  * @stability unstable
  * @category constructors

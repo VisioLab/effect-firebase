@@ -13,31 +13,48 @@ import { type Rpc, RpcSerialization } from "effect/rpc";
 import type * as CallableError from "../CallableError.ts";
 
 /** @internal */
-export const errorMembers = (rpc: Rpc.AnyWithProps): ReadonlyArray<SchemaAST.AST> => {
-  const flatten = (ast: SchemaAST.AST): ReadonlyArray<SchemaAST.AST> =>
-    SchemaAST.isUnion(ast) ? Array.flatMap(ast.types, flatten) : [ast];
-  return pipe(
+/** @internal */
+export interface ErrorMember {
+  readonly ast: SchemaAST.AST;
+  readonly code: CallableError.ErrorCode;
+}
+
+const annotatedCode = (ast: SchemaAST.AST): Option.Option<CallableError.ErrorCode> =>
+  Option.fromUndefinedOr(SchemaAST.resolve(ast)?.callableErrorCode);
+
+const membersOf = (
+  ast: SchemaAST.AST,
+  unionCode: Option.Option<CallableError.ErrorCode>,
+): ReadonlyArray<ErrorMember> => {
+  const code = Option.orElse(annotatedCode(ast), () => unionCode);
+  return SchemaAST.isUnion(ast)
+    ? Array.flatMap(ast.types, (member) => membersOf(member, code))
+    : [{ ast, code: Option.getOrElse(code, (): CallableError.ErrorCode => "internal") }];
+};
+
+/** @internal */
+export const errorMembers = (rpc: Rpc.AnyWithProps): ReadonlyArray<ErrorMember> =>
+  pipe(
     Array.fromIterable(rpc.middlewares),
     Array.map((middleware) => middleware.error.ast),
     Array.prepend(rpc.errorSchema.ast),
-    Array.flatMap(flatten),
-    Array.filter((ast) => !SchemaAST.isNever(ast)),
+    Array.flatMap((ast) => membersOf(ast, Option.none())),
+    Array.filter(({ ast }) => !SchemaAST.isNever(ast)),
   );
-};
 
 /** @internal */
-export const errorCode = (ast: SchemaAST.AST): CallableError.ErrorCode =>
-  SchemaAST.resolve(ast)?.callableErrorCode ?? "internal";
+export const stringMessage = (value: unknown): Option.Option<string> =>
+  Predicate.hasProperty(value, "message") && Predicate.isString(value.message)
+    ? Option.some(value.message)
+    : Option.none();
 
 /** @internal */
-export const errorMessage = (details: unknown): string => {
-  if (Predicate.hasProperty(details, "message") && Predicate.isString(details.message)) {
-    return details.message;
-  }
-  return Predicate.hasProperty(details, "_tag") && Predicate.isString(details._tag)
-    ? details._tag
-    : "INTERNAL";
-};
+export const errorMessage = (details: unknown): string =>
+  Option.getOrElse(stringMessage(details), () =>
+    Predicate.hasProperty(details, "_tag") && Predicate.isString(details._tag)
+      ? details._tag
+      : "INTERNAL",
+  );
 
 /** @internal */
 export const httpStatus: Record<CallableError.ErrorCode, number> = {
@@ -64,6 +81,36 @@ export const canonicalStatus = (code: CallableError.ErrorCode): string =>
   String_.toUpperCase(String_.replaceAll(code, "-", "_"));
 
 /** @internal */
+export const codeOfCanonicalStatus = (status: unknown): CallableError.ErrorCode =>
+  Option.getOrElse(
+    Array.findFirst(Record_.keys(httpStatus), (code) => canonicalStatus(code) === status),
+    (): CallableError.ErrorCode => "unknown",
+  );
+
+const codesOfHttpStatus: Record<string, CallableError.ErrorCode> = {
+  400: "invalid-argument",
+  401: "unauthenticated",
+  403: "permission-denied",
+  404: "not-found",
+  409: "aborted",
+  429: "resource-exhausted",
+  499: "cancelled",
+  500: "internal",
+  501: "unimplemented",
+  503: "unavailable",
+  504: "deadline-exceeded",
+};
+
+/** @internal */
+export const codeOfHttpStatus = (status: number): CallableError.ErrorCode =>
+  status >= 200 && status < 300
+    ? "internal"
+    : Option.getOrElse(
+        Record_.get(codesOfHttpStatus, String(status)),
+        (): CallableError.ErrorCode => "unknown",
+      );
+
+/** @internal */
 export interface ErrorBody {
   readonly status: string;
   readonly message: string;
@@ -83,7 +130,8 @@ export const codecFor = Schema.toCodecJson as RpcSerialization.CodecFor;
 
 const textDecoder = new TextDecoder();
 
-const parseJson = (text: string): unknown => {
+/** @internal */
+export const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text);
   } catch {
@@ -139,6 +187,9 @@ export const serialization = RpcSerialization.RpcSerialization.of({
         headers: [],
       },
     ],
-    encode: (responses) => JSON.stringify(Array.isArray(responses) ? responses[0] : responses),
+    encode: (responses) =>
+      JSON.stringify(
+        Array.isArray(responses) ? Option.getOrUndefined(Array.head(responses)) : responses,
+      ),
   }),
 });

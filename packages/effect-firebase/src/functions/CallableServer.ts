@@ -31,6 +31,10 @@
 import type { Effect, Scope } from "effect";
 import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { Rpc, RpcGroup } from "effect/rpc";
+// oxlint-disable-next-line no-unused-vars
+import type { RpcServer } from "effect/rpc";
+// oxlint-disable-next-line no-unused-vars
+import type * as CallableClient from "./CallableClient.ts";
 import * as internal from "./internal/callableServer.ts";
 
 /**
@@ -41,9 +45,9 @@ import * as internal from "./internal/callableServer.ts";
  * `cors` takes the values `onCall`'s `cors` option takes, with the same
  * meaning. It defaults to `true`, which allows every origin. A string allows
  * only that origin, a `RegExp` the origins it matches, and an array the
- * origins any of its members allows. `false`, `""` or an empty array turns
- * CORS off, so a preflight `OPTIONS` request is answered `400` as any other
- * method but `POST`.
+ * origins any of its members allows, so an empty array answers a preflight
+ * but allows no origin. `false` or `""` turns CORS off, so a preflight
+ * `OPTIONS` request is answered `400` as any other method but `POST`.
  *
  * @stability unstable
  * @category models
@@ -93,9 +97,10 @@ export interface Options {
  * - a Payload that doesn't decode is answered `400` with an
  *   `INVALID_ARGUMENT` error
  * - an error the Callable or its middleware declares is answered with the
- *   status of its `callableErrorCode` annotation, or `500` `INTERNAL` without
- *   one, as `{ error: { status, message, details } }`: `details` is the
- *   encoded error, `message` its `message` field, else its `_tag`
+ *   status of its `callableErrorCode` annotation, else that of the nearest
+ *   union it is a member of, or `500` `INTERNAL` without one, as
+ *   `{ error: { status, message, details } }`: `details` is the encoded
+ *   error, `message` its `message` field, else its `_tag`
  * - a defect is answered `500` with an `INTERNAL` error and no details
  *
  * Each call runs in a span named `CallableFunction.<tag>`, with the attribute

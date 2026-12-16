@@ -9,9 +9,9 @@ const reject = (reason: string) => Effect.fail(reason);
 
 const issuerOf = (projectId: string) => `https://securetoken.google.com/${projectId}`;
 
-const decodeJsonObject = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
-);
+const Claims = Schema.Record(Schema.String, Schema.Unknown);
+
+const decodeJsonObject = Schema.decodeUnknownOption(Schema.fromJsonString(Claims));
 
 const decodeSegment = (segment: string) =>
   Result.match(Base64Url.decodeString(segment), {
@@ -46,6 +46,19 @@ export const nowInSeconds: Effect.Effect<number> = Effect.map(Clock.currentTimeM
   Math.floor(millis / 1000),
 );
 
+const callerOf = (
+  projectId: string,
+  token: string,
+  claims: Readonly<Record<string, unknown>>,
+): Effect.Effect<Caller.Caller, string> =>
+  Effect.flatMap(nowInSeconds, (now) =>
+    Effect.map(checkClaims(projectId, claims, now), (uid) => ({
+      uid,
+      token: claims,
+      rawToken: token,
+    })),
+  );
+
 /** @internal */
 export const verifyUnsigned = (
   projectId: string,
@@ -59,21 +72,13 @@ export const verifyUnsigned = (
     onSome: ([header, claims]) =>
       header["alg"] !== "none"
         ? reject(`The ID token is signed with ${String(header["alg"])}, not unsigned`)
-        : Effect.flatMap(nowInSeconds, (now) =>
-            Effect.map(checkClaims(projectId, claims, now), (uid) => ({
-              uid,
-              token: claims,
-              rawToken: token,
-            })),
-          ),
+        : callerOf(projectId, token, claims),
   });
 };
 
 /** @internal */
 export const googleJwksUrl =
   "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
-
-const Claims = Schema.Record(Schema.String, Schema.Unknown);
 
 /** @internal */
 export const verifySigned = (
@@ -86,15 +91,7 @@ export const verifySigned = (
     audience: projectId,
   }).pipe(
     Effect.mapError(({ message }) => message),
-    Effect.flatMap(({ claims }) =>
-      Effect.flatMap(nowInSeconds, (now) =>
-        Effect.map(checkClaims(projectId, claims, now), (uid) => ({
-          uid,
-          token: claims,
-          rawToken: token,
-        })),
-      ),
-    ),
+    Effect.flatMap(({ claims }) => callerOf(projectId, token, claims)),
   );
 
 /** @internal */

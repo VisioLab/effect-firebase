@@ -1,19 +1,17 @@
 /** @internal */
 import {
-  Array,
   Effect,
   Exit,
   Layer,
   Option,
   Predicate,
-  Record,
   Schema,
   SchemaAST,
   SchemaParser,
   SchemaTransformation,
 } from "effect";
 import { HttpBody, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
-import { RpcClient, RpcClientError, RpcMessage, type RpcSerialization } from "effect/rpc";
+import { RpcClient, RpcClientError, type RpcMessage, type RpcSerialization } from "effect/rpc";
 import * as CallableError from "../CallableError.ts";
 import * as Protocol from "./callableProtocol.ts";
 
@@ -26,24 +24,14 @@ const isExitSchema = (schema: Schema.Top): schema is Schema.Codec<unknown, unkno
   );
 };
 
-const errorCodeOf = (status: unknown): CallableError.ErrorCode =>
-  Option.getOrElse(
-    Array.findFirst(
-      Record.keys(Protocol.httpStatus),
-      (code) => Protocol.canonicalStatus(code) === status,
-    ),
-    (): CallableError.ErrorCode => "unknown",
-  );
-
 const undeclaredAnswer = (error: unknown) => {
-  const code = errorCodeOf(Predicate.hasProperty(error, "status") ? error.status : undefined);
+  const code = Protocol.codeOfCanonicalStatus(
+    Predicate.hasProperty(error, "status") ? error.status : undefined,
+  );
   return Exit.die(
     new CallableError.ResponseError({
       code,
-      message:
-        Predicate.hasProperty(error, "message") && Predicate.isString(error.message)
-          ? error.message
-          : code,
+      message: Option.getOrElse(Protocol.stringMessage(error), () => code),
       details: Predicate.hasProperty(error, "details") ? error.details : undefined,
     }),
   );
@@ -83,15 +71,22 @@ const transportError = (error: HttpClientError.HttpClientError) =>
     reason: HttpClientError.HttpClientErrorSchema.fromHttpClientError(error),
   });
 
-const responseDefect = (message: string, cause: unknown) =>
-  new RpcClientError.RpcClientError({
-    reason: new RpcClientError.RpcClientDefect({ message, cause }),
-  });
+const notAnEnvelope = (status: number) => ({
+  error: {
+    status: Protocol.canonicalStatus(Protocol.codeOfHttpStatus(status)),
+    message: `The server answered ${status} with neither a result nor an error; check the Callable's URL`,
+  },
+});
 
-const toExit = (body: unknown): RpcMessage.ResponseExitEncoded["exit"] =>
-  Predicate.hasProperty(body, "result")
-    ? { _tag: "Success", value: body.result }
-    : (body as RpcMessage.ResponseExitEncoded["exit"]);
+const successOrErrorOfAnswer = (
+  status: number,
+  text: string,
+): RpcMessage.ResponseExitEncoded["exit"] => {
+  const body = Protocol.parseJson(text);
+  if (Predicate.hasProperty(body, "result")) return { _tag: "Success", value: body.result };
+  const answer = Predicate.hasProperty(body, "error") ? body : notAnEnvelope(status);
+  return answer as unknown as RpcMessage.ResponseExitEncoded["exit"];
+};
 
 /** @internal */
 export const layer = (
@@ -109,18 +104,12 @@ export const layer = (
               HttpClientRequest.setBody(HttpBody.jsonUnsafe({ data: request.payload })),
             );
             return client.execute(post).pipe(
-              Effect.flatMap((response) => response.json),
+              Effect.flatMap((response) =>
+                Effect.map(response.text, (text) => successOrErrorOfAnswer(response.status, text)),
+              ),
               Effect.mapError(transportError),
-              Effect.flatMap((body) =>
-                Predicate.hasProperty(body, "result") || Predicate.hasProperty(body, "error")
-                  ? writeResponse(clientId, {
-                      _tag: "Exit",
-                      requestId: request.id,
-                      exit: toExit(body),
-                    })
-                  : Effect.fail(
-                      responseDefect("The Callable answered neither result nor error", body),
-                    ),
+              Effect.flatMap((exit) =>
+                writeResponse(clientId, { _tag: "Exit", requestId: request.id, exit }),
               ),
             );
           },
