@@ -153,7 +153,7 @@ describe("Authenticated", () => {
       const otherProject = yield* mint({ projectId: "another-project", uid: "ada" });
       const answer = yield* post(port, { authorization: `Bearer ${otherProject}` });
       expect(lines).toContainEqual(
-        expect.stringMatching(/^Warn: .*aud isn't demo-effect-firebase/),
+        expect.stringMatching(/^Warn: .*Expected "demo-effect-firebase"\n {2}at \[1\]\["aud"\]/),
       );
       expect(answer).toEqual(unauthenticatedAnswer);
     }).pipe(Effect.provide(ServerLive)),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, String } from "effect";
+import { Effect, Schema, String } from "effect";
 import { Base64Url } from "effect/encoding";
 import * as IdTokenVerifier from "../../src/functions/IdTokenVerifier.ts";
 
@@ -40,7 +40,7 @@ describe("IdTokenVerifier.layerEmulator", () => {
 
   it.effect("rejects a signed token", () =>
     Effect.gen(function* () {
-      expect(yield* rejection(token(validClaims, { alg: "RS256" }))).toMatch(/RS256/);
+      expect(yield* rejection(token(validClaims, { alg: "RS256" }))).toMatch(/alg/);
     }),
   );
 
@@ -66,7 +66,7 @@ describe("IdTokenVerifier.layerEmulator", () => {
 
   it.effect("rejects an expired token", () =>
     Effect.gen(function* () {
-      expect(yield* rejection(token({ ...validClaims, exp: 0 }))).toMatch(/expired/);
+      expect(yield* rejection(token({ ...validClaims, exp: 0 }))).toMatch(/exp/);
     }),
   );
 
@@ -79,8 +79,22 @@ describe("IdTokenVerifier.layerEmulator", () => {
 
   it.effect("rejects what isn't a JWT", () =>
     Effect.gen(function* () {
-      expect(yield* rejection("not-a-jwt")).toMatch(/isn't a JWT/);
-      expect(yield* rejection("a.b.c")).toMatch(/isn't a JWT/);
+      expect(yield* rejection("not-a-jwt")).toMatch(/Base64Url/);
+      expect(yield* rejection("a.b.c")).toMatch(/Base64Url|JSON/);
+      expect(yield* rejection(String.slice(0, -1)(token(validClaims)))).toMatch(
+        /Missing key\n {2}at \[2\]/,
+      );
+      expect(yield* rejection(`${token(validClaims)}.extra`)).toMatch(
+        /excess property\n {2}at \[3\]/,
+      );
+    }),
+  );
+
+  it.effect("keeps the schema's failure as the cause of the rejection", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(verify(token({ ...validClaims, sub: "" })));
+      expect(Schema.isSchemaError(error.cause)).toBe(true);
+      expect(error.message).toMatch(/sub/);
     }),
   );
 });
