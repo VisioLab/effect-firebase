@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # Callables are Effect RPC served over the callable protocol
