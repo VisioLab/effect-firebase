@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest";
+import { assert, describe, expect, it } from "@effect/vitest";
 import {
   Array,
   Cause,
@@ -236,16 +236,22 @@ describe("CloudLogging", () => {
 
   it.effect("replaces the loggers with itself and the span-event logger", () =>
     Effect.gen(function* () {
-      const outer = Logger.make(() => {});
-      const loggers = yield* Effect.withFiber((fiber) =>
-        Effect.succeed(fiber.getRef(Logger.CurrentLoggers)),
-      ).pipe(
-        Effect.provide(CloudLogging.layer({ projectId: project })),
-        Effect.provideService(Logger.CurrentLoggers, new Set([outer])),
-      );
-      expect(loggers.size).toBe(2);
-      expect(loggers.has(outer)).toBe(false);
-      expect(loggers.has(Logger.tracerLogger)).toBe(true);
+      const outerMessages: Array<unknown> = [];
+      const outer = Logger.make(({ message }) => {
+        outerMessages.push(message);
+      });
+      const { value: span, log } = yield* captured(
+        Effect.log("hello").pipe(
+          Effect.andThen(Effect.currentSpan),
+          Effect.withSpan("request"),
+          Effect.orDie,
+        ),
+      ).pipe(Effect.provideService(Logger.CurrentLoggers, new Set([outer])));
+      expect(log).toHaveLength(1);
+      expect(log[0]).toMatchObject({ message: "hello" });
+      expect(outerMessages).toEqual([]);
+      assert(span instanceof Tracer.NativeSpan);
+      expect(span.events).toEqual([["hello", expect.any(BigInt), expect.anything()]]);
     }),
   );
 

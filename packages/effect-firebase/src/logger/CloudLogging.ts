@@ -180,14 +180,15 @@ export const layer = (options: Options): Layer.Layer<never> =>
  *
  * **When to use**
  *
- * Use on a host that sets `GOOGLE_CLOUD_PROJECT`, such as Cloud Run, or with a
- * `ConfigProvider` of your own. To pass the project id yourself, use
- * {@link layer}.
+ * Use when `GOOGLE_CLOUD_PROJECT` is set, or with a `ConfigProvider` of your
+ * own. To pass the project id yourself, use {@link layer}.
  *
  * **Details**
  *
  * Fails with a `Config.ConfigError` when built if `GOOGLE_CLOUD_PROJECT` is
  * missing or empty, so logs are never written without their trace links.
+ * Cloud Run doesn't set `GOOGLE_CLOUD_PROJECT`; set it on the service yourself,
+ * for example with `gcloud run deploy --set-env-vars GOOGLE_CLOUD_PROJECT=<project>`.
  *
  * @example Logging on Cloud Run
  * ```ts

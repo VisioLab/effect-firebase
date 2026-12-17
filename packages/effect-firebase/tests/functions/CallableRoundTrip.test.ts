@@ -60,6 +60,18 @@ const UsersWithNumericIds = RpcGroup.make(
   Rpc.make("get", { payload: { id: Schema.Finite }, success: User }),
 ).prefix("users-");
 
+class OverLimit extends Schema.TaggedError<OverLimit, { readonly brand: unique symbol }>()(
+  "OverLimit",
+  { limit: Schema.Finite },
+) {}
+
+const Counts = RpcGroup.make(Rpc.make("count", { success: Schema.Finite, error: OverLimit }));
+
+const int64 = (value: string) => ({
+  "@type": "type.googleapis.com/google.protobuf.Int64Value",
+  value,
+});
+
 const UsersOfAnotherContract = RpcGroup.make(
   Rpc.make("find", { payload: { id: Schema.String }, success: User }),
 ).prefix("users-");
@@ -137,6 +149,35 @@ describe("Callables over Effect RPC", () => {
         status: 400,
         body: { error: { status: "INVALID_ARGUMENT", message: "The Payload didn't decode" } },
       });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("decodes the Payload once per call", () =>
+    Effect.gen(function* () {
+      const decoded: Array<string> = [];
+      const Tickets = RpcGroup.make(
+        Rpc.make("redeem", {
+          payload: {
+            ticket: Schema.String.check(
+              Schema.makeFilter((ticket: string) => {
+                decoded.push(ticket);
+                return true;
+              }),
+            ),
+          },
+        }),
+      );
+      const httpEffect = yield* CallableServer.toHttpEffect(Tickets, "redeem").pipe(
+        Effect.provide(Tickets.toLayer({ redeem: () => Effect.void })),
+      );
+      yield* HttpServer.serveEffect(httpEffect);
+      const { address } = yield* HttpServer.HttpServer;
+      const port = "port" in address ? address.port : 0;
+      expect(yield* post(port, "/", { data: { ticket: "t1" } })).toEqual({
+        status: 200,
+        body: { result: null },
+      });
+      expect(decoded).toEqual(["t1"]);
     }).pipe(Effect.provide(ServerLive)),
   );
 
@@ -356,6 +397,66 @@ describe("Callables over Effect RPC", () => {
       const port = yield* serveForeign(HttpServerResponse.jsonUnsafe({ data: "hello" }));
       const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
       const exit = yield* Effect.exit(users["users-get"]({ id: "ada" }));
+      assert(Exit.isFailure(exit));
+      const defect = Cause.squash(exit.cause);
+      assert(defect instanceof Error);
+      expect(defect.name).toBe("ResponseError");
+      expect(defect.cause).toEqual({ code: "internal" });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call answered with both an error and a result with the error", () =>
+    Effect.gen(function* () {
+      const port = yield* serveForeign(
+        HttpServerResponse.jsonUnsafe({
+          result: { name: "ada", createdAt: "2026-11-06T12:00:00.000Z" },
+          error: { status: "PERMISSION_DENIED", message: "denied" },
+        }),
+      );
+      const users = yield* RpcClient.make(Users).pipe(Effect.provide(clientLayer(port)));
+      const exit = yield* Effect.exit(users["users-get"]({ id: "ada" }));
+      assert(Exit.isFailure(exit));
+      const defect = Cause.squash(exit.cause);
+      assert(defect instanceof Error);
+      expect(defect.message).toBe("denied");
+      expect(defect.cause).toEqual({ code: "permission-denied" });
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("decodes numbers a server sent as Int64Value in the result", () =>
+    Effect.gen(function* () {
+      const port = yield* serveForeign(HttpServerResponse.jsonUnsafe({ result: int64("42") }));
+      const counts = yield* RpcClient.make(Counts).pipe(Effect.provide(clientLayer(port)));
+      expect(yield* counts.count()).toBe(42);
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("decodes numbers a server sent as Int64Value in the error's details", () =>
+    Effect.gen(function* () {
+      const port = yield* serveForeign(
+        HttpServerResponse.jsonUnsafe(
+          {
+            error: {
+              status: "RESOURCE_EXHAUSTED",
+              message: "OverLimit",
+              details: { _tag: "OverLimit", limit: int64("10") },
+            },
+          },
+          { status: 429 },
+        ),
+      );
+      const counts = yield* RpcClient.make(Counts).pipe(Effect.provide(clientLayer(port)));
+      expect(yield* Effect.flip(counts.count())).toEqual(new OverLimit({ limit: 10 }));
+    }).pipe(Effect.provide(ServerLive)),
+  );
+
+  it.live("fails a call answered with a value of an unknown @type with a defect", () =>
+    Effect.gen(function* () {
+      const port = yield* serveForeign(
+        HttpServerResponse.jsonUnsafe({ result: { "@type": "unknown", value: "42" } }),
+      );
+      const counts = yield* RpcClient.make(Counts).pipe(Effect.provide(clientLayer(port)));
+      const exit = yield* Effect.exit(counts.count());
       assert(Exit.isFailure(exit));
       const defect = Cause.squash(exit.cause);
       assert(defect instanceof Error);

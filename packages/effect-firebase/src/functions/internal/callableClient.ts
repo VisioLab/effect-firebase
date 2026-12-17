@@ -16,9 +16,19 @@ const responseError = (code: string, message: string): ExitEncoded => {
   return encodeExit(Exit.die(defect));
 };
 
+const exitOfValue = (
+  value: unknown,
+  exitOf: (decoded: unknown) => Exit.Exit<unknown, unknown>,
+): ExitEncoded =>
+  Option.match(Protocol.unwrapNumbers(value), {
+    onNone: () =>
+      responseError("internal", "The answer holds a value that can't be decoded from JSON"),
+    onSome: (decoded) => encodeExit(exitOf(decoded)),
+  });
+
 const exitOfError = (error: unknown): ExitEncoded => {
   if (Predicate.hasProperty(error, "details") && error.details !== undefined) {
-    return encodeExit(Exit.fail(error.details));
+    return exitOfValue(error.details, Exit.fail);
   }
   const code = Protocol.codeOfCanonicalStatus(
     Predicate.hasProperty(error, "status") ? error.status : undefined,
@@ -31,8 +41,8 @@ const exitOfError = (error: unknown): ExitEncoded => {
 
 const exitOfAnswer = (status: number, text: string): ExitEncoded => {
   const body = Protocol.parseJson(text);
-  if (Predicate.hasProperty(body, "result")) return encodeExit(Exit.succeed(body.result));
   if (Predicate.hasProperty(body, "error")) return exitOfError(body.error);
+  if (Predicate.hasProperty(body, "result")) return exitOfValue(body.result, Exit.succeed);
   return responseError(
     Protocol.codeOfHttpStatus(status),
     `The server answered ${status} with neither a result nor an error; check the Callable's URL`,

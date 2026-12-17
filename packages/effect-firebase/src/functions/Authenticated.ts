@@ -174,7 +174,7 @@ export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVer
  * logged, traced or turned into JSON, so the token isn't shown in clear unless
  * `Headers.CurrentRedactedNames` is set to a list without it.
  *
- * @example Calling as a signed-in user
+ * @example Calling the emulator as a signed-in user
  * ```ts
  * import { Effect, Layer, Schema } from "effect";
  * import { FetchHttpClient } from "effect/http";
@@ -186,9 +186,12 @@ export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVer
  *   .middleware(Authenticated.Authenticated);
  *
  * const ClientLive = Layer.mergeAll(
- *   CallableClient.layer({ projectId: "demo-project", region: "europe-west1" }).pipe(
- *     Layer.provide(FetchHttpClient.layer),
- *   ),
+ *   CallableClient.layerEmulator({
+ *     projectId: "demo-project",
+ *     region: "europe-west1",
+ *     host: "127.0.0.1",
+ *     port: 5001,
+ *   }).pipe(Layer.provide(FetchHttpClient.layer)),
  *   Authenticated.layerClient.pipe(
  *     Layer.provide(IdToken.layerEmulator({ projectId: "demo-project", uid: "ada" })),
  *   ),
