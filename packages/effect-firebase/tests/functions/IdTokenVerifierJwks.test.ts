@@ -29,7 +29,8 @@ const UsersLive = Users.toLayer({
 });
 
 const servingJwks = (keys: ReadonlyArray<Jwk.PublicJwk>) =>
-  Layer.succeed(HttpClient.HttpClient)(
+  Layer.succeed(
+    HttpClient.HttpClient,
     HttpClient.make((request) =>
       Effect.succeed(
         HttpClientResponse.fromWeb(

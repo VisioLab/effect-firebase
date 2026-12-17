@@ -77,21 +77,21 @@ const UsersLive = Users.toLayer({
   "users-login": () => Effect.fail(new Banned({ reason: "spam" })),
 });
 
-const GateLive = Layer.succeed(Gate)(() =>
+const GateLive = Layer.succeed(Gate, () =>
   Effect.fail(new CallableError.Unauthenticated({ message: "Signed out" })),
 );
 
 const serve = (tag: Rpc.Tag<RpcGroup.Rpcs<typeof Users>>) =>
   Effect.gen(function* () {
     const httpEffect = yield* CallableServer.toHttpEffect(Users, tag);
-    yield* HttpServer.serveEffect()(httpEffect);
+    yield* HttpServer.serveEffect(httpEffect);
     const { address } = yield* HttpServer.HttpServer;
     return "port" in address ? address.port : 0;
   }).pipe(Effect.provide([UsersLive, GateLive]));
 
 const serveForeign = (response: HttpServerResponse.HttpServerResponse) =>
   Effect.gen(function* () {
-    yield* HttpServer.serveEffect()(Effect.succeed(response));
+    yield* HttpServer.serveEffect(Effect.succeed(response));
     const { address } = yield* HttpServer.HttpServer;
     return "port" in address ? address.port : 0;
   });
@@ -446,7 +446,7 @@ describe("CallableClient.layer", () => {
       const users = yield* RpcClient.make(Users).pipe(
         Effect.provide(
           CallableClient.layer({ projectId: "my-project", region: "europe-west1" }).pipe(
-            Layer.provide(Layer.succeed(HttpClient.HttpClient)(recordingClient)),
+            Layer.provide(Layer.succeed(HttpClient.HttpClient, recordingClient)),
           ),
         ),
       );

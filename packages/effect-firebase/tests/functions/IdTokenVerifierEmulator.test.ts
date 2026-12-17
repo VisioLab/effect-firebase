@@ -87,7 +87,7 @@ describe("IdTokenVerifier.layerEmulator", () => {
     Effect.gen(function* () {
       expect(yield* rejection("not-a-jwt")).toMatch(/Base64Url/);
       expect(yield* rejection("a.b.c")).toMatch(/Base64Url|JSON/);
-      expect(yield* rejection(String.slice(0, -1)(token(validClaims)))).toMatch(
+      expect(yield* rejection(String.slice(token(validClaims), 0, -1))).toMatch(
         /Missing key\n {2}at \[2\]/,
       );
       expect(yield* rejection(`${token(validClaims)}.extra`)).toMatch(

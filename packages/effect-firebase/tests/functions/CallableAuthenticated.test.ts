@@ -40,7 +40,7 @@ const AuthenticatedLive = Authenticated.layer.pipe(
 
 const serve = Effect.gen(function* () {
   const httpEffect = yield* CallableServer.toHttpEffect(Users, "users-whoAmI");
-  yield* HttpServer.serveEffect()(httpEffect);
+  yield* HttpServer.serveEffect(httpEffect);
   const { address } = yield* HttpServer.HttpServer;
   return "port" in address ? address.port : 0;
 }).pipe(Effect.provide([UsersLive, AuthenticatedLive]));
@@ -200,10 +200,10 @@ describe("Authenticated", () => {
         Effect.provide(
           Layer.merge(
             CallableClient.layer({ projectId, region: "europe-west1" }).pipe(
-              Layer.provide(Layer.succeed(HttpClient.HttpClient)(recordingClient)),
+              Layer.provide(Layer.succeed(HttpClient.HttpClient, recordingClient)),
             ),
             Authenticated.layerClient.pipe(
-              Layer.provide(Layer.succeed(IdToken.IdToken)({ get: Effect.succeedNone })),
+              Layer.provide(Layer.succeed(IdToken.IdToken, { get: Effect.succeedNone })),
             ),
           ),
         ),
@@ -226,10 +226,10 @@ describe("Authenticated", () => {
         Effect.provide(
           Layer.merge(
             CallableClient.layer({ projectId, region: "europe-west1" }).pipe(
-              Layer.provide(Layer.succeed(HttpClient.HttpClient)(recordingClient)),
+              Layer.provide(Layer.succeed(HttpClient.HttpClient, recordingClient)),
             ),
             Authenticated.layerClient.pipe(
-              Layer.provide(Layer.succeed(IdToken.IdToken)({ get: Effect.succeedSome(token) })),
+              Layer.provide(Layer.succeed(IdToken.IdToken, { get: Effect.succeedSome(token) })),
             ),
           ),
         ),
@@ -271,7 +271,7 @@ describe("Authenticated", () => {
       const httpEffect = yield* CallableServer.toHttpEffect(Admins, "admins-whoAmI").pipe(
         Effect.provide([AdminsLive, AuthenticatedLive]),
       );
-      yield* HttpServer.serveEffect()(httpEffect);
+      yield* HttpServer.serveEffect(httpEffect);
       const { address } = yield* HttpServer.HttpServer;
       const port = "port" in address ? address.port : 0;
       const admins = yield* RpcClient.make(Admins).pipe(
