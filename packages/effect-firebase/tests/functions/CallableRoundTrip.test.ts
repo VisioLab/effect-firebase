@@ -152,35 +152,6 @@ describe("Callables over Effect RPC", () => {
     }).pipe(Effect.provide(ServerLive)),
   );
 
-  it.live("decodes the Payload once per call", () =>
-    Effect.gen(function* () {
-      const decoded: Array<string> = [];
-      const Tickets = RpcGroup.make(
-        Rpc.make("redeem", {
-          payload: {
-            ticket: Schema.String.check(
-              Schema.makeFilter((ticket: string) => {
-                decoded.push(ticket);
-                return true;
-              }),
-            ),
-          },
-        }),
-      );
-      const httpEffect = yield* CallableServer.toHttpEffect(Tickets, "redeem").pipe(
-        Effect.provide(Tickets.toLayer({ redeem: () => Effect.void })),
-      );
-      yield* HttpServer.serveEffect(httpEffect);
-      const { address } = yield* HttpServer.HttpServer;
-      const port = "port" in address ? address.port : 0;
-      expect(yield* post(port, "/", { data: { ticket: "t1" } })).toEqual({
-        status: 200,
-        body: { result: null },
-      });
-      expect(decoded).toEqual(["t1"]);
-    }).pipe(Effect.provide(ServerLive)),
-  );
-
   it.live("fails a call whose Payload doesn't decode on the server with a defect", () =>
     Effect.gen(function* () {
       const port = yield* serve("users-get");

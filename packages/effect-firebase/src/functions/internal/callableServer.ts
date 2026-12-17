@@ -42,6 +42,7 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
         services,
       );
   };
+  const decodePayload = decoder(rpc.payloadSchema);
   const declaredErrors = Array.map(Protocol.errorMembers(rpc), ({ ast, code }) => ({
     code,
     decode: decoder(Schema.make(ast)),
@@ -65,7 +66,6 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
   );
 
   const statuses = new Map<number, number>();
-  const invalidPayloads = new Set<number>();
   const respond = (clientId: number, status: number, body: Protocol.ResponseBody) => {
     statuses.set(clientId, status);
     return protocol.send(clientId, body as unknown as RpcMessage.FromServerEncoded);
@@ -104,33 +104,37 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
           if (!Protocol.isEnvelope(body)) return badRequest(clientId);
           return Option.match(Protocol.unwrapNumbers(body.data), {
             onNone: () => internal(clientId),
-            onSome: (data) => write(clientId, { ...message, tag, payload: data }),
+            onSome: (data) =>
+              decodePayload(data).pipe(
+                Effect.matchEffect({
+                  onFailure: () => reject(clientId),
+                  onSuccess: () => write(clientId, { ...message, tag, payload: data }),
+                }),
+              ),
           });
         }),
       ),
     send: (clientId, response) =>
       Match.valueTags(response, {
         Exit: ({ exit }) =>
-          invalidPayloads.delete(clientId)
-            ? reject(clientId)
-            : Match.valueTags(exit, {
-                Success: ({ value }) =>
-                  respond(clientId, 200, { result: value === undefined ? null : value }),
-                Failure: ({ cause }) =>
-                  Option.match(
-                    Array.findFirst(cause, (reason) =>
-                      Match.valueTags(reason, {
-                        Fail: ({ error }) => Option.some(error),
-                        Die: () => Option.none(),
-                        Interrupt: () => Option.none(),
-                      }),
-                    ),
-                    {
-                      onNone: () => internal(clientId),
-                      onSome: (details) => fail(clientId, details),
-                    },
-                  ),
-              }),
+          Match.valueTags(exit, {
+            Success: ({ value }) =>
+              respond(clientId, 200, { result: value === undefined ? null : value }),
+            Failure: ({ cause }) =>
+              Option.match(
+                Array.findFirst(cause, (reason) =>
+                  Match.valueTags(reason, {
+                    Fail: ({ error }) => Option.some(error),
+                    Die: () => Option.none(),
+                    Interrupt: () => Option.none(),
+                  }),
+                ),
+                {
+                  onNone: () => internal(clientId),
+                  onSome: (details) => fail(clientId, details),
+                },
+              ),
+          }),
         Defect: () => internal(clientId),
         Chunk: () => Effect.void,
         Pong: () => Effect.void,
@@ -143,10 +147,6 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
     spanPrefix: "CallableFunction",
     spanAttributes: { "rpc.system": "firebase_callable" },
     disableFatalDefects: true,
-    onInvalidRequest: ({ reason, clientId }) =>
-      Effect.sync(() => {
-        if (reason === "InvalidPayload") invalidPayloads.add(clientId);
-      }),
   }).pipe(Effect.provideService(RpcServer.Protocol, callableProtocol), Effect.forkScoped);
 
   const envelopeChecked = Effect.flatMap(
