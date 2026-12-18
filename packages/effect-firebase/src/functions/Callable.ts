@@ -18,7 +18,7 @@
  * @stability unstable
  * @since 0.4.0
  */
-import type { Effect, Layer, Schema, Scope } from "effect";
+import { type Effect, type Layer, Schema, type Scope } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 // oxlint-disable-next-line no-unused-vars
 import type * as CallableClient from "./CallableClient.ts";
@@ -40,8 +40,12 @@ import type * as CallableServer from "./CallableServer.ts";
  * The name is the name the Callable is deployed under, written out in full,
  * such as `users-get`. The Callable is a plain Effect `Rpc`: attach
  * middleware with its `middleware` method, such as `Authenticated`, and an
- * `RpcClient` can call it. A declared error answers with the Firebase code of
- * its `callableErrorCode` annotation, or `internal` without one.
+ * `RpcClient` can call it.
+ *
+ * `error` takes one schema or, as `HttpApiEndpoint` does, an array of them,
+ * declared as their union. A declared error answers with the Firebase code of
+ * its `callableErrorCode` annotation, else that of the nearest union it is a
+ * member of, or `internal` without one.
  *
  * @example Declaring a Callable
  * ```ts
@@ -52,6 +56,23 @@ import type * as CallableServer from "./CallableServer.ts";
  *   payload: { id: Schema.String },
  *   error: CallableError.PermissionDenied,
  * }).middleware(Authenticated.Authenticated);
+ * ```
+ *
+ * @example Declaring several errors
+ * ```ts
+ * import { Schema } from "effect";
+ * import { Callable, CallableError } from "@visiolab/effect-firebase/functions";
+ *
+ * class NameTaken extends Schema.TaggedError<NameTaken>()(
+ *   "NameTaken",
+ *   { name: Schema.String },
+ *   { callableErrorCode: "already-exists" },
+ * ) {}
+ *
+ * const Register = Callable.make("users-register", {
+ *   payload: { name: Schema.String },
+ *   error: [NameTaken, CallableError.PermissionDenied],
+ * });
  * ```
  *
  * @see {@link toLayer} for implementing the Callable
@@ -67,7 +88,7 @@ export const make = <
   const Name extends string,
   Payload extends Schema.Top | Schema.Struct.Fields = Schema.Void,
   Success extends Schema.Top = Schema.Void,
-  Error extends Schema.Top = Schema.Never,
+  const Error extends Schema.Top | ReadonlyArray<Schema.Top> = Schema.Never,
 >(
   name: Name,
   options?: {
@@ -75,8 +96,27 @@ export const make = <
     readonly success?: Success;
     readonly error?: Error;
   },
-): ReturnType<typeof Rpc.make<Name, Payload, Success, Error, false>> =>
-  Rpc.make<Name, Payload, Success, Error, false>(name, options);
+): ReturnType<
+  typeof Rpc.make<
+    Name,
+    Payload,
+    Success,
+    Error extends ReadonlyArray<Schema.Top> ? Schema.Union<Error> : Error,
+    false
+  >
+> =>
+  Rpc.make<
+    Name,
+    Payload,
+    Success,
+    Error extends ReadonlyArray<Schema.Top> ? Schema.Union<Error> : Error,
+    false
+  >(name, { ...options, error: errorSchema(options?.error) as never });
+
+const errorSchema = (
+  error: Schema.Top | ReadonlyArray<Schema.Top> | undefined,
+): Schema.Top | undefined =>
+  error === undefined || Schema.isSchema(error) ? error : Schema.Union(error);
 
 /**
  * Implements a Callable: the handler that answers its calls, as the Layer

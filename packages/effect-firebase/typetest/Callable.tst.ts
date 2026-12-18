@@ -1,4 +1,4 @@
-import { Callable } from "@visiolab/effect-firebase/functions";
+import { Callable, CallableError } from "@visiolab/effect-firebase/functions";
 import { Context, Effect, type Layer, Schema, type Scope } from "effect";
 import type { Rpc } from "effect/rpc";
 import { describe, expect, test } from "tstyche";
@@ -15,6 +15,24 @@ const Greet = Callable.make("greet", {
 describe("Callable.make", () => {
   test("is an Rpc tagged with the Callable's name", () => {
     expect(Greet._tag).type.toBe<"greet">();
+  });
+
+  test("declares one error schema as the Callable's errors", () => {
+    const GetUser = Callable.make("users-get", { error: CallableError.NotFound });
+    expect<Rpc.Error<typeof GetUser>>().type.toBe<CallableError.NotFound>();
+  });
+
+  test("declares an array of error schemas as their union", () => {
+    const DeleteUser = Callable.make("users-delete", {
+      error: [CallableError.NotFound, CallableError.PermissionDenied],
+    });
+    expect<Rpc.Error<typeof DeleteUser>>().type.toBe<
+      CallableError.NotFound | CallableError.PermissionDenied
+    >();
+  });
+
+  test("declares no errors without an error schema", () => {
+    expect<Rpc.Error<typeof Greet>>().type.toBe<never>();
   });
 });
 

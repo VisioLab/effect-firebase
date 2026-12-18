@@ -244,7 +244,7 @@ export class Unavailable extends Schema.TaggedError<
  *
  * const Register = Callable.make("users-register", {
  *   payload: { name: Schema.String },
- *   error: Schema.Union([NameTaken, Banned.pipe(CallableError.errorCode("permission-denied"))]),
+ *   error: [NameTaken, Banned.pipe(CallableError.errorCode("permission-denied"))],
  * });
  * ```
  *

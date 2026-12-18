@@ -46,13 +46,13 @@ export const Fail = Callable.make("fail", {
       "interrupt",
     ]),
   },
-  error: Schema.Union([
+  error: [
     NameTaken,
     Banned.pipe(CallableError.errorCode("permission-denied")),
     Unexplained,
     CallableError.NotFound,
     TooSlow,
-  ]),
+  ],
 });
 
 export const Sleep = Callable.make("sleep", { payload: { millis: Schema.Finite } });
