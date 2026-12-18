@@ -1,22 +1,22 @@
 /**
- * The Callable Client: the `RpcClient.Protocol` that calls Callables over
- * Firebase's callable protocol with Effect's `HttpClient`, so apps call them
- * with plain `RpcClient.make(group)` and no Firebase SDK.
+ * The Callable Client: calls Callables over Firebase's callable protocol with
+ * Effect's `HttpClient`, through a handle for each Callable and no Firebase
+ * SDK.
  *
  * @example Calling a Callable
  * ```ts
  * import { Effect, Layer, Schema } from "effect";
  * import { FetchHttpClient } from "effect/http";
- * import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
- * import { CallableClient } from "@visiolab/effect-firebase/functions";
+ * import { Callable, CallableClient } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(
- *   Rpc.make("get", { payload: { id: Schema.String }, success: Schema.String }),
- * ).prefix("users-");
+ * const GetUser = Callable.make("users-get", {
+ *   payload: { id: Schema.String },
+ *   success: Schema.String,
+ * });
  *
  * const program = Effect.gen(function* () {
- *   const users = yield* RpcClient.make(Users);
- *   return yield* users["users-get"]({ id: "ada" });
+ *   const getUser = yield* CallableClient.make(GetUser);
+ *   return yield* getUser({ id: "ada" });
  * }).pipe(
  *   Effect.scoped,
  *   Effect.provide(
@@ -30,16 +30,18 @@
  * @stability unstable
  * @since 0.4.0
  */
-import type { Layer } from "effect";
+import type { Effect, Layer, Scope } from "effect";
 import type { HttpClient } from "effect/http";
-import type { RpcClient } from "effect/rpc";
+import type { Rpc, RpcClient, RpcClientError } from "effect/rpc";
+// oxlint-disable-next-line no-unused-vars
+import type * as Callable from "./Callable.ts";
 // oxlint-disable-next-line no-unused-vars
 import type * as CallableServer from "./CallableServer.ts";
 import * as internal from "./internal/callableClient.ts";
 
 /**
  * Calls deployed Callables at
- * `https://<region>-<projectId>.cloudfunctions.net/<tag>`.
+ * `https://<region>-<projectId>.cloudfunctions.net/<name>`.
  *
  * **When to use**
  *
@@ -76,6 +78,7 @@ import * as internal from "./internal/callableClient.ts";
  * ```
  *
  * @see {@link layerEmulator} for calling the emulator or a local server
+ * @see {@link make} for the handle a Callable is called through
  * @see {@link CallableServer.toHttpEffect} for serving a Callable
  *
  * @stability unstable
@@ -90,7 +93,7 @@ export const layer = (options: {
 
 /**
  * Calls Callables served by the Functions emulator, or any local server, at
- * `http://<host>:<port>/<projectId>/<region>/<tag>`.
+ * `http://<host>:<port>/<projectId>/<region>/<name>`.
  *
  * **When to use**
  *
@@ -128,3 +131,75 @@ export const layerEmulator = (options: {
   readonly port: number;
 }): Layer.Layer<RpcClient.Protocol, never, HttpClient.HttpClient> =>
   internal.layer(`http://${options.host}:${options.port}/${options.projectId}/${options.region}`);
+
+/**
+ * A function that calls one Callable: it takes the Payload and succeeds with
+ * what the Callable succeeds with.
+ *
+ * **Details**
+ *
+ * It fails with the Callable's declared errors, those of its middleware, and
+ * an `RpcClientError` when the request gets no answer. Everything else it
+ * needs was settled by {@link make}.
+ *
+ * @stability unstable
+ * @category models
+ * @since 0.4.0
+ */
+export type Handle<R extends Rpc.Any> = (
+  payload: Rpc.PayloadConstructor<R>,
+) => RpcClient.RpcClient.Result<R, RpcClientError.RpcClientError, false, false>;
+
+/**
+ * Makes the {@link Handle} an app calls one Callable through.
+ *
+ * **When to use**
+ *
+ * Use to call a Callable from Effect. Make each handle once, such as while
+ * building the Layer of the service that calls it, and call it as often as
+ * needed.
+ *
+ * **Details**
+ *
+ * It requires the connection, from {@link layer} or {@link layerEmulator},
+ * the client half of each middleware the Callable carries, such as
+ * `Authenticated.layerClient`, and a `Scope`, which the handle stops working
+ * after it closes. A Callable is still an Effect `Rpc`, so
+ * `RpcClient.make` over an `RpcGroup` of Callables calls them too.
+ *
+ * @example Calling a Callable through its handle
+ * ```ts
+ * import { Effect, Layer, Schema } from "effect";
+ * import { FetchHttpClient } from "effect/http";
+ * import { Callable, CallableClient } from "@visiolab/effect-firebase/functions";
+ *
+ * const GetUser = Callable.make("users-get", {
+ *   payload: { id: Schema.String },
+ *   success: Schema.String,
+ * });
+ *
+ * const program = Effect.gen(function* () {
+ *   const getUser = yield* CallableClient.make(GetUser);
+ *   return yield* getUser({ id: "ada" });
+ * }).pipe(
+ *   Effect.scoped,
+ *   Effect.provide(
+ *     CallableClient.layer({ projectId: "my-project", region: "europe-west1" }).pipe(
+ *       Layer.provide(FetchHttpClient.layer),
+ *     ),
+ *   ),
+ * );
+ * ```
+ *
+ * @see {@link Callable.make} for declaring the Callable
+ * @see {@link layer} for the connection it calls through
+ * @see {@link CallableServer.toHttpEffect} for serving the Callable
+ *
+ * @stability unstable
+ * @category constructors
+ * @since 0.4.0
+ */
+export const make: <R extends Rpc.Any>(
+  callable: R,
+) => Effect.Effect<Handle<R>, never, RpcClient.Protocol | Rpc.MiddlewareClient<R> | Scope.Scope> =
+  internal.make;

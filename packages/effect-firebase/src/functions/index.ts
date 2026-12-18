@@ -1,4 +1,12 @@
 /**
+ * Callables: Functions the client calls by name, declared once and
+ * implemented as Effect RPC.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as Callable from "./Callable.ts";
+/**
  * Errors of Callables: Firebase's error codes, and built-in errors that carry
  * them.
  *
@@ -7,7 +15,7 @@
  */
 export * as CallableError from "./CallableError.ts";
 /**
- * Serves one Callable of a Callable Group over Firebase's callable protocol,
+ * Serves one Callable over Firebase's callable protocol,
  * as an Effect `HttpEffect` any host can run.
  *
  * @stability unstable
@@ -15,8 +23,8 @@ export * as CallableError from "./CallableError.ts";
  */
 export * as CallableServer from "./CallableServer.ts";
 /**
- * The Callable Client: the `RpcClient.Protocol` that calls Callables over
- * Firebase's callable protocol with Effect's `HttpClient`.
+ * The Callable Client: calls Callables over Firebase's callable protocol with
+ * Effect's `HttpClient`, through a handle for each Callable.
  *
  * @stability unstable
  * @since 0.4.0

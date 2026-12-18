@@ -1,7 +1,7 @@
 /** @internal */
-import { Effect, Exit, Layer, Option, Predicate, Schema } from "effect";
+import { Effect, Exit, Layer, Option, Predicate, Schema, type Scope } from "effect";
 import { HttpBody, HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
-import { RpcClient, RpcClientError, type RpcMessage } from "effect/rpc";
+import { type Rpc, RpcClient, RpcClientError, RpcGroup, type RpcMessage } from "effect/rpc";
 import * as Protocol from "./callableProtocol.ts";
 
 type ExitEncoded = RpcMessage.ResponseExitEncoded["exit"];
@@ -98,3 +98,18 @@ export const layer = (
       );
     }),
   );
+
+/** @internal */
+export type Handle<R extends Rpc.Any> = (
+  payload: Rpc.PayloadConstructor<R>,
+) => RpcClient.RpcClient.Result<R, RpcClientError.RpcClientError, false, false>;
+
+/** @internal */
+export const make: <R extends Rpc.Any>(
+  callable: R,
+) => Effect.Effect<Handle<R>, never, RpcClient.Protocol | Rpc.MiddlewareClient<R> | Scope.Scope> =
+  Effect.fnUntraced(function* <R extends Rpc.Any>(callable: R) {
+    const call = yield* RpcClient.make(RpcGroup.make(callable), { flatten: true });
+    return ((payload: Rpc.PayloadConstructor<R>) =>
+      call(callable._tag, payload as never)) as unknown as Handle<R>;
+  });

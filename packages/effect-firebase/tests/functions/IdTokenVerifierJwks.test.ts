@@ -4,8 +4,8 @@ import { SecureRandom, Signature } from "effect/crypto";
 import { Base64Url } from "effect/encoding";
 import { HttpClient, HttpClientResponse, HttpEffect } from "effect/http";
 import { Jwk, Jwt } from "effect/jose";
-import { Rpc, RpcGroup } from "effect/rpc";
 import * as Authenticated from "../../src/functions/Authenticated.ts";
+import * as Callable from "../../src/functions/Callable.ts";
 import * as CallableServer from "../../src/functions/CallableServer.ts";
 import * as Caller from "../../src/functions/Caller.ts";
 import * as IdToken from "../../src/functions/IdToken.ts";
@@ -20,13 +20,13 @@ const CryptoLive = Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.laye
 
 const Claims = Schema.Record(Schema.String, Schema.Unknown);
 
-const Users = RpcGroup.make(
-  Rpc.make("whoAmI", { success: Schema.String }).middleware(Authenticated.Authenticated),
-).prefix("users-");
+const WhoAmI = Callable.make("users-whoAmI", { success: Schema.String }).middleware(
+  Authenticated.Authenticated,
+);
 
-const UsersLive = Users.toLayer({
-  "users-whoAmI": () => Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
-});
+const WhoAmILive = Callable.toLayer(WhoAmI, () =>
+  Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
+);
 
 const servingJwks = (keys: ReadonlyArray<Jwk.PublicJwk>) =>
   Layer.succeed(
@@ -79,7 +79,7 @@ const answerTo = (token: string, publicJwks: ReadonlyArray<Jwk.PublicJwk>) =>
     const capture = Logger.make(({ message }) => {
       lines.push(globalThis.String(message));
     });
-    const httpEffect = yield* CallableServer.toHttpEffect(Users, "users-whoAmI");
+    const httpEffect = yield* CallableServer.toHttpEffect(WhoAmI);
     const context = yield* Effect.context<never>().pipe(Effect.provide(Logger.layer([capture])));
     const handler = HttpEffect.toWebHandler(httpEffect);
     const response = yield* Effect.promise(() =>
@@ -98,7 +98,7 @@ const answerTo = (token: string, publicJwks: ReadonlyArray<Jwk.PublicJwk>) =>
     Effect.scoped,
     Effect.provide(
       Layer.merge(
-        UsersLive,
+        WhoAmILive,
         Authenticated.layer.pipe(
           Layer.provide(IdTokenVerifier.layer({ projectId })),
           Layer.provide(servingJwks(publicJwks)),
