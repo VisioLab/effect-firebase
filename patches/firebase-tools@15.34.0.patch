@@ -1,0 +1,31 @@
+diff --git a/lib/emulator/controller.js b/lib/emulator/controller.js
+index d1ef7094a37153dc60b06f274b41a3aec5136733..9e62d449e627183c4b291c1c65f780f79effb0d8 100644
+--- a/lib/emulator/controller.js
++++ b/lib/emulator/controller.js
+@@ -259,7 +259,7 @@ async function startAll(options, showUI = true, runningTestScript = false) {
+             const config = getListenConfig(options, emulator);
+             listenConfig[emulator] = config;
+             if (emulator === types_1.Emulators.FIRESTORE) {
+-                const wsPortConfig = options.config.src.emulators?.firestore?.websocketPort;
++                const wsPortConfig = portFromEnv("firestore.websocket") ?? options.config.src.emulators?.firestore?.websocketPort;
+                 listenConfig["firestore.websocket"] = {
+                     host: config.host,
+                     port: wsPortConfig || 9150,
+@@ -725,12 +725,16 @@ async function startAll(options, showUI = true, runningTestScript = false) {
+     });
+     return { deprecationNotices };
+ }
++function portFromEnv(name) {
++    const value = process.env[`FIREBASE_EMULATOR_${name.replace(".", "_").toUpperCase()}_PORT`];
++    return value ? parseInt(value, 10) : undefined;
++}
+ function getListenConfig(options, emulator) {
+     let host = options.config.src.emulators?.[emulator]?.host || constants_1.Constants.getDefaultHost();
+     if (host === "localhost" && utils.isRunningInWSL()) {
+         host = "127.0.0.1";
+     }
+-    const portVal = options.config.src.emulators?.[emulator]?.port;
++    const portVal = portFromEnv(emulator) ?? options.config.src.emulators?.[emulator]?.port;
+     let port;
+     let portFixed;
+     if (portVal) {
