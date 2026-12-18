@@ -5,7 +5,6 @@ import * as DocumentSnapshot from "../../src/firestore/DocumentSnapshot.ts";
 import * as FirestoreModel from "../../src/firestore/FirestoreModel.ts";
 import * as FirestoreSchema from "../../src/firestore/FirestoreSchema.ts";
 import * as Timestamp from "../../src/firestore/Timestamp.ts";
-import * as Callable from "../../src/functions/Callable.ts";
 import * as DocumentTrigger from "../../src/functions/DocumentTrigger.ts";
 import * as FunctionGroup from "../../src/functions/FunctionGroup.ts";
 
@@ -145,9 +144,9 @@ describe("DocumentTrigger.serve", () => {
   );
 });
 
-const EditPost = Callable.make("edit", { payload: { title: Schema.String } });
+const OnPostEdited = DocumentTrigger.updated("onPostEdited", Posts);
 
-class Posting extends FunctionGroup.make("posting").add(EditPost, OnPostCreated) {}
+class Posting extends FunctionGroup.make("posting").add(OnPostEdited, OnPostCreated) {}
 class Moderation extends FunctionGroup.make("moderation").add(OnPostCreated) {}
 
 describe("DocumentTrigger in a Function Group", () => {

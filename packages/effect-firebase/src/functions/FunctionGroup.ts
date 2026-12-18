@@ -2,25 +2,26 @@
  * Function Groups: named sets of Functions of any kind that deploy under the
  * group's name as a prefix.
  *
- * A member `create` of the group `users` deploys as `users-create`, whatever
- * its kind. The server implements a member with its kind's `toLayer`, such as
- * `Callable.toLayer(Users, "create", handler)`, and deploys the whole group
- * with `Functions.group` from `@visiolab/effect-firebase-functions`. The
- * client calls the group's Callables through `CallableClient.make(Users)`
- * from `@visiolab/effect-firebase-client`.
+ * A member `onCreated` of the group `posts` deploys as `posts-onCreated`,
+ * whatever its kind. The server implements a member with its kind's
+ * `toLayer`, such as `DocumentTrigger.toLayer(Posts, "onCreated", handler)`,
+ * and deploys the whole group with `Functions.group` from
+ * `@visiolab/effect-firebase-functions`. Callables are grouped with Effect RPC's
+ * `RpcGroup` instead, and served with `CallableServer`.
  *
  * @example Declaring a group
  * ```ts
  * import { Schema } from "effect";
- * import { Callable, FunctionGroup } from "@visiolab/effect-firebase/functions";
+ * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+ * import { DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
  *
- * const CreateUser = Callable.make("create", {
- *   payload: { name: Schema.String },
- *   success: Schema.String,
- * });
- * const DeleteUser = Callable.make("delete", { payload: { id: Schema.String } });
+ * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
  *
- * class Users extends FunctionGroup.make("users").add(CreateUser, DeleteUser) {}
+ * const AllPosts = Collection.make("posts", Post);
+ * const OnCreated = DocumentTrigger.created("onCreated", AllPosts);
+ * const OnDeleted = DocumentTrigger.deleted("onDeleted", AllPosts);
+ *
+ * class Posts extends FunctionGroup.make("posts").add(OnCreated, OnDeleted) {}
  * ```
  *
  * @stability unstable
@@ -47,9 +48,7 @@ const TypeId = internal.TypeId;
  * Function can be in more than one group, and each group serves and
  * implements it separately. Groups don't nest.
  *
- * A group is only a name and its members. It carries no middleware: attach a
- * Callable Middleware to each Callable that needs it with
- * {@link Callable.Callable.middleware}.
+ * A group is only a name and its members.
  *
  * @stability unstable
  * @category models
@@ -100,7 +99,7 @@ export interface Any {
  * **When to use**
  *
  * Use to read every member of a group. Pass the `Any` of a kind as `K`, such
- * as `Members<typeof Users, Callable.Any>`, to keep only the members of that
+ * as `Members<typeof Posts, DocumentTrigger.Any>`, to keep only the members of that
  * kind.
  *
  * @see {@link Names} for the names of the members
@@ -191,27 +190,21 @@ export const isFunctionGroup: (u: unknown) => u is Any = internal.isFunctionGrou
  * Add members with `.add`. Extend the result as a class, so the group has a
  * name of its own. Each member deploys as `<identifier>-<name>`.
  *
- * A client built from a Callable on its own, rather than from its group,
- * calls the name without the prefix and fails with `not-found`. Nothing
- * checks this at runtime.
- *
- * @example Serving one Callable in two groups
+ * @example Serving one trigger in two groups
  * ```ts
  * import { Schema } from "effect";
- * import { Callable, FunctionGroup } from "@visiolab/effect-firebase/functions";
+ * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+ * import { DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
  *
- * const GetUser = Callable.make("get", {
- *   payload: { id: Schema.String },
- *   success: Schema.String,
- * });
+ * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
  *
- * // Deploys as `users-get` and `admins-get`, each with a handler of its own.
- * class Users extends FunctionGroup.make("users").add(GetUser) {}
- * class Admins extends FunctionGroup.make("admins").add(GetUser) {}
+ * const OnCreated = DocumentTrigger.created("onCreated", Collection.make("posts", Post));
+ *
+ * // Deploys as `search-onCreated` and `stats-onCreated`, each with a handler of its own.
+ * class Search extends FunctionGroup.make("search").add(OnCreated) {}
+ * class Stats extends FunctionGroup.make("stats").add(OnCreated) {}
  * ```
  *
- * @see {@link Callable.make} for declaring a Callable member
- * @see {@link Callable.toLayer} for implementing a Callable member
  * @see {@link DocumentTrigger.created} for declaring a Document Trigger member
  * @see {@link DocumentTrigger.toLayer} for implementing a Document Trigger member
  * @see {@link Functions.group} for deploying the group

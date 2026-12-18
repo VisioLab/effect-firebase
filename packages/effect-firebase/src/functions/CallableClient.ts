@@ -77,7 +77,6 @@ import * as internal from "./internal/callableClient.ts";
  *
  * @see {@link layerEmulator} for calling the emulator or a local server
  * @see {@link CallableServer.toHttpEffect} for serving a Callable
- * @see `CallableClient.make` in `@visiolab/effect-firebase-client/functions` for calling Callables of the `firebase-functions` stack through the Firebase SDK
  *
  * @stability unstable
  * @category layers

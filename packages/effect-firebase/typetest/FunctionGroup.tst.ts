@@ -1,69 +1,67 @@
-import {
-  Callable,
-  CallableError,
-  Caller,
-  FunctionGroup,
-} from "@visiolab/effect-firebase/functions";
+import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
+import { DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
 import { Effect, type Layer, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 
-const CreateUser = Callable.make("create", {
-  payload: { name: Schema.String },
-  success: Schema.String,
-});
-const DeleteUser = Callable.make("delete", { payload: { id: Schema.String } });
-const GetUser = Callable.make("get", { payload: { id: Schema.String }, success: Schema.String });
+class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
 
-class Users extends FunctionGroup.make("users").add(CreateUser, DeleteUser, GetUser) {}
-class Orders extends FunctionGroup.make("orders").add(GetUser) {}
+const Posts = Collection.make("posts", Post);
+
+const OnCreated = DocumentTrigger.created("onCreated", Posts);
+const OnDeleted = DocumentTrigger.deleted("onDeleted", Posts);
+const OnUpdated = DocumentTrigger.updated("onUpdated", Posts);
+
+class PostFunctions extends FunctionGroup.make("posts").add(OnCreated, OnDeleted, OnUpdated) {}
+class Search extends FunctionGroup.make("search").add(OnCreated) {}
 
 describe("FunctionGroup.make", () => {
   test("keeps the identifier as a literal type", () => {
-    expect(Users.identifier).type.toBe<"users">();
+    expect(PostFunctions.identifier).type.toBe<"posts">();
   });
 
   test("collects the members added", () => {
-    expect<FunctionGroup.Members<typeof Users>>().type.toBe<
-      typeof CreateUser | typeof DeleteUser | typeof GetUser
+    expect<FunctionGroup.Members<typeof PostFunctions>>().type.toBe<
+      typeof OnCreated | typeof OnDeleted | typeof OnUpdated
     >();
-    expect<FunctionGroup.Names<typeof Users>>().type.toBe<"create" | "delete" | "get">();
+    expect<FunctionGroup.Names<typeof PostFunctions>>().type.toBe<
+      "onCreated" | "onDeleted" | "onUpdated"
+    >();
   });
 
   test("adding to a class adds to the group", () => {
-    const More = Orders.add(CreateUser);
-    expect<FunctionGroup.Names<typeof More>>().type.toBe<"get" | "create">();
+    const More = Search.add(OnDeleted);
+    expect<FunctionGroup.Names<typeof More>>().type.toBe<"onCreated" | "onDeleted">();
   });
 
   test("a group can't be added to a group", () => {
     // @ts-expect-error not assignable
-    FunctionGroup.make("all").add(Users);
+    FunctionGroup.make("all").add(PostFunctions);
   });
 });
 
-describe("Callable.toLayer with a group", () => {
+describe("DocumentTrigger.toLayer with a group", () => {
   test("provides the handler of the member, keyed by the group", () => {
-    const layer = Callable.toLayer(Users, "create", ({ name }) => Effect.succeed(name));
-    expect(layer).type.toBe<Layer.Layer<Callable.Handler<"users", "create">>>();
+    const layer = DocumentTrigger.toLayer(PostFunctions, "onCreated", () => Effect.void);
+    expect(layer).type.toBe<Layer.Layer<DocumentTrigger.Handler<"posts", "onCreated">>>();
   });
 
   test("a name that isn't a member is a type error", () => {
     // @ts-expect-error not assignable
-    Callable.toLayer(Users, "update", () => Effect.void);
+    DocumentTrigger.toLayer(PostFunctions, "onWritten", () => Effect.void);
   });
 
-  test("the handler of users.get is not one of orders.get", () => {
-    const layer = Callable.toLayer(Users, "get", ({ id }) => Effect.succeed(id));
-    expect(layer).type.not.toBeAssignableTo<Layer.Layer<Callable.Handler<"orders", "get">>>();
+  test("the handler of posts.onCreated is not one of search.onCreated", () => {
+    const layer = DocumentTrigger.toLayer(PostFunctions, "onCreated", () => Effect.void);
+    expect(layer).type.not.toBeAssignableTo<
+      Layer.Layer<DocumentTrigger.Handler<"search", "onCreated">>
+    >();
   });
 
-  test("the handler of a standalone Callable is not one of a group member", () => {
-    const layer = Callable.toLayer(GetUser, ({ id }) => Effect.succeed(id));
-    expect(layer).type.not.toBeAssignableTo<Layer.Layer<Callable.Handler<"users", "get">>>();
-  });
-
-  test("the handler is typed by the member", () => {
-    // @ts-expect-error Property 'id' does not exist
-    Callable.toLayer(Users, "create", ({ id }) => Effect.succeed(String(id)));
+  test("the handler of a standalone trigger is not one of a group member", () => {
+    const layer = DocumentTrigger.toLayer(OnCreated, () => Effect.void);
+    expect(layer).type.not.toBeAssignableTo<
+      Layer.Layer<DocumentTrigger.Handler<"posts", "onCreated">>
+    >();
   });
 });
 
@@ -71,37 +69,32 @@ describe("FunctionGroup middleware", () => {
   test("a group has no middleware", () => {
     expect(FunctionGroup.make("signed")).type.not.toHaveProperty("middleware");
   });
-
-  test("a member is the Callable as declared, with its own middleware", () => {
-    const Me = Callable.make("me", { success: Schema.String }).middleware(Caller.Authenticated);
-    class Accounts extends FunctionGroup.make("accounts").add(Me) {}
-    expect<FunctionGroup.Member<typeof Accounts, "me">>().type.toBe<typeof Me>();
-    expect<
-      Callable.Error<FunctionGroup.Member<typeof Accounts, "me">>
-    >().type.toBe<CallableError.Unauthenticated>();
-  });
 });
 
 const OnSignUp = { kind: "Other", name: "onSignUp" } as const;
 
-class Mixed extends FunctionGroup.make("mixed").add(CreateUser, OnSignUp) {}
+class Mixed extends FunctionGroup.make("mixed").add(OnCreated, OnSignUp) {}
 
 describe("FunctionGroup with members of different kinds", () => {
   test("collects the members of every kind", () => {
-    expect<FunctionGroup.Names<typeof Mixed>>().type.toBe<"create" | "onSignUp">();
+    expect<FunctionGroup.Names<typeof Mixed>>().type.toBe<"onCreated" | "onSignUp">();
   });
 
   test("narrows to the members of one kind", () => {
-    expect<FunctionGroup.Members<typeof Mixed, Callable.Any>>().type.toBe<typeof CreateUser>();
-    expect<FunctionGroup.Names<typeof Mixed, Callable.Any>>().type.toBe<"create">();
-    expect<FunctionGroup.Member<typeof Mixed, "onSignUp", Callable.Any>>().type.toBe<never>();
+    expect<FunctionGroup.Members<typeof Mixed, DocumentTrigger.Any>>().type.toBe<
+      typeof OnCreated
+    >();
+    expect<FunctionGroup.Names<typeof Mixed, DocumentTrigger.Any>>().type.toBe<"onCreated">();
+    expect<
+      FunctionGroup.Member<typeof Mixed, "onSignUp", DocumentTrigger.Any>
+    >().type.toBe<never>();
   });
 
-  test("Callable.toLayer takes only a Callable member's name", () => {
-    expect(Callable.toLayer(Mixed, "create", ({ name }) => Effect.succeed(name))).type.toBe<
-      Layer.Layer<Callable.Handler<"mixed", "create">>
+  test("DocumentTrigger.toLayer takes only a trigger member's name", () => {
+    expect(DocumentTrigger.toLayer(Mixed, "onCreated", () => Effect.void)).type.toBe<
+      Layer.Layer<DocumentTrigger.Handler<"mixed", "onCreated">>
     >();
     // @ts-expect-error not assignable
-    Callable.toLayer(Mixed, "onSignUp", () => Effect.void);
+    DocumentTrigger.toLayer(Mixed, "onSignUp", () => Effect.void);
   });
 });

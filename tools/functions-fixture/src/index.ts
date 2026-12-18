@@ -2,132 +2,120 @@ import { appendFileSync } from "node:fs";
 import {
   Array as Array_,
   Cause,
-  Context,
   Data,
   DateTime,
   Effect,
   Exit,
   Layer,
-  Logger,
   Option,
+  Predicate,
   Record,
-  String as String_,
+  Schema,
+  SchemaAST,
   Tracer,
   pipe,
 } from "effect";
-import {
-  Callable,
-  CallableError,
-  CallableRequest,
-  Caller,
-  DocumentTrigger,
-} from "@visiolab/effect-firebase/functions";
+import { CallableError, DocumentTrigger } from "@visiolab/effect-firebase/functions";
 import { DocumentSnapshot } from "@visiolab/effect-firebase/firestore";
 import { Functions } from "@visiolab/effect-firebase-functions";
-import { onCall } from "firebase-functions/v2/https";
+import { HttpsError, onCall } from "firebase-functions/v2/https";
 import {
-  Accounts,
-  Admins,
-  Audit,
-  Audited,
   Banned,
-  BrokenBuild,
   Fail,
-  Failing,
-  Flaky,
   Greet,
-  LayerBuilds,
-  Logged,
+  NameTaken,
   OnPostCreated,
-  OnTaskCreated,
-  PostFunctions,
   OnPostDeleted,
   OnPostUpdated,
   OnPostWritten,
+  OnTaskCreated,
   Post,
+  PostFunctions,
   Posts,
-  RequestHeader,
-  Traced,
-  Tracing,
-  NameTaken,
   Sleep,
   TooSlow,
   Unexplained,
-  Users,
-  WhoAmI,
-  Workers,
 } from "./contract.ts";
-import { consoleLog, serverLog, spansLog, triggersLog } from "./records.ts";
+import { consoleLog, spansLog, triggersLog } from "./records.ts";
 
 export const echo = onCall<{ readonly message: string }>((request) => ({
   echoed: request.data.message,
 }));
 
-export const { greet } = Functions.make(
-  Greet,
-  Callable.toLayer(Greet, ({ name, at }) =>
-    Effect.succeed({
-      message: `Hello, ${name}!`,
-      nextDay: new Date(at.getTime() + 24 * 60 * 60 * 1000),
-    }),
-  ),
-);
+const messageOf = (error: unknown): string =>
+  Predicate.hasProperty(error, "message") &&
+  Predicate.isString(error.message) &&
+  error.message !== ""
+    ? error.message
+    : Predicate.hasProperty(error, "_tag") && Predicate.isString(error._tag)
+      ? error._tag
+      : "INTERNAL";
 
-let builds = 0;
+const codeOf = (schema: Schema.Top, error: unknown): CallableError.ErrorCode =>
+  pipe(
+    SchemaAST.isUnion(schema.ast) ? schema.ast.types : [schema.ast],
+    Array_.findFirst((ast) => Schema.is(Schema.make(ast))(error)),
+    Option.flatMap((ast) => Option.fromUndefinedOr(SchemaAST.resolve(ast)?.callableErrorCode)),
+    Option.getOrElse((): CallableError.ErrorCode => "internal"),
+  );
 
-export const { layerBuilds } = Functions.make(
-  LayerBuilds,
-  Callable.toLayer(
-    LayerBuilds,
-    Effect.sync(() => {
-      builds += 1;
-      return () => Effect.sync(() => ({ builds }));
-    }),
-  ),
-);
+type JsonCodec = Schema.Top & {
+  readonly DecodingServices: never;
+  readonly EncodingServices: never;
+};
 
-export const { users } = Functions.group(
-  Users,
-  Layer.mergeAll(
-    Callable.toLayer(Users, "create", ({ name, birthday }) =>
-      Effect.succeed({ id: String_.toLowerCase(name), name, birthday }),
-    ),
-    Callable.toLayer(Users, "get", ({ id }) => Effect.succeed({ id, servedBy: "users" })),
-    Callable.toLayer(Users, "delete", () => Effect.void),
-  ),
-  { delete: { region: "europe-west1" } },
-);
+const servedByOnCall = <P extends JsonCodec, S extends JsonCodec, E extends JsonCodec>(
+  rpc: { readonly payloadSchema: P; readonly successSchema: S; readonly errorSchema: E },
+  handler: (payload: P["Type"]) => Effect.Effect<S["Type"], E["Type"]>,
+) => {
+  const decodePayload = Schema.decodeUnknownExit(Schema.toCodecJson(rpc.payloadSchema));
+  const encodeSuccess = Schema.encodeUnknownSync(Schema.toCodecJson(rpc.successSchema));
+  const encodeError = Schema.encodeUnknownSync(Schema.toCodecJson(rpc.errorSchema));
+  return onCall<unknown>(async (request) => {
+    const payload = decodePayload(request.data);
+    if (Exit.isFailure(payload))
+      throw new HttpsError("invalid-argument", "The Payload didn't decode");
+    const exit = await Effect.runPromiseExit(handler(payload.value));
+    if (Exit.isSuccess(exit)) return encodeSuccess(exit.value);
+    const failure = Array_.findFirst(exit.cause.reasons, Cause.isFailReason);
+    if (Option.isSome(failure)) {
+      const { error } = failure.value;
+      throw new HttpsError(codeOf(rpc.errorSchema, error), messageOf(error), encodeError(error));
+    }
+    if (Cause.hasInterruptsOnly(exit.cause)) throw new HttpsError("unavailable", "UNAVAILABLE");
+    throw new HttpsError("internal", "INTERNAL");
+  });
+};
 
-export const { admins } = Functions.group(
-  Admins,
-  Callable.toLayer(Admins, "get", ({ id }) => Effect.succeed({ id, servedBy: "admins" })),
-);
-
-export const { accounts } = Functions.group(
-  Accounts,
-  Layer.mergeAll(
-    Callable.toLayer(Accounts, "get", ({ id }) => Effect.succeed({ id, servedBy: "accounts" })),
-    Callable.toLayer(Accounts, "me", () =>
-      Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
-    ),
-    Caller.Authenticated.layer,
-  ),
-);
-
-let workerBuilds = 0;
-
-const WorkersLive = Layer.unwrap(
-  Effect.sync(() => {
-    workerBuilds += 1;
-    const builtBy = { target: process.env["FUNCTION_TARGET"] ?? "", builds: workerBuilds };
-    return Layer.mergeAll(
-      Callable.toLayer(Workers, "first", () => Effect.succeed(builtBy)),
-      Callable.toLayer(Workers, "second", () => Effect.succeed(builtBy)),
-    );
+export const greet = servedByOnCall(Greet, ({ name, at }) =>
+  Effect.succeed({
+    message: `Hello, ${name}!`,
+    nextDay: new Date(at.getTime() + 24 * 60 * 60 * 1000),
   }),
 );
 
-export const { workers } = Functions.group(Workers, WorkersLive);
+export const fail = servedByOnCall(Fail, ({ with: failure }) => {
+  switch (failure) {
+    case "NameTaken":
+      return Effect.fail(
+        new NameTaken({ username: "Ada", since: new Date("2026-01-01T12:00:00.000Z") }),
+      );
+    case "Banned":
+      return Effect.fail(new Banned({ message: "Ada is banned" }));
+    case "Unexplained":
+      return Effect.fail(new Unexplained());
+    case "NotFound":
+      return Effect.fail(new CallableError.NotFound({ message: "No such user" }));
+    case "TooSlow":
+      return Effect.fail(new TooSlow());
+    case "defect":
+      return Effect.die(new Error("Boom: the handler broke"));
+    case "interrupt":
+      return Effect.interrupt;
+  }
+});
+
+export const sleep = servedByOnCall(Sleep, ({ millis }) => Effect.sleep(millis));
 
 class RecordedSpan extends Tracer.NativeSpan {
   override end(endTime: bigint, exit: Exit.Exit<unknown, unknown>) {
@@ -157,105 +145,6 @@ const SpanRecorder = Layer.succeed(
   Tracer.make({ span: (options) => new RecordedSpan(options) }),
 );
 
-const handleTraced = ({ callId }: { readonly callId: string }) =>
-  Effect.void.pipe(Effect.withSpan("fixture.handler", { attributes: { callId } }));
-
-export const { traced } = Functions.make(
-  Traced,
-  Layer.mergeAll(Callable.toLayer(Traced, handleTraced), SpanRecorder),
-);
-
-export const { tracing } = Functions.group(
-  Tracing,
-  Layer.mergeAll(
-    Callable.toLayer(
-      Tracing,
-      "traced",
-      Effect.sleep("50 millis").pipe(Effect.withSpan("fixture.build"), Effect.as(handleTraced)),
-    ),
-    SpanRecorder,
-  ),
-);
-
-const ServerLogLive = Logger.layer([
-  Logger.make(({ cause, logLevel, message }) => {
-    const values = pipe(message, Array_.ensure, Array_.map(String));
-    if (cause.reasons.length > 0) values.push(Cause.pretty(cause));
-    appendFileSync(serverLog, `${JSON.stringify({ level: logLevel, message: values })}\n`);
-  }),
-]);
-
-const failWith = ({ with: failure }: Callable.Payload<typeof Fail>) => {
-  switch (failure) {
-    case "NameTaken":
-      return Effect.fail(
-        new NameTaken({ username: "Ada", since: new Date("2026-01-01T12:00:00.000Z") }),
-      );
-    case "Banned":
-      return Effect.fail(new Banned({ message: "Ada is banned" }));
-    case "Unexplained":
-      return Effect.fail(new Unexplained());
-    case "NotFound":
-      return Effect.fail(new CallableError.NotFound({ message: "No such user" }));
-    case "TooSlow":
-      return Effect.fail(new TooSlow());
-    case "defect":
-      return Effect.die(new Error("Boom: the handler broke"));
-    case "interrupt":
-      return Effect.interrupt;
-  }
-};
-
-export const { fail } = Functions.make(
-  Fail,
-  Callable.toLayer(Fail, failWith).pipe(Layer.merge(ServerLogLive)),
-);
-
-export const { failing } = Functions.group(Failing, Callable.toLayer(Failing, "fail", failWith));
-
-let connectionBuilds = 0;
-
-class Connection extends Context.Service<Connection, { readonly builds: number }>()(
-  "fixture/Connection",
-) {}
-
-class ConnectionRefused extends Data.TaggedError("ConnectionRefused")<{
-  readonly message: string;
-}> {}
-
-const ConnectionLive = Layer.effect(
-  Connection,
-  Effect.suspend(() => {
-    connectionBuilds += 1;
-    return connectionBuilds === 1
-      ? Effect.fail(new ConnectionRefused({ message: "The first build of the connection fails" }))
-      : Effect.succeed({ builds: connectionBuilds });
-  }),
-);
-
-export const { flaky } = Functions.make(
-  Flaky,
-  Callable.toLayer(
-    Flaky,
-    Effect.map(
-      Effect.service(Connection),
-      ({ builds }) =>
-        () =>
-          Effect.succeed({ builds }),
-    ),
-  ).pipe(Layer.provide(ConnectionLive)),
-);
-
-export const { whoAmI } = Functions.make(
-  WhoAmI,
-  Layer.merge(
-    Callable.toLayer(WhoAmI, ({ greeting }) =>
-      Effect.map(Effect.service(Caller.Caller), ({ uid }) => `${greeting}, ${uid}!`),
-    ),
-    Caller.Authenticated.layer,
-  ),
-);
-
 for (const method of ["log", "error"] as const) {
   const write = console[method].bind(console);
   console[method] = (...args: Array<unknown>) => {
@@ -266,76 +155,6 @@ for (const method of ["log", "error"] as const) {
     write(...args);
   };
 }
-
-export const { logged } = Functions.make(
-  Logged,
-  Layer.mergeAll(
-    Callable.toLayer(
-      Logged,
-      Effect.log("Building logged").pipe(
-        Effect.as(({ callId }: Callable.Payload<typeof Logged>) =>
-          Effect.gen(function* () {
-            yield* Effect.annotateCurrentSpan("callId", callId);
-            yield* Effect.log("first");
-            yield* Effect.sleep("50 millis");
-            yield* Effect.log("second");
-          }).pipe(Effect.annotateLogs({ callId })),
-        ),
-      ),
-    ),
-    SpanRecorder,
-  ),
-);
-
-class LayerBroke extends Data.TaggedError("LayerBroke")<{ readonly message: string }> {}
-
-export const { brokenBuild } = Functions.make(
-  BrokenBuild,
-  Callable.toLayer(BrokenBuild, Effect.fail(new LayerBroke({ message: "The Layer broke" }))),
-);
-
-const AuditLive = Layer.succeed(Audit, (effect) =>
-  Effect.gen(function* () {
-    const { data, rawRequest } = yield* CallableRequest.CallableRequest;
-    const callId = String((data as { readonly callId?: unknown } | null)?.callId);
-    yield* Effect.annotateCurrentSpan("callId", callId);
-    yield* Effect.log("Audit").pipe(
-      Effect.annotateLogs({
-        callId,
-        traceHeader: rawRequest.headers["x-cloud-trace-context"],
-        remoteAddress: Option.getOrNull(rawRequest.remoteAddress),
-      }),
-    );
-    return yield* effect.pipe(
-      Effect.tapCause(() => Effect.logWarning("Rejected").pipe(Effect.annotateLogs({ callId }))),
-    );
-  }),
-);
-
-export const { audited } = Functions.make(
-  Audited,
-  Layer.mergeAll(
-    Callable.toLayer(Audited, () => Effect.void),
-    Caller.Authenticated.layer,
-    AuditLive,
-    SpanRecorder,
-  ),
-);
-
-export const { requestHeader } = Functions.make(
-  RequestHeader,
-  Callable.toLayer(RequestHeader, () =>
-    Effect.map(
-      Effect.service(CallableRequest.CallableRequest),
-      ({ rawRequest }) => rawRequest.headers["x-test-tag"] ?? null,
-    ),
-  ),
-);
-
-export const { sleep } = Functions.make(
-  Sleep,
-  Callable.toLayer(Sleep, ({ millis }) => Effect.sleep(millis)),
-);
 
 const recordedPost = (post: Post) => ({
   title: post.title,
@@ -383,9 +202,6 @@ export const { onPostCreated } = Functions.make(
 export const { posts } = Functions.group(
   PostFunctions,
   Layer.mergeAll(
-    Callable.toLayer(PostFunctions, "shout", ({ title }) =>
-      Effect.succeed(String_.toUpperCase(title)),
-    ),
     DocumentTrigger.toLayer(PostFunctions, "onCreated", recordPostCreated("posts-onCreated")),
     SpanRecorder,
   ),

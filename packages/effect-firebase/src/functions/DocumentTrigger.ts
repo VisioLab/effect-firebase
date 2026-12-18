@@ -6,7 +6,7 @@
  * definition, with one constructor per change, such as {@link created}. The
  * server implements it with {@link toLayer} and deploys it with
  * `Functions.make` from `@visiolab/effect-firebase-functions`, or as a member
- * of a Function Group, next to Callables, with `Functions.group`. This module
+ * of a Function Group with `Functions.group`. This module
  * imports no Firebase SDK, so a handler and its tests don't depend on
  * `firebase-functions`.
  *
@@ -83,8 +83,6 @@ export type EventKind = internal.EventKind;
  *
  * The name is its identity. A trigger in no group is deployed under its
  * name, so it is a literal type that the server's exports are keyed on.
- *
- * @see {@link Callable.Callable} for a Function the client calls by name
  *
  * @stability unstable
  * @category models
@@ -299,8 +297,9 @@ export type HandlerFunction<T extends Any, R> = (
  *
  * **When to use**
  *
- * Use to react to new documents of a collection on the server. Use a
- * `Callable` instead when the client asks for the work by name.
+ * Use to react to new documents of a collection on the server. Serve a
+ * Callable with `CallableServer` instead when the client asks for the work by
+ * name.
  *
  * **Details**
  *
@@ -334,7 +333,6 @@ export type HandlerFunction<T extends Any, R> = (
  * @see {@link toLayer} for implementing the trigger
  * @see {@link createdEvent} for building its event in a test
  * @see {@link FunctionGroup.make} for collecting Functions under one prefix
- * @see {@link Callable.make} for declaring a Function the client calls
  *
  * @stability unstable
  * @category constructors
@@ -746,14 +744,15 @@ export const writtenEvent: <C extends Collection.Any>(input: {
  * ```ts
  * import { Effect, Schema } from "effect";
  * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
- * import { Callable, DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
+ * import { DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
  *
  * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
  *
- * const Publish = Callable.make("publish", { payload: { id: Schema.String } });
- * const OnCreated = DocumentTrigger.created("onCreated", Collection.make("posts", Post));
+ * const AllPosts = Collection.make("posts", Post);
+ * const OnCreated = DocumentTrigger.created("onCreated", AllPosts);
+ * const OnDeleted = DocumentTrigger.deleted("onDeleted", AllPosts);
  *
- * class Posts extends FunctionGroup.make("posts").add(Publish, OnCreated) {}
+ * class Posts extends FunctionGroup.make("posts").add(OnCreated, OnDeleted) {}
  *
  * // Serves `posts-onCreated`.
  * const OnCreatedLive = DocumentTrigger.toLayer(Posts, "onCreated", (event) =>
@@ -763,7 +762,6 @@ export const writtenEvent: <C extends Collection.Any>(input: {
  *
  * @see {@link created}, {@link updated}, {@link deleted} and {@link written} for declaring the trigger
  * @see {@link serve} for running an event through the handler
- * @see {@link Callable.toLayer} for implementing a Callable
  * @see {@link FunctionGroup.make} for collecting Functions under one prefix
  *
  * @stability unstable
@@ -853,7 +851,6 @@ export const toLayer: {
  * @see {@link updatedEvent} for building the event of an `updated` trigger
  * @see {@link writtenEvent} for building the event of a `written` trigger
  * @see {@link Functions.make} for deploying the trigger through `firebase-functions`
- * @see {@link Callable.serve} for running a call to a Callable
  *
  * @stability unstable
  * @category serving
@@ -909,8 +906,6 @@ export interface Deployment {
  *
  * Pass the trigger for one in no group, or a Function Group and a trigger
  * member's name for one in a group, which is deployed as `<group>-<name>`.
- *
- * @see {@link Callable.deployment} for where a Callable is served
  *
  * @stability unstable
  * @category serving
