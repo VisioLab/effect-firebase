@@ -1,18 +1,19 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Schema } from "effect";
-import * as Callable from "../../src/functions/Callable.ts";
 import * as CallableError from "../../src/functions/CallableError.ts";
+
+const codeOf = (schema: Schema.Top) => Schema.resolveAnnotations(schema)?.callableErrorCode;
 
 describe("built-in errors", () => {
   it("each carries its documented code", () => {
-    expect(Callable.getErrorCode(CallableError.NotFound)).toBe("not-found");
-    expect(Callable.getErrorCode(CallableError.PermissionDenied)).toBe("permission-denied");
-    expect(Callable.getErrorCode(CallableError.Unauthenticated)).toBe("unauthenticated");
-    expect(Callable.getErrorCode(CallableError.InvalidArgument)).toBe("invalid-argument");
-    expect(Callable.getErrorCode(CallableError.AlreadyExists)).toBe("already-exists");
-    expect(Callable.getErrorCode(CallableError.FailedPrecondition)).toBe("failed-precondition");
-    expect(Callable.getErrorCode(CallableError.ResourceExhausted)).toBe("resource-exhausted");
-    expect(Callable.getErrorCode(CallableError.Unavailable)).toBe("unavailable");
+    expect(codeOf(CallableError.NotFound)).toBe("not-found");
+    expect(codeOf(CallableError.PermissionDenied)).toBe("permission-denied");
+    expect(codeOf(CallableError.Unauthenticated)).toBe("unauthenticated");
+    expect(codeOf(CallableError.InvalidArgument)).toBe("invalid-argument");
+    expect(codeOf(CallableError.AlreadyExists)).toBe("already-exists");
+    expect(codeOf(CallableError.FailedPrecondition)).toBe("failed-precondition");
+    expect(codeOf(CallableError.ResourceExhausted)).toBe("resource-exhausted");
+    expect(codeOf(CallableError.Unavailable)).toBe("unavailable");
   });
 
   it("take an optional message", () => {
@@ -21,26 +22,18 @@ describe("built-in errors", () => {
   });
 });
 
-describe("Callable.errorCode", () => {
+describe("CallableError.errorCode", () => {
   class Missing extends Schema.TaggedError<Missing, { readonly brand: unique symbol }>()(
     "Missing",
     {},
   ) {}
 
   it("sets the code of an error schema", () => {
-    expect(Callable.getErrorCode(Missing.pipe(Callable.errorCode("not-found")))).toBe("not-found");
+    expect(codeOf(Missing.pipe(CallableError.errorCode("not-found")))).toBe("not-found");
   });
 
-  it("defaults to internal", () => {
-    expect(Callable.getErrorCode(Missing)).toBe("internal");
-  });
-
-  it("is read from a TaggedError's own annotations", () => {
-    class Taken extends Schema.TaggedError<Taken, { readonly brand: unique symbol }>()(
-      "Taken",
-      {},
-      { callableErrorCode: "already-exists" },
-    ) {}
-    expect(Callable.getErrorCode(Taken)).toBe("already-exists");
+  it("leaves the schema it is given without a code", () => {
+    void Missing.pipe(CallableError.errorCode("not-found"));
+    expect(codeOf(Missing)).toBeUndefined();
   });
 });

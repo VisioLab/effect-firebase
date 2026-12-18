@@ -381,9 +381,6 @@ importers:
       '@visiolab/firestore-conformance':
         specifier: workspace:*
         version: link:../../tools/firestore-conformance
-      '@visiolab/functions-fixture':
-        specifier: workspace:*
-        version: link:../../tools/functions-fixture
       effect:
         specifier: 'catalog:'
         version: 4.2.1

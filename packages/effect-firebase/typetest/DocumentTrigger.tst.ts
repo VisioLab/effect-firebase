@@ -1,6 +1,6 @@
 import { Collection, DocumentSnapshot, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import type { DocumentReference } from "@visiolab/effect-firebase/firestore";
-import { Callable, DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
+import { DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
 import { Context, Effect, type Layer, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 
@@ -213,7 +213,7 @@ describe("DocumentTrigger.serve", () => {
   });
 });
 
-const EditPost = Callable.make("edit", { payload: { title: Schema.String } });
+const EditPost = { kind: "Other", name: "edit" } as const;
 
 class PostFunctions extends FunctionGroup.make("posts").add(EditPost, OnPostCreated) {}
 
@@ -228,7 +228,7 @@ describe("DocumentTrigger.toLayer in a group", () => {
     >();
   });
 
-  test("doesn't take a Callable member", () => {
+  test("doesn't take a member of another kind", () => {
     // @ts-expect-error not assignable to parameter of type '"onPostCreated"'
     DocumentTrigger.toLayer(PostFunctions, "edit", () => Effect.void);
   });

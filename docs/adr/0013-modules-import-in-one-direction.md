@@ -9,4 +9,4 @@ Each package is published unbundled, one file per module (ADR 0020), so an impor
 
 A package can only import another package's public modules. So what an SDK package needs from the core but is not API is exported from a public module and marked `@internal`, as not API: the walk the SDK packages map Firestore Values with, from `FirestoreValue.ts`, and how they match each document a group read finds to its collection, from `CollectionGroup.ts`.
 
-A module that names another only in its documentation's `{@link}`s, such as `App.ts` in both SDK packages, `ClientFirestore.ts`, `ClientFunctions.ts` and `CallableMiddleware.ts`, still imports it as a type, with `no-unused-vars` disabled for that line, so the links resolve.
+A module that names another only in its documentation's `{@link}`s, such as `App.ts` in both SDK packages and `ClientFirestore.ts`, still imports it as a type, with `no-unused-vars` disabled for that line, so the links resolve.
