@@ -1,5 +1,5 @@
 /**
- * Serves one Callable of a Callable Group over Firebase's callable protocol,
+ * Serves one Callable over Firebase's callable protocol,
  * as an Effect `HttpEffect` any host can run.
  *
  * @example Serving a Callable on a local port
@@ -8,19 +8,19 @@
  * import { NodeHttpServer } from "@effect/platform-node";
  * import { Effect, Layer, Schema } from "effect";
  * import { HttpServer } from "effect/http";
- * import { Rpc, RpcGroup } from "effect/rpc";
- * import { CallableServer } from "@visiolab/effect-firebase/functions";
+ * import { Callable, CallableServer } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(
- *   Rpc.make("get", { payload: { id: Schema.String }, success: Schema.String }),
- * ).prefix("users-");
+ * const GetUser = Callable.make("users-get", {
+ *   payload: { id: Schema.String },
+ *   success: Schema.String,
+ * });
  *
- * const UsersLive = Users.toLayer({ "users-get": ({ id }) => Effect.succeed(`user ${id}`) });
+ * const GetUserLive = Callable.toLayer(GetUser, ({ id }) => Effect.succeed(`user ${id}`));
  *
  * const Main = Layer.effectDiscard(
- *   Effect.flatMap(CallableServer.toHttpEffect(Users, "users-get"), HttpServer.serveEffect()),
+ *   Effect.flatMap(CallableServer.toHttpEffect(GetUser), HttpServer.serveEffect()),
  * ).pipe(
- *   Layer.provide(UsersLive),
+ *   Layer.provide(GetUserLive),
  *   Layer.provide(NodeHttpServer.layer(createServer, { port: 8080 })),
  * );
  * ```
@@ -32,16 +32,18 @@ import type { Effect, Scope } from "effect";
 import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 // oxlint-disable-next-line no-unused-vars
 import type { HttpMiddleware } from "effect/http";
-import type { Rpc, RpcGroup } from "effect/rpc";
+import type { Rpc } from "effect/rpc";
 // oxlint-disable-next-line no-unused-vars
 import type { RpcServer } from "effect/rpc";
+// oxlint-disable-next-line no-unused-vars
+import type * as Callable from "./Callable.ts";
 // oxlint-disable-next-line no-unused-vars
 import type * as CallableClient from "./CallableClient.ts";
 import * as internal from "./internal/callableServer.ts";
 
 /**
- * Starts an Effect RPC server for the one Callable named by `tag` and returns
- * the `HttpEffect` that answers its calls over Firebase's callable protocol.
+ * Starts an Effect RPC server for one Callable and returns the `HttpEffect`
+ * that answers its calls over Firebase's callable protocol.
  *
  * **When to use**
  *
@@ -53,9 +55,9 @@ import * as internal from "./internal/callableServer.ts";
  * **Details**
  *
  * Run it once per process, in a `Scope`; the returned `HttpEffect` then
- * answers every request. It answers at any path. It requires only the handler,
- * middleware and services of the Callable named by `tag`, and `tag` must be in
- * the group.
+ * answers every request. It answers at any path. It requires the Callable's
+ * handler, as {@link Callable.toLayer} provides it, and the services of its
+ * middleware.
  *
  * It answers as `firebase-functions`' `onCall` does, so native Firebase SDK
  * clients can't tell the two apart, except that it sets no CORS headers and
@@ -79,23 +81,23 @@ import * as internal from "./internal/callableServer.ts";
  *   error, `message` its `message` field, else its `_tag`
  * - a defect is answered `500` with an `INTERNAL` error and no details
  *
- * Each call runs in a span named `CallableFunction.<tag>`, with the attribute
+ * Each call runs in a span named `CallableFunction.<name>`, with the attribute
  * `rpc.system: "firebase_callable"`, under the HTTP server span the host opens.
  *
  * @example Serving a Callable as an HttpEffect
  * ```ts
  * import { Effect, Schema } from "effect";
- * import { Rpc, RpcGroup } from "effect/rpc";
- * import { CallableServer } from "@visiolab/effect-firebase/functions";
+ * import { Callable, CallableServer } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(
- *   Rpc.make("get", { payload: { id: Schema.String }, success: Schema.String }),
- * ).prefix("users-");
+ * const GetUser = Callable.make("users-get", {
+ *   payload: { id: Schema.String },
+ *   success: Schema.String,
+ * });
  *
- * const UsersLive = Users.toLayer({ "users-get": ({ id }) => Effect.succeed(`user ${id}`) });
+ * const GetUserLive = Callable.toLayer(GetUser, ({ id }) => Effect.succeed(`user ${id}`));
  *
- * const httpEffect = CallableServer.toHttpEffect(Users, "users-get").pipe(
- *   Effect.provide(UsersLive),
+ * const httpEffect = CallableServer.toHttpEffect(GetUser).pipe(
+ *   Effect.provide(GetUserLive),
  * );
  * ```
  *
@@ -103,37 +105,37 @@ import * as internal from "./internal/callableServer.ts";
  * ```ts
  * import { Effect, Schema } from "effect";
  * import { HttpMiddleware } from "effect/http";
- * import { Rpc, RpcGroup } from "effect/rpc";
- * import { CallableServer } from "@visiolab/effect-firebase/functions";
+ * import { Callable, CallableServer } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(
- *   Rpc.make("get", { payload: { id: Schema.String }, success: Schema.String }),
- * ).prefix("users-");
+ * const GetUser = Callable.make("users-get", {
+ *   payload: { id: Schema.String },
+ *   success: Schema.String,
+ * });
  *
- * const UsersLive = Users.toLayer({ "users-get": ({ id }) => Effect.succeed(`user ${id}`) });
+ * const GetUserLive = Callable.toLayer(GetUser, ({ id }) => Effect.succeed(`user ${id}`));
  *
- * const httpEffect = CallableServer.toHttpEffect(Users, "users-get").pipe(
+ * const httpEffect = CallableServer.toHttpEffect(GetUser).pipe(
  *   Effect.map(
  *     HttpMiddleware.cors({
  *       allowedOrigins: ["https://app.example.com"],
  *       allowedMethods: ["POST"],
  *     }),
  *   ),
- *   Effect.provide(UsersLive),
+ *   Effect.provide(GetUserLive),
  * );
  * ```
  *
  * @see {@link HttpMiddleware.cors} for answering preflights and setting the CORS headers a browser client needs
- * @see {@link RpcServer.toHttpEffect} for serving a whole group over Effect RPC's own protocol
- * @see {@link CallableClient.layer} for calling the Callable from Effect
+ * @see {@link Callable.toLayer} for implementing the Callable
+ * @see {@link RpcServer.toHttpEffect} for serving a group of Rpcs over Effect RPC's own protocol
+ * @see {@link CallableClient.make} for calling the Callable from Effect
  *
  * @stability unstable
  * @category constructors
  * @since 0.4.0
  */
-export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
-  group: RpcGroup.RpcGroup<Rpcs>,
-  tag: Tag,
+export const toHttpEffect: <R extends Rpc.Any>(
+  callable: R,
 ) => Effect.Effect<
   Effect.Effect<
     HttpServerResponse.HttpServerResponse,
@@ -141,8 +143,5 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
     Scope.Scope | HttpServerRequest.HttpServerRequest
   >,
   never,
-  | Scope.Scope
-  | Rpc.ToHandler<Extract<Rpcs, { readonly _tag: Tag }>>
-  | Rpc.Middleware<Extract<Rpcs, { readonly _tag: Tag }>>
-  | Rpc.ServicesServer<Extract<Rpcs, { readonly _tag: Tag }>>
+  Scope.Scope | Rpc.ToHandler<R> | Rpc.Middleware<R> | Rpc.ServicesServer<R>
 > = internal.toHttpEffect;

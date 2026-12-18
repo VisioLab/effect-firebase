@@ -4,8 +4,8 @@ import { assert, describe, expect, it } from "@effect/vitest";
 import { Array, Effect, Formatter, Layer, Logger, Option, Schema, Tuple } from "effect";
 import { Base64Url } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpServer } from "effect/http";
-import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 import * as Authenticated from "../../src/functions/Authenticated.ts";
+import * as Callable from "../../src/functions/Callable.ts";
 import * as CallableClient from "../../src/functions/CallableClient.ts";
 import * as CallableError from "../../src/functions/CallableError.ts";
 import * as CallableServer from "../../src/functions/CallableServer.ts";
@@ -21,29 +21,28 @@ const WhoAmI = Schema.Struct({
   rawToken: Schema.String,
 });
 
-const Users = RpcGroup.make(
-  Rpc.make("whoAmI", { success: WhoAmI }).middleware(Authenticated.Authenticated),
-).prefix("users-");
+const WhoAmIUser = Callable.make("users-whoAmI", { success: WhoAmI }).middleware(
+  Authenticated.Authenticated,
+);
 
-const UsersLive = Users.toLayer({
-  "users-whoAmI": () =>
-    Effect.map(Effect.service(Caller.Caller), ({ uid, token, rawToken }) => ({
-      uid,
-      role: typeof token["role"] === "string" ? token["role"] : undefined,
-      rawToken,
-    })),
-});
+const WhoAmIUserLive = Callable.toLayer(WhoAmIUser, () =>
+  Effect.map(Effect.service(Caller.Caller), ({ uid, token, rawToken }) => ({
+    uid,
+    role: typeof token["role"] === "string" ? token["role"] : undefined,
+    rawToken,
+  })),
+);
 
 const AuthenticatedLive = Authenticated.layer.pipe(
   Layer.provide(IdTokenVerifier.layerEmulator({ projectId })),
 );
 
 const serve = Effect.gen(function* () {
-  const httpEffect = yield* CallableServer.toHttpEffect(Users, "users-whoAmI");
+  const httpEffect = yield* CallableServer.toHttpEffect(WhoAmIUser);
   yield* HttpServer.serveEffect(httpEffect);
   const { address } = yield* HttpServer.HttpServer;
   return "port" in address ? address.port : 0;
-}).pipe(Effect.provide([UsersLive, AuthenticatedLive]));
+}).pipe(Effect.provide([WhoAmIUserLive, AuthenticatedLive]));
 
 const clientLayer = (port: number, idToken: Layer.Layer<IdToken.IdToken>) =>
   Layer.merge(
@@ -92,7 +91,7 @@ describe("Authenticated", () => {
   it.live("gives the handler the Caller named by the client's ID token", () =>
     Effect.gen(function* () {
       const port = yield* serve;
-      const users = yield* RpcClient.make(Users).pipe(
+      const whoAmI = yield* CallableClient.make(WhoAmIUser).pipe(
         Effect.provide(
           clientLayer(
             port,
@@ -100,7 +99,7 @@ describe("Authenticated", () => {
           ),
         ),
       );
-      const caller = yield* users["users-whoAmI"]();
+      const caller = yield* whoAmI();
       expect(caller).toMatchObject({ uid: "ada", role: "admin" });
       expect(caller.rawToken).toMatch(/^[\w-]+\.[\w-]+\.$/);
     }).pipe(Effect.provide(ServerLive)),
@@ -196,7 +195,7 @@ describe("Authenticated", () => {
         urls.push(request.url);
         return Effect.die("no request should be sent");
       });
-      const users = yield* RpcClient.make(Users).pipe(
+      const whoAmI = yield* CallableClient.make(WhoAmIUser).pipe(
         Effect.provide(
           Layer.merge(
             CallableClient.layer({ projectId, region: "europe-west1" }).pipe(
@@ -208,7 +207,7 @@ describe("Authenticated", () => {
           ),
         ),
       );
-      const error = yield* Effect.flip(users["users-whoAmI"]());
+      const error = yield* Effect.flip(whoAmI());
       expect(error).toEqual(new CallableError.Unauthenticated({ message: "Unauthenticated" }));
       expect(urls).toEqual([]);
     }),
@@ -222,7 +221,7 @@ describe("Authenticated", () => {
         return Effect.die("the request is only recorded");
       });
       const token = yield* mint({ projectId, uid: "ada" });
-      const users = yield* RpcClient.make(Users).pipe(
+      const whoAmI = yield* CallableClient.make(WhoAmIUser).pipe(
         Effect.provide(
           Layer.merge(
             CallableClient.layer({ projectId, region: "europe-west1" }).pipe(
@@ -234,7 +233,7 @@ describe("Authenticated", () => {
           ),
         ),
       );
-      yield* Effect.exit(users["users-whoAmI"]());
+      yield* Effect.exit(whoAmI());
       assert(Tuple.isTupleOf(requests, 1));
       const [request] = requests;
       expect(request.headers["authorization"]).toBe(`Bearer ${token}`);
@@ -246,39 +245,13 @@ describe("Authenticated", () => {
   it.live("calls with the ID token provided around the call over the layer's", () =>
     Effect.gen(function* () {
       const port = yield* serve;
-      const users = yield* RpcClient.make(Users).pipe(
+      const whoAmI = yield* CallableClient.make(WhoAmIUser).pipe(
         Effect.provide(clientLayer(port, IdToken.layerEmulator({ projectId, uid: "ada" }))),
       );
-      const caller = yield* users["users-whoAmI"]().pipe(
+      const caller = yield* whoAmI().pipe(
         Effect.provide(IdToken.layerEmulator({ projectId, uid: "grace" })),
       );
       expect(caller.uid).toBe("grace");
-    }).pipe(Effect.provide(ServerLive)),
-  );
-
-  it.live("requires a signed-in Caller for every Callable of a group it is attached to", () =>
-    Effect.gen(function* () {
-      const Admins = RpcGroup.make(
-        Rpc.make("whoAmI", { success: Schema.String }),
-        Rpc.make("audit", { success: Schema.String }),
-      )
-        .prefix("admins-")
-        .middleware(Authenticated.Authenticated);
-      const AdminsLive = Admins.toLayer({
-        "admins-whoAmI": () => Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
-        "admins-audit": () => Effect.succeed("audited"),
-      });
-      const httpEffect = yield* CallableServer.toHttpEffect(Admins, "admins-whoAmI").pipe(
-        Effect.provide([AdminsLive, AuthenticatedLive]),
-      );
-      yield* HttpServer.serveEffect(httpEffect);
-      const { address } = yield* HttpServer.HttpServer;
-      const port = "port" in address ? address.port : 0;
-      const admins = yield* RpcClient.make(Admins).pipe(
-        Effect.provide(clientLayer(port, IdToken.layerEmulator({ projectId, uid: "ada" }))),
-      );
-      expect(yield* admins["admins-whoAmI"]()).toBe("ada");
-      expect(yield* post(port, {})).toEqual(unauthenticatedAnswer);
     }).pipe(Effect.provide(ServerLive)),
   );
 });

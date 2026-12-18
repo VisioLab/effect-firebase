@@ -1,23 +1,27 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Array, Effect, Record as Record_ } from "effect";
+import { Array, Effect, Layer, Record as Record_ } from "effect";
 import { HttpEffect, HttpMiddleware } from "effect/http";
-import type { Rpc, RpcGroup } from "effect/rpc";
-import { CallableError, CallableServer } from "@visiolab/effect-firebase/functions";
+import { Callable, CallableError, CallableServer } from "@visiolab/effect-firebase/functions";
 import {
   Banned,
+  Fail,
+  Greet,
   NameTaken,
-  RpcCallables,
+  Sleep,
   TooSlow,
   Unexplained,
 } from "@visiolab/functions-fixture/contract";
 
-const RpcCallablesLive = RpcCallables.toLayer({
-  greet: ({ name, at }) =>
+const Callables = { greet: Greet, fail: Fail, sleep: Sleep };
+
+const CallablesLive = Layer.mergeAll(
+  Callable.toLayer(Greet, ({ name, at }) =>
     Effect.succeed({
       message: `Hello, ${name}!`,
       nextDay: new Date(at.getTime() + 24 * 60 * 60 * 1000),
     }),
-  fail: ({ with: failure }) => {
+  ),
+  Callable.toLayer(Fail, ({ with: failure }) => {
     switch (failure) {
       case "NameTaken":
         return Effect.fail(
@@ -36,11 +40,11 @@ const RpcCallablesLive = RpcCallables.toLayer({
       case "interrupt":
         return Effect.interrupt;
     }
-  },
-  sleep: ({ millis }) => Effect.sleep(millis),
-});
+  }),
+  Callable.toLayer(Sleep, ({ millis }) => Effect.sleep(millis)),
+);
 
-type Tag = Rpc.Tag<RpcGroup.Rpcs<typeof RpcCallables>>;
+type Tag = keyof typeof Callables;
 
 const origin = "https://app.example.com";
 
@@ -74,13 +78,13 @@ const corsAsOnCallByDefault = HttpMiddleware.cors({
 
 const inProcess = (tag: Tag, init: RequestInit) =>
   Effect.gen(function* () {
-    const httpEffect = yield* CallableServer.toHttpEffect(RpcCallables, tag);
+    const httpEffect = yield* CallableServer.toHttpEffect(Callables[tag]);
     const handler = HttpEffect.toWebHandler(corsAsOnCallByDefault(httpEffect));
     const response = yield* Effect.promise(() =>
       handler(new Request(`http://localhost/${tag}`, init)),
     );
     return yield* answerOf(response);
-  }).pipe(Effect.scoped, Effect.provide(RpcCallablesLive));
+  }).pipe(Effect.scoped, Effect.provide(CallablesLive));
 
 const onCall = (tag: Tag, init: RequestInit) =>
   Effect.flatMap(

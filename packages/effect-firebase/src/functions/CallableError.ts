@@ -62,20 +62,17 @@ declare module "effect/Schema" {
  * @example Failing with a built-in error
  * ```ts
  * import { Effect, Schema } from "effect";
- * import { Rpc, RpcGroup } from "effect/rpc";
- * import { CallableError } from "@visiolab/effect-firebase/functions";
+ * import { Callable, CallableError } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(
- *   Rpc.make("get", {
- *     payload: { id: Schema.String },
- *     success: Schema.String,
- *     error: CallableError.NotFound,
- *   }),
- * ).prefix("users-");
- *
- * const UsersLive = Users.toLayer({
- *   "users-get": ({ id }) => Effect.fail(new CallableError.NotFound({ message: `No user ${id}` })),
+ * const GetUser = Callable.make("users-get", {
+ *   payload: { id: Schema.String },
+ *   success: Schema.String,
+ *   error: CallableError.NotFound,
  * });
+ *
+ * const GetUserLive = Callable.toLayer(GetUser, ({ id }) =>
+ *   Effect.fail(new CallableError.NotFound({ message: `No user ${id}` })),
+ * );
  * ```
  *
  * @stability unstable
@@ -235,8 +232,7 @@ export class Unavailable extends Schema.TaggedError<
  * @example Giving codes to error schemas
  * ```ts
  * import { Schema } from "effect";
- * import { Rpc } from "effect/rpc";
- * import { CallableError } from "@visiolab/effect-firebase/functions";
+ * import { Callable, CallableError } from "@visiolab/effect-firebase/functions";
  *
  * class NameTaken extends Schema.TaggedError<NameTaken>()(
  *   "NameTaken",
@@ -246,7 +242,7 @@ export class Unavailable extends Schema.TaggedError<
  *
  * class Banned extends Schema.TaggedError<Banned>()("Banned", {}) {}
  *
- * const Register = Rpc.make("register", {
+ * const Register = Callable.make("users-register", {
  *   payload: { name: Schema.String },
  *   error: Schema.Union([NameTaken, Banned.pipe(CallableError.errorCode("permission-denied"))]),
  * });

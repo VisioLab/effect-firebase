@@ -80,21 +80,17 @@ _Avoid_: common field
 ### Functions
 
 **Function**:
-A server function declared once by its name and what runs it: a call from the client for a **Callable**, a change to a document for a **Document Trigger**.
+A server function declared once by its name and what runs it: a call from the client for a **Callable**, a **Task** enqueued to it for a **Task Queue**, a change to a document for a **Document Trigger**. Its name is the name it is deployed under, and each Function is deployed on its own.
 _Avoid_: cloud function, endpoint
 
 ### Callables
 
 **Callable**:
-A **Function** the client calls by name, declared once as its name, its **Payload**, what it succeeds with and the errors it can fail with. Its name is the name it is deployed under, so a Callable in a **Callable Group** carries the group's prefix in its name.
+A **Function** the client calls by name, declared once as its name, its **Payload**, what it succeeds with and the errors it can fail with.
 _Avoid_: endpoint, callable function (for the declaration)
 
-**Callable Group**:
-A named set of **Callables**, deployed under the group's name as a prefix, such as `users-create`. A Callable may be added to more than one group, and becomes a separate Callable in each. Groups do not nest.
-_Avoid_: api, router, namespace, Function Group
-
 **Payload**:
-What the client sends when calling a **Callable**.
+What a **Callable** is called with, or what a **Task** carries to its **Task Queue**.
 _Avoid_: request, input, data
 
 **Callable Handler**:
@@ -110,12 +106,22 @@ The connection an app calls its **Callables** through, to the Callable Functions
 _Avoid_: stub, proxy
 
 **Callable Middleware**:
-What runs around every call to the **Callables** it is attached to, once the **Payload** has been read. Attaching it to a **Callable Group** attaches it to each Callable the group holds. It can reject the call, or tell the **Callable Handler** more about it, and the errors it can fail with are part of each Callable it is attached to. It may also have a half on the client that adds to every call, such as the token that names the **Caller**.
+What runs around every call to the **Callables** it is attached to, once the **Payload** has been read. It can reject the call, or tell the **Callable Handler** more about it, and the errors it can fail with are part of each Callable it is attached to. It may also have a half on the client that adds to every call, such as the token that names the **Caller**.
 _Avoid_: guard, interceptor
 
 **Caller**:
 The signed-in user making a call to a **Callable**.
 _Avoid_: user, current user, auth
+
+### Task Queues
+
+**Task Queue**:
+A **Function** that runs once for each **Task** enqueued to it, and runs a Task again until it succeeds or the queue gives up on it. The queue it is fed from is named after it.
+_Avoid_: job queue, worker, background function
+
+**Task**:
+One **Payload** enqueued to a **Task Queue**, delivered at least once, no earlier than the time it was scheduled for.
+_Avoid_: job, message
 
 ### Document Triggers
 

@@ -9,16 +9,15 @@
  * @example Reading the Caller in a handler
  * ```ts
  * import { Effect, Schema } from "effect";
- * import { Rpc, RpcGroup } from "effect/rpc";
- * import { Authenticated, Caller } from "@visiolab/effect-firebase/functions";
+ * import { Authenticated, Callable, Caller } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(Rpc.make("whoAmI", { success: Schema.String }))
- *   .prefix("users-")
- *   .middleware(Authenticated.Authenticated);
+ * const WhoAmI = Callable.make("users-whoAmI", { success: Schema.String }).middleware(
+ *   Authenticated.Authenticated,
+ * );
  *
- * const UsersLive = Users.toLayer({
- *   "users-whoAmI": () => Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
- * });
+ * const WhoAmILive = Callable.toLayer(WhoAmI, () =>
+ *   Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
+ * );
  * ```
  *
  * @stability unstable

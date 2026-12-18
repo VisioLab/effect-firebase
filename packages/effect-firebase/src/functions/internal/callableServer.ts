@@ -5,12 +5,9 @@ import { Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/r
 import type * as CallableError from "../CallableError.ts";
 import * as Protocol from "./callableProtocol.ts";
 
-type Served<Rpcs extends Rpc.Any, Tag extends Rpcs["_tag"]> = Extract<Rpcs, { readonly _tag: Tag }>;
-
 /** @internal */
-export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
-  group: RpcGroup.RpcGroup<Rpcs>,
-  tag: Tag,
+export const toHttpEffect: <R extends Rpc.Any>(
+  callable: R,
 ) => Effect.Effect<
   Effect.Effect<
     HttpServerResponse.HttpServerResponse,
@@ -18,27 +15,18 @@ export const toHttpEffect: <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]
     Scope.Scope | HttpServerRequest.HttpServerRequest
   >,
   never,
-  | Scope.Scope
-  | Rpc.ToHandler<Served<Rpcs, Tag>>
-  | Rpc.Middleware<Served<Rpcs, Tag>>
-  | Rpc.ServicesServer<Served<Rpcs, Tag>>
-> = Effect.fnUntraced(function* <Rpcs extends Rpc.Any, const Tag extends Rpcs["_tag"]>(
-  group: RpcGroup.RpcGroup<Rpcs>,
-  tag: Tag,
-) {
-  const rpc = group.requests.get(tag) as unknown as Rpc.AnyWithProps;
-  const served = RpcGroup.make(rpc) as unknown as RpcGroup.RpcGroup<Served<Rpcs, Tag>>;
-  const services = yield* Effect.context<Rpc.ServicesServer<Served<Rpcs, Tag>>>();
+  Scope.Scope | Rpc.ToHandler<R> | Rpc.Middleware<R> | Rpc.ServicesServer<R>
+> = Effect.fnUntraced(function* <R extends Rpc.Any>(callable: R) {
+  const rpc = callable as unknown as Rpc.AnyWithProps;
+  const tag = rpc._tag;
+  const served = RpcGroup.make(callable);
+  const services = yield* Effect.context<Rpc.ServicesServer<R>>();
   const decoder = (schema: Schema.Top) => {
     const decode = Schema.decodeUnknownEffect(Protocol.codecFor(schema));
     return (input: unknown) =>
       Effect.provideContext(
         // @effect-diagnostics-next-line anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off
-        decode(input) as Effect.Effect<
-          unknown,
-          Schema.SchemaError,
-          Rpc.ServicesServer<Served<Rpcs, Tag>>
-        >,
+        decode(input) as Effect.Effect<unknown, Schema.SchemaError, Rpc.ServicesServer<R>>,
         services,
       );
   };

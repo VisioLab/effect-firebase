@@ -5,16 +5,15 @@
  * @example Requiring a signed-in Caller
  * ```ts
  * import { Effect, Schema } from "effect";
- * import { Rpc, RpcGroup } from "effect/rpc";
- * import { Authenticated, Caller } from "@visiolab/effect-firebase/functions";
+ * import { Authenticated, Callable, Caller } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(Rpc.make("whoAmI", { success: Schema.String }))
- *   .prefix("users-")
- *   .middleware(Authenticated.Authenticated);
+ * const WhoAmI = Callable.make("users-whoAmI", { success: Schema.String }).middleware(
+ *   Authenticated.Authenticated,
+ * );
  *
- * const UsersLive = Users.toLayer({
- *   "users-whoAmI": () => Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
- * });
+ * const WhoAmILive = Callable.toLayer(WhoAmI, () =>
+ *   Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
+ * );
  * ```
  *
  * @stability unstable
@@ -34,27 +33,25 @@ import * as IdTokenVerifier from "./IdTokenVerifier.ts";
  *
  * **When to use**
  *
- * Attach it with `.middleware(Authenticated)` to every Callable, or every
- * Callable Group, that only a signed-in user may call.
+ * Attach it with `.middleware(Authenticated)` to every Callable that only a
+ * signed-in user may call.
  *
  * **Details**
  *
  * Fails with `CallableError.Unauthenticated` on both sides: on the server for
  * a missing or malformed `Authorization` header or a token that doesn't
  * verify, on the client when no one is signed in. It is required for the
- * client, so `RpcClient.make` doesn't compile without {@link layerClient}.
+ * client, so `CallableClient.make` doesn't compile without {@link layerClient}.
  * Serve it with {@link layer}.
  *
  * @example Attaching it to one Callable
  * ```ts
  * import { Schema } from "effect";
- * import { Rpc, RpcGroup } from "effect/rpc";
- * import { Authenticated } from "@visiolab/effect-firebase/functions";
+ * import { Authenticated, Callable } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(
- *   Rpc.make("whoAmI", { success: Schema.String }).middleware(Authenticated.Authenticated),
- *   Rpc.make("count", { success: Schema.Number }),
- * ).prefix("users-");
+ * const WhoAmI = Callable.make("users-whoAmI", { success: Schema.String }).middleware(
+ *   Authenticated.Authenticated,
+ * );
  * ```
  *
  * @see {@link layer} for its server half
@@ -161,8 +158,8 @@ export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVer
  *
  * **When to use**
  *
- * Provide it next to the `CallableClient` layer wherever `RpcClient.make`
- * builds a client for Callables that {@link Authenticated} is attached to.
+ * Provide it next to the `CallableClient` layer wherever `CallableClient.make`
+ * makes the handle of a Callable that {@link Authenticated} is attached to.
  *
  * **Details**
  *
@@ -178,12 +175,16 @@ export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVer
  * ```ts
  * import { Effect, Layer, Schema } from "effect";
  * import { FetchHttpClient } from "effect/http";
- * import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
- * import { Authenticated, CallableClient, IdToken } from "@visiolab/effect-firebase/functions";
+ * import {
+ *   Authenticated,
+ *   Callable,
+ *   CallableClient,
+ *   IdToken,
+ * } from "@visiolab/effect-firebase/functions";
  *
- * const Users = RpcGroup.make(Rpc.make("whoAmI", { success: Schema.String }))
- *   .prefix("users-")
- *   .middleware(Authenticated.Authenticated);
+ * const WhoAmI = Callable.make("users-whoAmI", { success: Schema.String }).middleware(
+ *   Authenticated.Authenticated,
+ * );
  *
  * const ClientLive = Layer.mergeAll(
  *   CallableClient.layerEmulator({
@@ -198,8 +199,8 @@ export const layer: Layer.Layer<Authenticated, never, IdTokenVerifier.IdTokenVer
  * );
  *
  * const program = Effect.gen(function* () {
- *   const users = yield* RpcClient.make(Users);
- *   return yield* users["users-whoAmI"]();
+ *   const whoAmI = yield* CallableClient.make(WhoAmI);
+ *   return yield* whoAmI();
  * }).pipe(Effect.scoped, Effect.provide(ClientLive));
  * ```
  *

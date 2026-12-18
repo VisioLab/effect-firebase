@@ -6,8 +6,9 @@
  * whatever its kind. The server implements a member with its kind's
  * `toLayer`, such as `DocumentTrigger.toLayer(Posts, "onCreated", handler)`,
  * and deploys the whole group with `Functions.group` from
- * `@visiolab/effect-firebase-functions`. Callables are grouped with Effect RPC's
- * `RpcGroup` instead, and served with `CallableServer`.
+ * `@visiolab/effect-firebase-functions`. Callables are not grouped: each is
+ * declared with `Callable.make` under its full name and served with
+ * `CallableServer`.
  *
  * @example Declaring a group
  * ```ts
