@@ -30,6 +30,22 @@ export * as CallableMiddleware from "./CallableMiddleware.ts";
  */
 export * as CallableRequest from "./CallableRequest.ts";
 /**
+ * Serves one Callable of a Callable Group over Firebase's callable protocol,
+ * as an Effect `HttpEffect` any host can run.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as CallableServer from "./CallableServer.ts";
+/**
+ * The Callable Client: the `RpcClient.Protocol` that calls Callables over
+ * Firebase's callable protocol with Effect's `HttpClient`.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as CallableClient from "./CallableClient.ts";
+/**
  * Document Triggers: server functions that run when a document of a
  * collection changes.
  *
@@ -60,3 +76,27 @@ export * as FunctionGroup from "./FunctionGroup.ts";
  * @since 0.3.0
  */
 export * as Caller from "./Caller.ts";
+/**
+ * Firebase Auth for Callables as one Effect RPC middleware: its server half
+ * verifies the Caller's ID token, and its client half sends it.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as Authenticated from "./Authenticated.ts";
+/**
+ * The ID Token: where the client half of `Authenticated` gets the Caller's
+ * Firebase ID token for each call.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as IdToken from "./IdToken.ts";
+/**
+ * The ID Token Verifier: the service the server half of `Authenticated`
+ * verifies a Caller's Firebase ID token with.
+ *
+ * @stability unstable
+ * @since 0.4.0
+ */
+export * as IdTokenVerifier from "./IdTokenVerifier.ts";

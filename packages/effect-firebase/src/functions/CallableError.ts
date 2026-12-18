@@ -7,6 +7,8 @@
  * @since 0.3.0
  */
 import { Schema } from "effect";
+// oxlint-disable-next-line no-unused-vars
+import type * as CallableClient from "./CallableClient.ts";
 
 /**
  * Firebase's error codes, as `firebase-functions` and the client SDK name
@@ -223,9 +225,13 @@ export class Unavailable extends Schema.TaggedError<
  * The client SDK appends the HTTP status of an answer to its error's message
  * as ` [<status>]`, and reports a network failure as status 0. The errors the
  * SDK makes itself carry no status: its timeout (`deadline-exceeded`), a
- * cancelled call, and a deleted Functions instance. `CallableClient` treats
- * an error without a status, or with status 0, as a `TransportError`, except
- * for an answer the SDK can't read, which is a {@link DecodeError}.
+ * cancelled call, and a deleted Functions instance. The Firebase SDK's
+ * `CallableClient` in `@visiolab/effect-firebase-client` treats an error
+ * without a status, or with status 0, as a `TransportError`, except for an
+ * answer the SDK can't read, which is a {@link DecodeError}.
+ *
+ * The Effect RPC client of {@link CallableClient.layer} never raises it: a
+ * request that gets no answer fails with Effect's `RpcClientError` instead.
  *
  * @see {@link ResponseError} for an error the server answered with
  *
@@ -250,9 +256,20 @@ export class TransportError extends Schema.TaggedError<
  * `not-found`. `not-found` usually means the client calls the wrong region or
  * a name the server doesn't export.
  *
- * Only an error the server answered with, with a non-zero HTTP status, is a
- * `ResponseError`. A `deadline-exceeded` the server sends is one; the client
- * SDK's own timeout, which has the same code, is a {@link TransportError}.
+ * With the Firebase SDK's `CallableClient` in `@visiolab/effect-firebase-client`,
+ * it is the `reason` of a {@link CallableError}, and only an error the server
+ * answered with, with a non-zero HTTP status, is a `ResponseError`. A
+ * `deadline-exceeded` the server sends is one; the client SDK's own timeout,
+ * which has the same code, is a {@link TransportError}.
+ *
+ * The Effect RPC client of {@link CallableClient.layer} never raises it. For
+ * an `{ error }` answer without `details`, and for an answer that is neither
+ * `{ result }` nor `{ error }`, such as a wrong URL's `404` page, it dies with
+ * a plain `Error` named `ResponseError` instead, whose `cause` is `{ code }`.
+ * The code follows the error's `status`, or the HTTP status for an answer
+ * that is neither; a `status` it doesn't recognise gives `unknown`.
+ * `details` that decode to no error the Rpc declares die with the
+ * `Schema.SchemaError` of their decode.
  *
  * @see {@link TransportError} for a call no answer arrived for
  *

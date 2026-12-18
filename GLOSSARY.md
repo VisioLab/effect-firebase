@@ -80,18 +80,18 @@ _Avoid_: common field
 ### Functions
 
 **Function**:
-A server function declared once by its name and what runs it: a call from the client for a **Callable**, a change to a document for a **Document Trigger**. Its name is unique within its **Function Group**. A Function in no group is deployed under its own name.
+A server function declared once by its name and what runs it: a call from the client for a **Callable**, a change to a document for a **Document Trigger**.
 _Avoid_: cloud function, endpoint
-
-**Function Group**:
-A named set of **Functions** of any kind, deployed under the group's name as a prefix. A Function may be added to more than one group, and each group serves and implements it separately. Groups do not nest.
-_Avoid_: api, router, namespace, Callable Group
 
 ### Callables
 
 **Callable**:
-A **Function** the client calls by name, declared once as its name, its **Payload**, what it succeeds with and the errors it can fail with.
-_Avoid_: rpc, endpoint, callable function (for the declaration)
+A **Function** the client calls by name, declared once as its name, its **Payload**, what it succeeds with and the errors it can fail with. Its name is the name it is deployed under, so a Callable in a **Callable Group** carries the group's prefix in its name.
+_Avoid_: endpoint, callable function (for the declaration)
+
+**Callable Group**:
+A named set of **Callables**, deployed under the group's name as a prefix, such as `users-create`. A Callable may be added to more than one group, and becomes a separate Callable in each. Groups do not nest.
+_Avoid_: api, router, namespace, Function Group
 
 **Payload**:
 What the client sends when calling a **Callable**.
@@ -106,11 +106,11 @@ The deployed Firebase function that serves exactly one **Callable**.
 _Avoid_: cloud function, onCall export
 
 **Callable Client**:
-What the app uses to call the **Callables** of one **Function Group**, or one Callable in no group, all in one region.
-_Avoid_: stub, proxy, rpc client
+The connection an app calls its **Callables** through, to the Callable Functions of one project in one region, or to the emulator.
+_Avoid_: stub, proxy
 
 **Callable Middleware**:
-What runs around every call to the **Callables** it is attached to, before the **Payload** is read. It is attached to each Callable on its own; a **Function Group** carries none. It can reject the call, or tell the **Callable Handler** more about it, and the errors it can fail with are part of each Callable it is attached to.
+What runs around every call to the **Callables** it is attached to, once the **Payload** has been read. Attaching it to a **Callable Group** attaches it to each Callable the group holds. It can reject the call, or tell the **Callable Handler** more about it, and the errors it can fail with are part of each Callable it is attached to. It may also have a half on the client that adds to every call, such as the token that names the **Caller**.
 _Avoid_: guard, interceptor
 
 **Caller**:
