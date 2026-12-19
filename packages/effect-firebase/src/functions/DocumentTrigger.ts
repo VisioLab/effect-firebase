@@ -5,8 +5,8 @@
  * A {@link DocumentTrigger} is declared from a name and a `Collection`
  * definition, with one constructor per change, such as {@link created}. The
  * server implements it with {@link toLayer} and deploys it with
- * `Functions.make` from `@visiolab/effect-firebase-functions`, or as a member
- * of a Function Group with `Functions.group`. This module
+ * `FirebaseFunctions.documentTrigger` from
+ * `@visiolab/effect-firebase-functions`. This module
  * imports no Firebase SDK, so a handler and its tests don't depend on
  * `firebase-functions`.
  *
@@ -43,20 +43,9 @@ import type { Effect, Layer, Pipeable } from "effect";
 import type * as Collection from "../firestore/Collection.ts";
 import type * as DocumentReference from "../firestore/DocumentReference.ts";
 import type * as DocumentSnapshot from "../firestore/DocumentSnapshot.ts";
-import type * as FirebaseFunction from "./FirebaseFunction.ts";
-import type * as FunctionGroup from "./FunctionGroup.ts";
 import * as internal from "./internal/documentTrigger.ts";
-import type * as internalGroup from "./internal/functionGroup.ts";
-import { isFunctionGroup } from "./internal/functionGroup.ts";
 
 const TypeId = internal.TypeId;
-
-const target = (
-  args: ReadonlyArray<unknown>,
-): readonly [internalGroup.Fields | undefined, internal.Fields] =>
-  isFunctionGroup(args[0])
-    ? [args[0], args[0].functions[args[1] as string] as internal.Fields]
-    : [undefined, args[0] as internal.Fields];
 
 /**
  * The change to a document a {@link DocumentTrigger} runs on: `"created"`,
@@ -74,15 +63,12 @@ export type EventKind = internal.EventKind;
  *
  * **Details**
  *
- * A Document Trigger is the kind of {@link FirebaseFunction.FirebaseFunction}
- * that a change to a document runs, and its `kind` is `"DocumentTrigger"`.
- *
  * It watches every document of its collection. On a subcollection, that is
  * the documents under every parent document. It listens to the `(default)`
  * database, the one `Firestore` reads and writes.
  *
- * The name is its identity. A trigger in no group is deployed under its
- * name, so it is a literal type that the server's exports are keyed on.
+ * The name is its identity and the name it is deployed under, so it is a
+ * literal type that the server's exports are keyed on.
  *
  * @stability unstable
  * @category models
@@ -93,9 +79,9 @@ export interface DocumentTrigger<
   out C extends Collection.Any,
   out Kind extends EventKind = EventKind,
 >
-  extends FirebaseFunction.FirebaseFunction<"DocumentTrigger", Name>, Pipeable.Pipeable {
+  extends Pipeable.Pipeable {
   readonly [TypeId]: typeof TypeId;
-  /** The trigger's name, which a trigger in no group is deployed under. */
+  /** The trigger's name, which it is deployed under. */
   readonly name: Name;
   /** The change it runs on, such as `"created"`. */
   readonly event: Kind;
@@ -110,8 +96,9 @@ export interface DocumentTrigger<
  * @category models
  * @since 0.3.0
  */
-export interface Any extends FirebaseFunction.FirebaseFunction<"DocumentTrigger", string> {
+export interface Any {
   readonly [TypeId]: typeof TypeId;
+  readonly name: string;
   readonly event: EventKind;
   readonly collection: Collection.Any;
 }
@@ -258,23 +245,24 @@ export type Event<T extends Any> = Events<T["collection"]>[T["event"]];
 
 /**
  * The service a {@link toLayer} Layer provides: the handler of the trigger
- * `Name`, as served in `Group`. It is the {@link FirebaseFunction.Handler}
- * every kind of Function is served by.
+ * named `Name`.
  *
  * @stability unstable
  * @category models
  * @since 0.3.0
  */
-export type Handler<Group, Name extends string> = FirebaseFunction.Handler<Group, Name>;
+export interface Handler<Name extends string> {
+  readonly [internal.HandlerTypeId]: { readonly name: Name };
+}
 
 /**
- * The {@link Handler} of a trigger in no group.
+ * The {@link Handler} of the trigger `T`.
  *
  * @stability unstable
  * @category type-level
  * @since 0.3.0
  */
-export type HandlerFor<T extends Any> = FirebaseFunction.HandlerFor<T>;
+export type HandlerFor<T extends Any> = Handler<T["name"]>;
 
 /**
  * What implements a trigger: a function from its {@link Event} to an Effect
@@ -332,7 +320,6 @@ export type HandlerFunction<T extends Any, R> = (
  * @see {@link written} for running on a create, an update and a delete alike
  * @see {@link toLayer} for implementing the trigger
  * @see {@link createdEvent} for building its event in a test
- * @see {@link FunctionGroup.make} for collecting Functions under one prefix
  *
  * @stability unstable
  * @category constructors
@@ -342,7 +329,7 @@ export const created = <const Name extends string, C extends Collection.Any>(
   name: Name,
   collection: C,
 ): DocumentTrigger<Name, C, "created"> =>
-  internal.make({ kind: internal.kind, name, event: "created", collection }) as never;
+  internal.make({ name, event: "created", collection }) as never;
 
 /**
  * Builds the event of a {@link created} trigger from the created document's
@@ -426,7 +413,6 @@ export const createdEvent: <C extends Collection.Any>(input: {
  * @see {@link written} for running on a create, an update and a delete alike
  * @see {@link toLayer} for implementing the trigger
  * @see {@link deletedEvent} for building its event in a test
- * @see {@link FunctionGroup.make} for collecting Functions under one prefix
  *
  * @stability unstable
  * @category constructors
@@ -436,7 +422,7 @@ export const deleted = <const Name extends string, C extends Collection.Any>(
   name: Name,
   collection: C,
 ): DocumentTrigger<Name, C, "deleted"> =>
-  internal.make({ kind: internal.kind, name, event: "deleted", collection }) as never;
+  internal.make({ name, event: "deleted", collection }) as never;
 
 /**
  * Builds the event of a {@link deleted} trigger from the snapshot of the
@@ -527,7 +513,6 @@ export const deletedEvent: <C extends Collection.Any>(input: {
  * @see {@link written} for running on a create and a delete too
  * @see {@link toLayer} for implementing the trigger
  * @see {@link updatedEvent} for building its event in a test
- * @see {@link FunctionGroup.make} for collecting Functions under one prefix
  *
  * @stability unstable
  * @category constructors
@@ -537,7 +522,7 @@ export const updated = <const Name extends string, C extends Collection.Any>(
   name: Name,
   collection: C,
 ): DocumentTrigger<Name, C, "updated"> =>
-  internal.make({ kind: internal.kind, name, event: "updated", collection }) as never;
+  internal.make({ name, event: "updated", collection }) as never;
 
 /**
  * Builds the event of an {@link updated} trigger from the snapshots of the
@@ -631,7 +616,6 @@ export const updatedEvent: <C extends Collection.Any>(input: {
  * @see {@link deleted} for running on a delete only, with the last data always there
  * @see {@link toLayer} for implementing the trigger
  * @see {@link writtenEvent} for building its event in a test
- * @see {@link FunctionGroup.make} for collecting Functions under one prefix
  *
  * @stability unstable
  * @category constructors
@@ -641,7 +625,7 @@ export const written = <const Name extends string, C extends Collection.Any>(
   name: Name,
   collection: C,
 ): DocumentTrigger<Name, C, "written"> =>
-  internal.make({ kind: internal.kind, name, event: "written", collection }) as never;
+  internal.make({ name, event: "written", collection }) as never;
 
 /**
  * Builds the event of a {@link written} trigger from the snapshots of the
@@ -699,19 +683,14 @@ export const writtenEvent: <C extends Collection.Any>(input: {
  * **When to use**
  *
  * Use to write the server side of a trigger. The Layer is what
- * `Functions.make` and `Functions.group` from
- * `@visiolab/effect-firebase-functions` serve, and what {@link serve} runs
+ * `FirebaseFunctions.documentTrigger` from
+ * `@visiolab/effect-firebase-functions` serves, and what {@link serve} runs
  * in a test.
  *
  * **Details**
  *
  * Takes the handler itself, or an Effect that builds it. The Effect runs
  * once, when the Layer is built, so do per-instance setup there.
- *
- * For a trigger in a Function Group, pass the group and the member's name.
- * Each group implements its members separately, so the Layer of the trigger
- * on its own doesn't serve it in a group, and the Layer of one group's
- * member doesn't serve it in another.
  *
  * The Layer requires what the handler needs on each event and what building
  * it needs. Both are provided where the Layer is built, and shared by every
@@ -740,60 +719,18 @@ export const writtenEvent: <C extends Collection.Any>(input: {
  * );
  * ```
  *
- * @example Implementing a trigger in a Function Group
- * ```ts
- * import { Effect, Schema } from "effect";
- * import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
- * import { DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
- *
- * class Post extends FirestoreModel.Class<Post>("Post")({ title: Schema.String }) {}
- *
- * const AllPosts = Collection.make("posts", Post);
- * const OnCreated = DocumentTrigger.created("onCreated", AllPosts);
- * const OnDeleted = DocumentTrigger.deleted("onDeleted", AllPosts);
- *
- * class Posts extends FunctionGroup.make("posts").add(OnCreated, OnDeleted) {}
- *
- * // Serves `posts-onCreated`.
- * const OnCreatedLive = DocumentTrigger.toLayer(Posts, "onCreated", (event) =>
- *   Effect.log(`New post: ${event.ref.id}`),
- * );
- * ```
- *
  * @see {@link created}, {@link updated}, {@link deleted} and {@link written} for declaring the trigger
  * @see {@link serve} for running an event through the handler
- * @see {@link FunctionGroup.make} for collecting Functions under one prefix
  *
  * @stability unstable
  * @category constructors
  * @since 0.3.0
  */
-export const toLayer: {
-  <T extends Any, R = never, EB = never, RB = never>(
-    trigger: T,
-    handler: HandlerFunction<T, R> | Effect.Effect<HandlerFunction<T, R>, EB, RB>,
-  ): Layer.Layer<HandlerFor<T>, EB, R | RB>;
-  <
-    G extends FunctionGroup.Any,
-    const Name extends FunctionGroup.Names<G, Any>,
-    R = never,
-    EB = never,
-    RB = never,
-  >(
-    group: G,
-    name: Name,
-    handler:
-      | HandlerFunction<FunctionGroup.Member<G, Name, Any>, R>
-      | Effect.Effect<HandlerFunction<FunctionGroup.Member<G, Name, Any>, R>, EB, RB>,
-  ): Layer.Layer<Handler<G["identifier"], Name>, EB, R | RB>;
-} = ((...args: ReadonlyArray<unknown>) => {
-  const [group, trigger] = target(args);
-  return internal.toLayer(
-    group?.identifier,
-    trigger.name,
-    args[group === undefined ? 1 : 2] as internal.HandlerInput,
-  );
-}) as never;
+export const toLayer: <T extends Any, R = never, EB = never, RB = never>(
+  trigger: T,
+  handler: HandlerFunction<T, R> | Effect.Effect<HandlerFunction<T, R>, EB, RB>,
+) => Layer.Layer<HandlerFor<T>, EB, R | RB> = (trigger, handler) =>
+  internal.toLayer(trigger.name, handler as internal.HandlerInput) as never;
 
 /**
  * Runs events of a Document Trigger through its handler.
@@ -803,16 +740,14 @@ export const toLayer: {
  * Use to test a trigger's handler in process, without the emulator and
  * without `firebase-functions`: build an event with {@link createdEvent},
  * {@link updatedEvent}, {@link deletedEvent} or {@link writtenEvent} and
- * provide the Layer from {@link toLayer}. `Functions.make` from
- * `@visiolab/effect-firebase-functions` runs every real event through it too.
+ * provide the Layer from {@link toLayer}. `FirebaseFunctions.documentTrigger`
+ * from `@visiolab/effect-firebase-functions` runs every real event through it
+ * too.
  *
  * **Details**
  *
  * Requires the trigger's handler, which it reads once. Returns a function of
  * the event, which fails with whatever the handler fails with.
- *
- * For a trigger in a Function Group, pass the group and the member's name:
- * it then requires the handler from `toLayer(group, name, handler)`.
  *
  * @example Running an event in a test
  * ```ts
@@ -850,25 +785,16 @@ export const toLayer: {
  * @see {@link deletedEvent} for building the event of a `deleted` trigger
  * @see {@link updatedEvent} for building the event of an `updated` trigger
  * @see {@link writtenEvent} for building the event of a `written` trigger
- * @see {@link Functions.make} for deploying the trigger through `firebase-functions`
  *
  * @stability unstable
  * @category serving
  * @since 0.3.0
  */
-export const serve: {
-  <T extends Any>(
-    trigger: T,
-  ): Effect.Effect<(event: Event<T>) => Effect.Effect<void, unknown>, never, HandlerFor<T>>;
-  <G extends FunctionGroup.Any, const Name extends FunctionGroup.Names<G, Any>>(
-    group: G,
-    name: Name,
-  ): Effect.Effect<
-    (event: Event<FunctionGroup.Member<G, Name, Any>>) => Effect.Effect<void, unknown>,
-    never,
-    Handler<G["identifier"], Name>
-  >;
-} = (...args: ReadonlyArray<unknown>) => internal.serve(...target(args));
+export const serve: <T extends Any>(
+  trigger: T,
+) => Effect.Effect<(event: Event<T>) => Effect.Effect<void, unknown>, never, HandlerFor<T>> = (
+  trigger,
+) => internal.serve(trigger);
 
 /**
  * Where a Document Trigger is deployed: the name it is exported under and
@@ -879,10 +805,7 @@ export const serve: {
  * @since 0.3.0
  */
 export interface Deployment {
-  /**
-   * The name the trigger is deployed under: its own in no group, and
-   * `<group>-<name>` in a group.
-   */
+  /** The name the trigger is deployed under, its own. */
   readonly name: string;
   /**
    * The path pattern of the documents it watches, with a wildcard for each
@@ -899,19 +822,11 @@ export interface Deployment {
  *
  * **When to use**
  *
- * Use when deploying triggers with a transport of your own. `Functions`
- * already uses it.
- *
- * **Details**
- *
- * Pass the trigger for one in no group, or a Function Group and a trigger
- * member's name for one in a group, which is deployed as `<group>-<name>`.
+ * Use when deploying triggers with a transport of your own.
+ * `FirebaseFunctions.documentTrigger` already uses it.
  *
  * @stability unstable
  * @category serving
  * @since 0.3.0
  */
-export const deployment: {
-  (trigger: Any): Deployment;
-  <G extends FunctionGroup.Any>(group: G, name: FunctionGroup.Names<G, Any>): Deployment;
-} = (...args: ReadonlyArray<unknown>) => internal.deployment(...target(args));
+export const deployment: (trigger: Any) => Deployment = internal.deployment;

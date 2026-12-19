@@ -18,16 +18,16 @@ interface RecordedEvent {
 const firestore = () =>
   getFirestore(
     pipe(
-      Array.findFirst(getAdminApps(), (app) => app.name === "document-trigger-group"),
+      Array.findFirst(getAdminApps(), (app) => app.name === "document-trigger-nested"),
       Option.getOrElse(() =>
-        initializeAdminApp({ projectId: "demo-effect-firebase" }, "document-trigger-group"),
+        initializeAdminApp({ projectId: "demo-effect-firebase" }, "document-trigger-nested"),
       ),
     ),
   );
 
-describe("Functions.group with a Document Trigger", () => {
+describe("FirebaseFunctions.documentTrigger with a dashed name", () => {
   it.live(
-    "runs the trigger as <group>-<name> on a document created in its collection",
+    "exports the trigger nested, and runs it under its full name",
     () =>
       Effect.gen(function* () {
         const author = `author-${randomUUID()}`;
@@ -37,7 +37,7 @@ describe("Functions.group with a Document Trigger", () => {
           firestore()
             .doc(path)
             .create({
-              title: "Grouped",
+              title: "Nested",
               publishedAt: Timestamp.fromDate(new Date("2026-11-07T12:00:00.000Z")),
             }),
         );
@@ -49,7 +49,7 @@ describe("Functions.group with a Document Trigger", () => {
           target: "posts.onCreated",
           ancestors: [author],
           id: post,
-          data: { title: "Grouped", publishedAt: "2026-11-07T12:00:00.000Z" },
+          data: { title: "Nested", publishedAt: "2026-11-07T12:00:00.000Z" },
         });
       }),
     30_000,

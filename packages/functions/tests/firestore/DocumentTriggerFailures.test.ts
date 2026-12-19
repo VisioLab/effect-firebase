@@ -17,7 +17,7 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import { DocumentTrigger } from "@visiolab/effect-firebase/functions";
 import { consoleLog, spansLog, triggersLog } from "@visiolab/functions-fixture/records";
-import * as Functions from "../../src/Functions.ts";
+import * as FirebaseFunctions from "../../src/FirebaseFunctions.ts";
 import { readLines, waitForLine, waitForPick } from "../records.ts";
 
 const project = "demo-effect-firebase";
@@ -160,19 +160,21 @@ describe("DocumentTrigger failures", () => {
       );
       let builds = 0;
       const handled: Array<{ readonly id: string; readonly builds: number }> = [];
-      const { onThingCreated } = Functions.make(
-        OnThingCreated,
-        DocumentTrigger.toLayer(
+      const { onThingCreated } = FirebaseFunctions.empty.pipe(
+        FirebaseFunctions.documentTrigger(
           OnThingCreated,
-          Effect.suspend(() => {
-            builds += 1;
-            const built = builds;
-            return built === 1
-              ? Effect.fail(new LayerBroke({ message: "The first build fails" }))
-              : Effect.succeed((event: DocumentTrigger.Event<typeof OnThingCreated>) =>
-                  Effect.sync(() => handled.push({ id: event.ref.id, builds: built })),
-                );
-          }),
+          DocumentTrigger.toLayer(
+            OnThingCreated,
+            Effect.suspend(() => {
+              builds += 1;
+              const built = builds;
+              return built === 1
+                ? Effect.fail(new LayerBroke({ message: "The first build fails" }))
+                : Effect.succeed((event: DocumentTrigger.Event<typeof OnThingCreated>) =>
+                    Effect.sync(() => handled.push({ id: event.ref.id, builds: built })),
+                  );
+            }),
+          ),
         ),
       );
       const failed = yield* Effect.promise(() =>
@@ -199,7 +201,9 @@ describe("DocumentTrigger failures", () => {
   it("deploys on the (default) database at its collection's path pattern, whatever options an untyped caller passes", () => {
     const live = DocumentTrigger.toLayer(OnThingCreated, () => Effect.void);
     const options = { database: "other", namespace: "tenant", document: "elsewhere/{id}" };
-    const { onThingCreated } = Functions.make(OnThingCreated, live, options as never);
+    const { onThingCreated } = FirebaseFunctions.empty.pipe(
+      FirebaseFunctions.documentTrigger(OnThingCreated, live, options as never),
+    );
     expect(onThingCreated.__endpoint.eventTrigger).toMatchObject({
       eventFilters: { database: "(default)", namespace: "(default)" },
       eventFilterPathPatterns: { document: "things/{id0}" },
@@ -208,9 +212,15 @@ describe("DocumentTrigger failures", () => {
 
   it("deploys with Firebase's retry only when `retry` is set", () => {
     const live = DocumentTrigger.toLayer(OnThingCreated, () => Effect.void);
-    const retried = Functions.make(OnThingCreated, live, { retry: true }).onThingCreated;
-    const dropped = Functions.make(OnThingCreated, live).onThingCreated;
-    const off = Functions.make(OnThingCreated, live, { retry: false }).onThingCreated;
+    const retried = FirebaseFunctions.empty.pipe(
+      FirebaseFunctions.documentTrigger(OnThingCreated, live, { retry: true }),
+    ).onThingCreated;
+    const dropped = FirebaseFunctions.empty.pipe(
+      FirebaseFunctions.documentTrigger(OnThingCreated, live),
+    ).onThingCreated;
+    const off = FirebaseFunctions.empty.pipe(
+      FirebaseFunctions.documentTrigger(OnThingCreated, live, { retry: false }),
+    ).onThingCreated;
     expect(retried.__endpoint.eventTrigger?.retry).toBe(true);
     expect(dropped.__endpoint.eventTrigger?.retry).toBe(false);
     expect(off.__endpoint.eventTrigger?.retry).toBe(false);

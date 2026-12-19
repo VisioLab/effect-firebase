@@ -1,47 +1,31 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Array, Effect, Layer, Record as Record_ } from "effect";
+import { Array, Effect, Layer, Option, Record as Record_ } from "effect";
 import { HttpEffect, HttpMiddleware } from "effect/http";
-import { Callable, CallableError, CallableServer } from "@visiolab/effect-firebase/functions";
 import {
-  Banned,
-  Fail,
-  Greet,
-  NameTaken,
-  Sleep,
-  TooSlow,
-  Unexplained,
-} from "@visiolab/functions-fixture/contract";
+  Authenticated,
+  CallableServer,
+  IdToken,
+  IdTokenVerifier,
+} from "@visiolab/effect-firebase/functions";
+import { FailLive, GreetLive, SleepLive, WhoAmILive } from "@visiolab/functions-fixture/callables";
+import { Fail, Greet, Sleep, WhoAmI } from "@visiolab/functions-fixture/contract";
 
-const Callables = { greet: Greet, fail: Fail, sleep: Sleep };
+const project = "demo-effect-firebase";
+
+const Callables = { greet: Greet, fail: Fail, sleep: Sleep, whoAmI: WhoAmI };
 
 const CallablesLive = Layer.mergeAll(
-  Callable.toLayer(Greet, ({ name, at }) =>
-    Effect.succeed({
-      message: `Hello, ${name}!`,
-      nextDay: new Date(at.getTime() + 24 * 60 * 60 * 1000),
-    }),
-  ),
-  Callable.toLayer(Fail, ({ with: failure }) => {
-    switch (failure) {
-      case "NameTaken":
-        return Effect.fail(
-          new NameTaken({ username: "Ada", since: new Date("2026-01-01T12:00:00.000Z") }),
-        );
-      case "Banned":
-        return Effect.fail(new Banned({ message: "Ada is banned" }));
-      case "Unexplained":
-        return Effect.fail(new Unexplained());
-      case "NotFound":
-        return Effect.fail(new CallableError.NotFound({ message: "No such user" }));
-      case "TooSlow":
-        return Effect.fail(new TooSlow());
-      case "defect":
-        return Effect.die(new Error("Boom: the handler broke"));
-      case "interrupt":
-        return Effect.interrupt;
-    }
-  }),
-  Callable.toLayer(Sleep, ({ millis }) => Effect.sleep(millis)),
+  GreetLive,
+  FailLive,
+  SleepLive,
+  WhoAmILive,
+  Authenticated.layer.pipe(Layer.provide(IdTokenVerifier.layerEmulator({ projectId: project }))),
+);
+
+const emulatorToken = Effect.runSync(
+  Effect.flatMap(Effect.service(IdToken.IdToken), ({ get }) =>
+    Effect.map(get, Option.getOrThrow),
+  ).pipe(Effect.provide(IdToken.layerEmulator({ projectId: project, uid: "ada" }))),
 );
 
 type Tag = keyof typeof Callables;
@@ -49,7 +33,7 @@ type Tag = keyof typeof Callables;
 const origin = "https://app.example.com";
 
 const emulatorUrl = (tag: Tag) =>
-  `http://${process.env["FUNCTIONS_EMULATOR_HOST"]}/demo-effect-firebase/us-central1/${tag}`;
+  `http://${process.env["FUNCTIONS_EMULATOR_HOST"]}/${project}/us-central1/${tag}`;
 
 const comparedHeaders = [
   "content-type",
@@ -86,7 +70,7 @@ const inProcess = (tag: Tag, init: RequestInit) =>
     return yield* answerOf(response);
   }).pipe(Effect.scoped, Effect.provide(CallablesLive));
 
-const onCall = (tag: Tag, init: RequestInit) =>
+const deployed = (tag: Tag, init: RequestInit) =>
   Effect.flatMap(
     Effect.promise(() => fetch(emulatorUrl(tag), init)),
     answerOf,
@@ -249,13 +233,31 @@ const cases: ReadonlyArray<Case> = [
     init: post({ data: { millis: { "@type": "type.googleapis.com/Other", value: "1" } } }),
     status: 500,
   },
+  {
+    name: "an authenticated call",
+    tag: "whoAmI",
+    init: post({ data: null }, { authorization: `Bearer ${emulatorToken}` }),
+    status: 200,
+  },
+  {
+    name: "a call without an Authorization header to a Callable with Authenticated",
+    tag: "whoAmI",
+    init: post({ data: null }),
+    status: 401,
+  },
+  {
+    name: "a call whose Authorization header isn't Bearer, to a Callable with Authenticated",
+    tag: "whoAmI",
+    init: post({ data: null }, { authorization: `Basic ${emulatorToken}` }),
+    status: 401,
+  },
 ];
 
-describe("CallableServer.toHttpEffect under HttpMiddleware.cors, against onCall in the Functions emulator", () => {
+describe("CallableServer.toHttpEffect under HttpMiddleware.cors, against FirebaseFunctions.callable in the Functions emulator", () => {
   for (const { name, tag, init, status } of cases) {
-    it.live(`answers ${name} as onCall does`, () =>
+    it.live(`answers ${name} as the onCall export does`, () =>
       Effect.gen(function* () {
-        const expected = yield* onCall(tag, init);
+        const expected = yield* deployed(tag, init);
         expect(expected.status).toBe(status);
         expect(yield* inProcess(tag, init)).toEqual(expected);
       }),

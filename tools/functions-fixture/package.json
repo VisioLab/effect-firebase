@@ -8,6 +8,7 @@
   "main": "dist/index.mjs",
   "exports": {
     "./contract": "./src/contract.ts",
+    "./callables": "./src/callables.ts",
     "./records": "./src/records.ts",
     "./package.json": "./package.json"
   },

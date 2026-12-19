@@ -1,8 +1,8 @@
 /**
- * Deploys Functions, of any kind, as Cloud Functions for Firebase, which
- * plain `firebase deploy` deploys.
+ * Deploys Functions as Cloud Functions for Firebase, the exports
+ * `firebase deploy` discovers.
  *
  * @stability unstable
- * @since 0.3.0
+ * @since 0.4.0
  */
-export * as Functions from "./Functions.ts";
+export * as FirebaseFunctions from "./FirebaseFunctions.ts";

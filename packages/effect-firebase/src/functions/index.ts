@@ -39,21 +39,6 @@ export * as CallableClient from "./CallableClient.ts";
  */
 export * as DocumentTrigger from "./DocumentTrigger.ts";
 /**
- * Functions: what every kind of server function shares, whatever runs it.
- *
- * @stability unstable
- * @since 0.3.0
- */
-export * as FirebaseFunction from "./FirebaseFunction.ts";
-/**
- * Function Groups: named sets of Functions of any kind that deploy under the
- * group's name as a prefix.
- *
- * @stability unstable
- * @since 0.3.0
- */
-export * as FunctionGroup from "./FunctionGroup.ts";
-/**
  * The Caller: the signed-in user making a call to a Callable.
  *
  * @stability unstable

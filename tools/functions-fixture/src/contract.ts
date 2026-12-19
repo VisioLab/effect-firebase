@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 import { Collection, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import {
+  Authenticated,
   Callable,
   CallableError,
   DocumentTrigger,
-  FunctionGroup,
 } from "@visiolab/effect-firebase/functions";
 
 export class NameTaken extends Schema.TaggedError<NameTaken, { readonly brand: unique symbol }>()(
@@ -57,6 +57,14 @@ export const Fail = Callable.make("fail", {
 
 export const Sleep = Callable.make("sleep", { payload: { millis: Schema.Finite } });
 
+export const WhoAmI = Callable.make("whoAmI", {
+  success: Schema.Struct({
+    uid: Schema.String,
+    token: Schema.Record(Schema.String, Schema.Unknown),
+    rawToken: Schema.String,
+  }),
+}).middleware(Authenticated.Authenticated);
+
 export class Author extends FirestoreModel.Class<Author>("Author")({ name: Schema.String }) {}
 
 export class Post extends FirestoreModel.Class<Post>("Post")({
@@ -70,9 +78,7 @@ export const Posts = Authors.subcollection("posts", Post);
 
 export const OnPostCreated = DocumentTrigger.created("onPostCreated", Posts);
 
-export const OnCreated = DocumentTrigger.created("onCreated", Posts);
-
-export class PostFunctions extends FunctionGroup.make("posts").add(OnCreated) {}
+export const OnNestedPostCreated = DocumentTrigger.created("posts-onCreated", Posts);
 
 export const OnPostDeleted = DocumentTrigger.deleted("onPostDeleted", Posts);
 
