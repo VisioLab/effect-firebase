@@ -26,7 +26,7 @@ const WhoAmIUser = Callable.make("users-whoAmI", { success: WhoAmI }).middleware
 );
 
 const WhoAmIUserLive = Callable.toLayer(WhoAmIUser, () =>
-  Effect.map(Effect.service(Caller.Caller), ({ uid, token, rawToken }) => ({
+  Effect.map(Caller.Caller, ({ uid, token, rawToken }) => ({
     uid,
     role: typeof token["role"] === "string" ? token["role"] : undefined,
     rawToken,
@@ -56,7 +56,7 @@ const clientLayer = (port: number, idToken: Layer.Layer<IdToken.IdToken>) =>
   );
 
 const mint = (options: { readonly projectId: string; readonly uid: string }) =>
-  Effect.flatMap(Effect.service(IdToken.IdToken), ({ get }) => get).pipe(
+  Effect.flatMap(IdToken.IdToken, ({ get }) => get).pipe(
     Effect.map(Option.getOrThrow),
     Effect.provide(IdToken.layerEmulator(options)),
   );

@@ -7,9 +7,7 @@ import {
   DocumentSnapshot,
 } from "@visiolab/effect-firebase/firestore";
 import { DocumentTrigger } from "@visiolab/effect-firebase/functions";
-import type { FunctionGroup } from "@visiolab/effect-firebase/functions";
 import * as Firestore from "firebase-functions/v2/firestore";
-import * as Member from "./member.ts";
 import * as Runtime from "./runtime.ts";
 
 const refOf = (trigger: DocumentTrigger.Any, path: string) =>
@@ -93,13 +91,13 @@ export type Export =
 
 /** @internal */
 export const deploy = <R, E>(
-  group: FunctionGroup.Any | undefined,
   trigger: DocumentTrigger.Any,
   live: Layer.Layer<R, E>,
   options: object = {},
 ): Export => {
-  const deployment = Member.call(group, trigger, DocumentTrigger.deployment);
-  const serve = Member.serve<Serve, R>(group, trigger, DocumentTrigger.serve);
+  const deployment = DocumentTrigger.deployment(trigger);
+  // @effect-diagnostics-next-line unsafeEffectTypeAssertion:off
+  const serve = DocumentTrigger.serve(trigger) as Effect.Effect<Serve, never, R>;
   const run = Runtime.make(live, {
     span: `DocumentTrigger.${deployment.name}`,
     attributes: { "faas.name": deployment.name, "faas.trigger": "datasource" },

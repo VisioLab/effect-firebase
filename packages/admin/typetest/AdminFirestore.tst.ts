@@ -44,7 +44,7 @@ interface LookalikeFirestore extends Firestore.With<
   readonly instance: AdminSdk.Firestore;
 }
 
-const adminProgram = Effect.asVoid(Effect.service(AdminFirestore.AdminFirestore));
+const adminProgram = Effect.asVoid(AdminFirestore.AdminFirestore);
 const portableLayer = Layer.succeed(Firestore.Firestore, firestore);
 
 describe("AdminFirestore", () => {
@@ -69,7 +69,7 @@ describe("AdminFirestore", () => {
   });
 
   test("yields a service that is also a Firestore", () => {
-    expect(Effect.service(AdminFirestore.AdminFirestore)).type.toBe<
+    expect(AdminFirestore.AdminFirestore).type.toBeAssignableTo<
       Effect.Effect<
         AdminFirestore.AdminFirestore & Firestore.Firestore,
         never,
@@ -118,7 +118,7 @@ describe("AdminTransaction", () => {
   });
 
   test("yields a transaction that is also a Transaction", () => {
-    expect(Effect.service(AdminFirestore.AdminTransaction)).type.toBe<
+    expect(AdminFirestore.AdminTransaction).type.toBeAssignableTo<
       Effect.Effect<
         AdminFirestore.AdminTransaction & Firestore.Transaction,
         never,

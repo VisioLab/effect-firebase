@@ -636,7 +636,7 @@ describe("runTransaction", () => {
       );
 
       const [portable, own] = yield* firestore.runTransaction(
-        Effect.all([Effect.service(Firestore.Transaction), Effect.service(OwnTransaction)]),
+        Effect.all([Firestore.Transaction, OwnTransaction]),
       );
 
       expect(own).toBe(portable);
@@ -651,7 +651,7 @@ describe("runTransaction", () => {
       );
 
       const [portable, rich] = yield* firestore.runTransaction(
-        Effect.all([Effect.service(Firestore.Transaction), Effect.service(RichTransaction)]),
+        Effect.all([Firestore.Transaction, RichTransaction]),
       );
 
       expect(rich).toBe(portable);
@@ -693,7 +693,7 @@ describe("runTransaction", () => {
         Context.make(OwnTransaction, transaction),
       );
 
-      const tx = yield* firestore.runTransaction(Effect.service(OwnTransaction));
+      const tx = yield* firestore.runTransaction(OwnTransaction);
 
       expect("getDocs" in tx).toBe(false);
     }),
@@ -738,7 +738,7 @@ describe("runTransaction", () => {
       const { firestore } = transactional();
 
       const greeting = yield* firestore
-        .runTransaction(Effect.service(Greeting))
+        .runTransaction(Greeting)
         .pipe(Effect.provideService(Greeting, "hello"));
 
       expect(greeting).toBe("hello");

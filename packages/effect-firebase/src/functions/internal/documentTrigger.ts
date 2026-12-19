@@ -2,20 +2,18 @@
 import { Array, Context, Effect, Layer, Pipeable, pipe, type Types } from "effect";
 import type * as Collection from "../../firestore/Collection.ts";
 import type * as DocumentSnapshot from "../../firestore/DocumentSnapshot.ts";
-import * as FirebaseFunction from "./firebaseFunction.ts";
 
 /** @internal */
 export const TypeId = "~@visiolab/effect-firebase/functions/DocumentTrigger";
 
 /** @internal */
-export const kind = "DocumentTrigger";
+export const HandlerTypeId = "~@visiolab/effect-firebase/functions/DocumentTrigger/Handler";
 
 /** @internal */
 export type EventKind = "created" | "deleted" | "updated" | "written";
 
 /** @internal */
-export interface Fields extends FirebaseFunction.Fields {
-  readonly kind: typeof kind;
+export interface Fields {
   readonly name: string;
   readonly event: EventKind;
   readonly collection: Collection.Any;
@@ -43,13 +41,13 @@ export type HandlerService = (event: unknown) => Effect.Effect<void, Types.unhan
 export type HandlerInput = HandlerService | Effect.Effect<HandlerService>;
 
 /** @internal */
-export const handlerKey = (group: string | undefined, name: string) =>
-  FirebaseFunction.handlerKey<HandlerService>(group, name);
+export const handlerKey = (name: string) =>
+  Context.Service<never, HandlerService>(`@visiolab/effect-firebase/functions/Handler/${name}`);
 
 /** @internal */
-export const toLayer = (group: string | undefined, name: string, handler: HandlerInput) =>
+export const toLayer = (name: string, handler: HandlerInput) =>
   Layer.effect(
-    handlerKey(group, name),
+    handlerKey(name),
     Effect.gen(function* () {
       const run = Effect.isEffect(handler) ? yield* handler : handler;
       const built = yield* Effect.context<never>();
@@ -61,8 +59,7 @@ export const toLayer = (group: string | undefined, name: string, handler: Handle
   );
 
 /** @internal */
-export const serve = (group: FirebaseFunction.Group | undefined, trigger: Fields) =>
-  Effect.service(handlerKey(group?.identifier, trigger.name));
+export const serve = (trigger: Fields) => handlerKey(trigger.name);
 
 /** @internal */
 export const documentPattern = (collection: Collection.Any): string =>
@@ -73,8 +70,8 @@ export const documentPattern = (collection: Collection.Any): string =>
   );
 
 /** @internal */
-export const deployment = (group: FirebaseFunction.Group | undefined, trigger: Fields) => ({
-  name: FirebaseFunction.deployedName(group, trigger),
+export const deployment = (trigger: Fields) => ({
+  name: trigger.name,
   document: documentPattern(trigger.collection),
 });
 

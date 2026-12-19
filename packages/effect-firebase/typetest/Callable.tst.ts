@@ -44,7 +44,7 @@ describe("Callable.toLayer", () => {
 
   test("requires what the handler requires", () => {
     const live = Callable.toLayer(Greet, ({ name }) =>
-      Effect.map(Effect.service(Greeting), (greeting) => `${greeting}, ${name}`),
+      Effect.map(Greeting, (greeting) => `${greeting}, ${name}`),
     );
     expect<Layer.Services<typeof live>>().type.toBe<Greeting>();
   });
@@ -53,7 +53,7 @@ describe("Callable.toLayer", () => {
     const live = Callable.toLayer(
       Greet,
       Effect.gen(function* () {
-        yield* Effect.service(Clock);
+        yield* Clock;
         yield* Effect.scope;
         return ({ name }: { readonly name: string }) => Effect.succeed(name);
       }),

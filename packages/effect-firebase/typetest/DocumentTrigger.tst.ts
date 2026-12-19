@@ -1,6 +1,6 @@
 import { Collection, DocumentSnapshot, FirestoreModel } from "@visiolab/effect-firebase/firestore";
 import type { DocumentReference } from "@visiolab/effect-firebase/firestore";
-import { DocumentTrigger, FunctionGroup } from "@visiolab/effect-firebase/functions";
+import { DocumentTrigger } from "@visiolab/effect-firebase/functions";
 import { Context, Effect, type Layer, Schema } from "effect";
 import { describe, expect, test } from "tstyche";
 
@@ -45,11 +45,6 @@ describe("DocumentTrigger.created", () => {
       expect(event.ref.id).type.toBe<Collection.Id<typeof Posts>>();
       return Effect.void;
     });
-  });
-
-  test("is a Function Group member of kind DocumentTrigger", () => {
-    class Posting extends FunctionGroup.make("posting").add(OnPostCreated) {}
-    expect<FunctionGroup.Names<typeof Posting, DocumentTrigger.Any>>().type.toBe<"onPostCreated">();
   });
 });
 
@@ -178,7 +173,7 @@ describe("DocumentTrigger.writtenEvent", () => {
 
 describe("DocumentTrigger.toLayer", () => {
   test("provides the trigger's handler, and requires what the handler needs", () => {
-    const live = DocumentTrigger.toLayer(OnPostCreated, () => Effect.asVoid(Effect.service(Clock)));
+    const live = DocumentTrigger.toLayer(OnPostCreated, () => Effect.asVoid(Clock));
     expect(live).type.toBe<
       Layer.Layer<DocumentTrigger.HandlerFor<typeof OnPostCreated>, never, Clock>
     >();
@@ -187,7 +182,7 @@ describe("DocumentTrigger.toLayer", () => {
   test("takes an Effect that builds the handler", () => {
     const live = DocumentTrigger.toLayer(
       OnPostCreated,
-      Effect.map(Effect.service(Clock), () => () => Effect.void),
+      Effect.map(Clock, () => () => Effect.void),
     );
     expect(live).type.toBe<
       Layer.Layer<DocumentTrigger.HandlerFor<typeof OnPostCreated>, never, Clock>
@@ -213,45 +208,10 @@ describe("DocumentTrigger.serve", () => {
   });
 });
 
-const EditPost = { kind: "Other", name: "edit" } as const;
-
-class PostFunctions extends FunctionGroup.make("posts").add(EditPost, OnPostCreated) {}
-
-describe("DocumentTrigger.toLayer in a group", () => {
-  test("provides the member's handler in the group, and requires what the handler needs", () => {
-    const live = DocumentTrigger.toLayer(PostFunctions, "onPostCreated", (event) => {
-      expect(event).type.toBe<DocumentTrigger.Created<typeof Posts>>();
-      return Effect.asVoid(Effect.service(Clock));
-    });
-    expect(live).type.toBe<
-      Layer.Layer<DocumentTrigger.Handler<"posts", "onPostCreated">, never, Clock>
+describe("DocumentTrigger.HandlerFor", () => {
+  test("is the handler keyed on the trigger's name", () => {
+    expect<DocumentTrigger.HandlerFor<typeof OnPostCreated>>().type.toBe<
+      DocumentTrigger.Handler<"onPostCreated">
     >();
-  });
-
-  test("doesn't take a member of another kind", () => {
-    // @ts-expect-error not assignable to parameter of type '"onPostCreated"'
-    DocumentTrigger.toLayer(PostFunctions, "edit", () => Effect.void);
-  });
-});
-
-describe("DocumentTrigger.serve in a group", () => {
-  test("requires the member's handler in the group and runs its event", () => {
-    expect(DocumentTrigger.serve(PostFunctions, "onPostCreated")).type.toBe<
-      Effect.Effect<
-        (event: DocumentTrigger.Created<typeof Posts>) => Effect.Effect<void, unknown>,
-        never,
-        DocumentTrigger.Handler<"posts", "onPostCreated">
-      >
-    >();
-  });
-});
-
-describe("DocumentTrigger.deployment in a group", () => {
-  test("takes the name of a trigger member only", () => {
-    expect(
-      DocumentTrigger.deployment(PostFunctions, "onPostCreated"),
-    ).type.toBe<DocumentTrigger.Deployment>();
-    // @ts-expect-error not assignable to parameter of type '"onPostCreated"'
-    DocumentTrigger.deployment(PostFunctions, "edit");
   });
 });

@@ -29,7 +29,7 @@
   "sideEffects": [],
   "exports": {
     ".": "./src/index.ts",
-    "./Functions": "./src/Functions.ts",
+    "./FirebaseFunctions": "./src/FirebaseFunctions.ts",
     "./logger": "./src/logger/index.ts",
     "./logger/CloudLogging": "./src/logger/CloudLogging.ts",
     "./package.json": "./package.json"
@@ -37,7 +37,7 @@
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
-      "./Functions": "./dist/Functions.mjs",
+      "./FirebaseFunctions": "./dist/FirebaseFunctions.mjs",
       "./logger": "./dist/logger/index.mjs",
       "./logger/CloudLogging": "./dist/logger/CloudLogging.mjs",
       "./package.json": "./package.json"

@@ -47,7 +47,7 @@ interface LookalikeFirestore extends Firestore.With<
 
 const allPostsRead = client.getDocs(AllPosts);
 
-const clientProgram = Effect.asVoid(Effect.service(ClientFirestore.ClientFirestore));
+const clientProgram = Effect.asVoid(ClientFirestore.ClientFirestore);
 const portableLayer = Layer.succeed(Firestore.Firestore, portable);
 
 describe("ClientFirestore", () => {
@@ -72,7 +72,7 @@ describe("ClientFirestore", () => {
   });
 
   test("yields a service that is also a Firestore", () => {
-    expect(Effect.service(ClientFirestore.ClientFirestore)).type.toBe<
+    expect(ClientFirestore.ClientFirestore).type.toBeAssignableTo<
       Effect.Effect<
         ClientFirestore.ClientFirestore & Firestore.Firestore,
         never,
@@ -83,7 +83,7 @@ describe("ClientFirestore", () => {
 
   test("reads a document with read options through the service it yields", () => {
     expect(
-      Effect.flatMap(Effect.service(ClientFirestore.ClientFirestore), (service) =>
+      Effect.flatMap(ClientFirestore.ClientFirestore, (service) =>
         service.getDoc(hello, { source: "server" }),
       ),
     ).type.toBe<
