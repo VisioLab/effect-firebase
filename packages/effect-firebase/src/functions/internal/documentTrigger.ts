@@ -59,7 +59,7 @@ export const toLayer = (name: string, handler: HandlerInput) =>
   );
 
 /** @internal */
-export const serve = (trigger: Fields) => Effect.service(handlerKey(trigger.name));
+export const serve = (trigger: Fields) => handlerKey(trigger.name);
 
 /** @internal */
 export const documentPattern = (collection: Collection.Any): string =>

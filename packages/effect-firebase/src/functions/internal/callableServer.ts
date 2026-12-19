@@ -137,17 +137,15 @@ export const toHttpEffect: <R extends Rpc.Any>(
     disableFatalDefects: true,
   }).pipe(Effect.provideService(RpcServer.Protocol, callableProtocol), Effect.forkScoped);
 
-  const envelopeChecked = Effect.flatMap(
-    Effect.service(HttpServerRequest.HttpServerRequest),
-    (request) =>
-      request.method === "POST" && Protocol.isJsonContentType(request.headers["content-type"])
-        ? httpEffect
-        : Effect.succeed(
-            HttpServerResponse.text(JSON.stringify(badRequestBody), {
-              status: 400,
-              contentType: Protocol.contentType,
-            }),
-          ),
+  const envelopeChecked = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+    request.method === "POST" && Protocol.isJsonContentType(request.headers["content-type"])
+      ? httpEffect
+      : Effect.succeed(
+          HttpServerResponse.text(JSON.stringify(badRequestBody), {
+            status: 400,
+            contentType: Protocol.contentType,
+          }),
+        ),
   );
 
   // @effect-diagnostics-next-line returnEffectInGen:off

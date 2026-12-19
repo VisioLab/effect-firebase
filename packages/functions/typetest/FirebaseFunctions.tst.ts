@@ -56,7 +56,7 @@ describe("FirebaseFunctions.callable", () => {
   });
 
   test("a Live that leaves a requirement of the handler is a type error", () => {
-    const NeedsClock = Callable.toLayer(CreateUser, () => Effect.as(Effect.service(Clock), "name"));
+    const NeedsClock = Callable.toLayer(CreateUser, () => Effect.as(Clock, "name"));
     // @ts-expect-error not assignable
     FirebaseFunctions.callable(CreateUser, NeedsClock);
   });
@@ -66,7 +66,7 @@ describe("FirebaseFunctions.callable", () => {
       Authenticated.Authenticated,
     );
     const WhoAmILive = Callable.toLayer(WhoAmI, () =>
-      Effect.map(Effect.service(Caller.Caller), (caller) => caller.uid),
+      Effect.map(Caller.Caller, (caller) => caller.uid),
     );
     expect(
       FirebaseFunctions.empty.pipe(FirebaseFunctions.callable(WhoAmI, WhoAmILive)).whoAmI,

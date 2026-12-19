@@ -45,9 +45,7 @@ const WhoAmI = Callable.make("whoAmI", { success: Schema.String }).middleware(
 export const { whoAmI } = FirebaseFunctions.empty.pipe(
   FirebaseFunctions.callable(
     WhoAmI,
-    Callable.toLayer(WhoAmI, () =>
-      Effect.map(Effect.service(Caller.Caller), (caller) => caller.uid),
-    ),
+    Callable.toLayer(WhoAmI, () => Effect.map(Caller.Caller, (caller) => caller.uid)),
   ),
 );
 ```

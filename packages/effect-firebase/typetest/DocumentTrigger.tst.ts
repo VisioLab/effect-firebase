@@ -173,7 +173,7 @@ describe("DocumentTrigger.writtenEvent", () => {
 
 describe("DocumentTrigger.toLayer", () => {
   test("provides the trigger's handler, and requires what the handler needs", () => {
-    const live = DocumentTrigger.toLayer(OnPostCreated, () => Effect.asVoid(Effect.service(Clock)));
+    const live = DocumentTrigger.toLayer(OnPostCreated, () => Effect.asVoid(Clock));
     expect(live).type.toBe<
       Layer.Layer<DocumentTrigger.HandlerFor<typeof OnPostCreated>, never, Clock>
     >();
@@ -182,7 +182,7 @@ describe("DocumentTrigger.toLayer", () => {
   test("takes an Effect that builds the handler", () => {
     const live = DocumentTrigger.toLayer(
       OnPostCreated,
-      Effect.map(Effect.service(Clock), () => () => Effect.void),
+      Effect.map(Clock, () => () => Effect.void),
     );
     expect(live).type.toBe<
       Layer.Layer<DocumentTrigger.HandlerFor<typeof OnPostCreated>, never, Clock>

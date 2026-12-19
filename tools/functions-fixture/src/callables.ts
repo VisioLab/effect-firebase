@@ -33,7 +33,7 @@ export const FailLive = Callable.toLayer(Fail, ({ with: failure }) => {
 export const SleepLive = Callable.toLayer(Sleep, ({ millis }) => Effect.sleep(millis));
 
 export const WhoAmILive = Callable.toLayer(WhoAmI, () =>
-  Effect.map(Effect.service(Caller.Caller), ({ uid, token, rawToken }) => ({
+  Effect.map(Caller.Caller, ({ uid, token, rawToken }) => ({
     uid,
     token,
     rawToken,

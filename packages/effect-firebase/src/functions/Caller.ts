@@ -16,7 +16,7 @@
  * );
  *
  * const WhoAmILive = Callable.toLayer(WhoAmI, () =>
- *   Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
+ *   Effect.map(Caller.Caller, ({ uid }) => uid),
  * );
  * ```
  *

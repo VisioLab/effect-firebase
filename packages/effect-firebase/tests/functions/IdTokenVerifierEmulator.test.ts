@@ -20,9 +20,9 @@ const token = (
 ) => `${Base64Url.encode(JSON.stringify(header))}.${Base64Url.encode(JSON.stringify(claims))}.`;
 
 const verify = (raw: string) =>
-  Effect.flatMap(Effect.service(IdTokenVerifier.IdTokenVerifier), ({ verify }) =>
-    verify(Redacted.make(raw)),
-  ).pipe(Effect.provide(IdTokenVerifier.layerEmulator({ projectId })));
+  Effect.flatMap(IdTokenVerifier.IdTokenVerifier, ({ verify }) => verify(Redacted.make(raw))).pipe(
+    Effect.provide(IdTokenVerifier.layerEmulator({ projectId })),
+  );
 
 const rejection = (raw: string) => Effect.map(Effect.flip(verify(raw)), ({ message }) => message);
 

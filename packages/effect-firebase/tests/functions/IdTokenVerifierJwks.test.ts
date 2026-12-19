@@ -24,9 +24,7 @@ const WhoAmI = Callable.make("users-whoAmI", { success: Schema.String }).middlew
   Authenticated.Authenticated,
 );
 
-const WhoAmILive = Callable.toLayer(WhoAmI, () =>
-  Effect.map(Effect.service(Caller.Caller), ({ uid }) => uid),
-);
+const WhoAmILive = Callable.toLayer(WhoAmI, () => Effect.map(Caller.Caller, ({ uid }) => uid));
 
 const servingJwks = (keys: ReadonlyArray<Jwk.PublicJwk>) =>
   Layer.succeed(
@@ -179,10 +177,7 @@ describe("IdTokenVerifier.layer", () => {
   it.live("rejects the emulator's unsigned token", () =>
     Effect.gen(function* () {
       const { publicJwk } = yield* signingKey;
-      const unsigned = yield* Effect.flatMap(
-        Effect.service(IdToken.IdToken),
-        ({ get }) => get,
-      ).pipe(
+      const unsigned = yield* Effect.flatMap(IdToken.IdToken, ({ get }) => get).pipe(
         Effect.map(Option.getOrThrow),
         Effect.provide(IdToken.layerEmulator({ projectId, uid: "ada" })),
       );

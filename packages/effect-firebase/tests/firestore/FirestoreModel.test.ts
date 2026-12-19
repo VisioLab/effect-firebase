@@ -1356,7 +1356,7 @@ describe("Record", () => {
               Schema.decodeTo(Schema.String, {
                 decode: SchemaGetter.passthrough(),
                 encode: SchemaGetter.transformEffect((s: string) =>
-                  Effect.map(Effect.service(Casing), (casing) => casing.encode(s)),
+                  Effect.map(Casing, (casing) => casing.encode(s)),
                 ),
               }),
             ),

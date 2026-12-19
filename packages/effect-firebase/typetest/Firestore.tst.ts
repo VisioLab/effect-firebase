@@ -803,9 +803,7 @@ describe("Firestore.layerMemory", () => {
   });
 
   test("does not satisfy code that asks for an SDK backend's richer Firestore", () => {
-    const provided = Effect.asVoid(Effect.service(RichFirestore)).pipe(
-      Effect.provide(Firestore.layerMemory),
-    );
+    const provided = Effect.asVoid(RichFirestore).pipe(Effect.provide(Firestore.layerMemory));
     expect(provided).type.toBe<Effect.Effect<void, never, RichFirestore>>();
     // @ts-expect-error not assignable
     void Effect.runPromise(provided); // oxlint-disable-line effecttsgo/missing-effect-context

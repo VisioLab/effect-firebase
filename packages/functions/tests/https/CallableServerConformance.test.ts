@@ -23,9 +23,9 @@ const CallablesLive = Layer.mergeAll(
 );
 
 const emulatorToken = Effect.runSync(
-  Effect.flatMap(Effect.service(IdToken.IdToken), ({ get }) =>
-    Effect.map(get, Option.getOrThrow),
-  ).pipe(Effect.provide(IdToken.layerEmulator({ projectId: project, uid: "ada" }))),
+  Effect.flatMap(IdToken.IdToken, ({ get }) => Effect.map(get, Option.getOrThrow)).pipe(
+    Effect.provide(IdToken.layerEmulator({ projectId: project, uid: "ada" })),
+  ),
 );
 
 type Tag = keyof typeof Callables;
