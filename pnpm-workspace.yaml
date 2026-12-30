@@ -30,7 +30,7 @@ catalog:
   # alias. Revisit once TypeScript 7.1 and TSTyche 8 are both stable (#94).
   typescript6: npm:typescript@6.0.3
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite-plus: 1.12.0
   vitest: 5.1.1
 catalogs:
   # The website reads the packages through TypeScript's compiler API to build
