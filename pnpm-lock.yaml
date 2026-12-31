@@ -224,20 +224,20 @@ catalogs:
       specifier: ^3.0.3
       version: 3.0.3
     '@effect/platform-node':
-      specifier: 4.2.1
-      version: 4.2.1
+      specifier: 4.2.2
+      version: 4.2.2
     '@effect/tsgo':
       specifier: 0.74.1
       version: 0.74.1
     '@effect/vitest':
-      specifier: ^4.2.1
-      version: 4.2.1
+      specifier: ^4.2.2
+      version: 4.2.2
     astro:
       specifier: ^7.4.5
       version: 7.4.5
     effect:
-      specifier: 4.2.1
-      version: 4.2.1
+      specifier: 4.2.2
+      version: 4.2.2
     firebase:
       specifier: ^13.0.0
       version: 13.0.0
@@ -344,7 +344,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../effect-firebase
@@ -353,7 +353,7 @@ importers:
         version: link:../../tools/firestore-conformance
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       firebase-admin:
         specifier: 'catalog:'
         version: 14.5.1(@firebase/app-compat@0.5.19)(@firebase/app@0.16.3)(supports-color@7.2.0)
@@ -374,7 +374,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../effect-firebase
@@ -383,7 +383,7 @@ importers:
         version: link:../../tools/firestore-conformance
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       firebase:
         specifier: 'catalog:'
         version: 13.0.0
@@ -404,13 +404,13 @@ importers:
     devDependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
+        version: 4.2.2(effect@4.2.2)(redis@6.4.0(@opentelemetry/api@1.9.1))
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.1)
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -428,7 +428,7 @@ importers:
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../effect-firebase
@@ -440,7 +440,7 @@ importers:
         version: link:../../tools/functions-fixture
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       firebase:
         specifier: 'catalog:'
         version: 13.0.0
@@ -467,13 +467,13 @@ importers:
     dependencies:
       '@effect/vitest':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(vitest@5.1.1)
+        version: 4.2.2(effect@4.2.2)(vitest@5.1.1)
       '@visiolab/effect-firebase':
         specifier: workspace:^
         version: link:../../packages/effect-firebase
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.2.0)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
@@ -508,7 +508,7 @@ importers:
         version: link:../../packages/functions
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -523,7 +523,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@astrojs/compiler-rs@0.5.2)(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/ui@5.1.1)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1)
@@ -859,17 +859,17 @@ packages:
   '@dabh/diagnostics@2.0.9':
     resolution: {integrity: sha512-R6siwR65Hm+3yfgP7o8DKhNvputQAwfoz9zTc3kyDudnomj2/BcLmD+uGQQPICjuFUp8ounPBU+jmKsocwVVAg==}
 
-  '@effect/platform-node-shared@4.2.1':
-    resolution: {integrity: sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ==}
+  '@effect/platform-node-shared@4.2.2':
+    resolution: {integrity: sha512-Q61yhwkWlxfDVQnkl32talb9ZXkeE+Y9TL3l/3iOrpeaSyAz+s2m3HBKlcj9dREdtcaXc4C2IXmWpWkXw3HC5A==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.1
+      effect: ^4.2.2
 
-  '@effect/platform-node@4.2.1':
-    resolution: {integrity: sha512-CnhbuIoM8oxEzgsRznv7cCyaQtN8XBMoDuUtd7z/V759GlJOBZccu6L84Su5LQb+i1ywoZQ+K2laF8ZX9v7rHQ==}
+  '@effect/platform-node@4.2.2':
+    resolution: {integrity: sha512-oZq3tVjlIdZrpBq7ZJs1t/HJwCXRqEWb9p3RI1rfNMiWCmiaohq2hSmXmTo3YxmvfFPfBWteCaJccdRuFJ86mQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
-      effect: ^4.2.1
+      effect: ^4.2.2
       redis: '>=5.1.0 <7.0.0'
 
   '@effect/tsgo-darwin-arm64@0.74.1':
@@ -911,10 +911,10 @@ packages:
     resolution: {integrity: sha512-SGfx5zK3mMRDxe5Meli8saW07eQPJTwPhUgFsZ+8uNqWLuHoCHK7Xc2Mv0VWc2X0Z/0YDgwdvwx6bgAsxqxPtw==}
     hasBin: true
 
-  '@effect/vitest@4.2.1':
-    resolution: {integrity: sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg==}
+  '@effect/vitest@4.2.2':
+    resolution: {integrity: sha512-AGtOutaOrjsVsRKEcx+1cn8Q+uySJNGrXS30QlHWEs0RpphJ7oWw6Z8KC0oB2frQk/Te0zwwSBBcr307nvYpzw==}
     peerDependencies:
-      effect: ^4.2.1
+      effect: ^4.2.2
       vitest: 5.1.1
 
   '@electric-sql/pglite-tools@0.2.21':
@@ -3474,8 +3474,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@4.2.1:
-    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
+  effect@4.2.2:
+    resolution: {integrity: sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg==}
 
   emmet@2.4.11:
     resolution: {integrity: sha512-23QPJB3moh/U9sT4rQzGgeyyGIrcM+GH5uVYg2C6wZIxAIJq7Ng3QLT79tl8FUwDXhyq9SusfknOrofAKqvgyQ==}
@@ -5808,10 +5808,6 @@ packages:
     resolution: {integrity: sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA==}
     engines: {node: '>=18.17'}
 
-  undici@8.12.3:
-    resolution: {integrity: sha512-+fdndUTwBP86cVjihTp21hZHo7d6oj1c/47XPA3lL8mM0XHs+C4EkcjmgRsFnFk2f/UONGDy9ItBItmXsLOQHw==}
-    engines: {node: '>=22.19.0'}
-
   undici@8.14.1:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
@@ -6782,19 +6778,19 @@ snapshots:
       enabled: 2.0.0
       kuler: 2.0.0
 
-  '@effect/platform-node-shared@4.2.1(effect@4.2.1)':
+  '@effect/platform-node-shared@4.2.2(effect@4.2.2)':
     dependencies:
       '@types/ws': 8.18.2
-      effect: 4.2.1
+      effect: 4.2.2
       ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))':
+  '@effect/platform-node@4.2.2(effect@4.2.2)(redis@6.4.0(@opentelemetry/api@1.9.1))':
     dependencies:
-      '@effect/platform-node-shared': 4.2.1(effect@4.2.1)
-      effect: 4.2.1
+      '@effect/platform-node-shared': 4.2.2(effect@4.2.2)
+      effect: 4.2.2
       redis: 6.4.0(@opentelemetry/api@1.9.1)
       undici: 8.14.1
     transitivePeerDependencies:
@@ -6832,9 +6828,9 @@ snapshots:
       '@effect/tsgo-win32-arm64': 0.74.1
       '@effect/tsgo-win32-x64': 0.74.1
 
-  '@effect/vitest@4.2.1(effect@4.2.1)(vitest@5.1.1)':
+  '@effect/vitest@4.2.2(effect@4.2.2)(vitest@5.1.1)':
     dependencies:
-      effect: 4.2.1
+      effect: 4.2.2
       vitest: 5.1.1(@opentelemetry/api@1.9.1)(@types/node@26.2.0)(@vitest/browser-preview@5.1.1)(@vitest/ui@5.1.1(vitest@5.1.1))(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.2.0)(@volar/typescript@2.4.30(typescript@7.0.2))(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
 
   '@electric-sql/pglite-tools@0.2.21(@electric-sql/pglite@0.3.16)':
@@ -9320,7 +9316,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  effect@4.2.1: {}
+  effect@4.2.2: {}
 
   emmet@2.4.11:
     dependencies:
@@ -11324,7 +11320,7 @@ snapshots:
       semver: 7.8.5
       tar: 7.5.22
       tinyglobby: 0.2.17
-      undici: 8.12.3
+      undici: 8.14.1
       which: 7.0.0
     optional: true
 
@@ -12637,8 +12633,6 @@ snapshots:
 
   undici@6.29.1: {}
 
-  undici@8.12.3: {}
-
   undici@8.14.1: {}
 
   unicode-emoji-modifier-base@1.0.0: {}
@@ -12658,7 +12652,7 @@ snapshots:
       css-tree: 3.2.1
       fnv1a-64: 0.1.2
       std-env: 4.3.0
-      undici: 8.12.3
+      undici: 8.14.1
 
   unique-string@2.0.0:
     dependencies:
